@@ -11,10 +11,10 @@ bad() { printf '  FAIL  %s\n' "$1"; fail=1; }
 echo "Checking development prerequisites for $ROOT"
 
 node_version="$(node -p 'process.versions.node' 2>/dev/null || echo 0)"
-if node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>22||(a===22&&b>=13)?0:1)' 2>/dev/null; then
-  ok "Node $node_version (>= 22.13)"
+if node -e 'process.exit(Number(process.versions.node.split(".")[0])>=26?0:1)' 2>/dev/null; then
+  ok "Node $node_version (>= 26)"
 else
-  bad "Node >= 22.13 required (found $node_version)"
+  bad "Node >= 26 required (found $node_version)"
 fi
 
 if command -v gitleaks >/dev/null 2>&1; then ok "gitleaks $(gitleaks version 2>/dev/null)"; else bad "gitleaks not on PATH (the commit hook needs it)"; fi
