@@ -13,7 +13,7 @@ You build the UI of the EG Sound & Lighting site.
 
 Rules:
 
-- Follow `docs/specs/000-design-tokens.md` (dark #000 base, neon accents, Inter). Use theme tokens, not
+- Follow the design tokens defined by `specs/002-design-system-and-shell/` (dark base, neon accents, Inter). Use theme tokens, not
   raw colour values.
 - Add shadcn components with `npx shadcn add <name>`; don't hand-copy them.
 - Server Components by default; `'use client'` only where interaction needs it. Next 16: request APIs

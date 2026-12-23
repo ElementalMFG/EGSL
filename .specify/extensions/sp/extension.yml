@@ -1,0 +1,38 @@
+schema_version: "1.0"
+
+extension:
+  id: sp
+  name: "Superpowers handoff (eg-platform)"
+  version: "0.1.0"
+  description: "Spec Kit owns what (spec, plan, tasks); Superpowers executes tasks.md with worktree, TDD, subagents, review and finish."
+  author: eg-platform
+  repository: https://github.com/ElementalMFG/eg-platform
+  license: MIT
+  category: process
+  effect: read-write
+
+requires:
+  speckit_version: ">=1.5.0"
+
+provides:
+  commands:
+    - name: speckit.sp.execute
+      file: commands/speckit.sp.execute.md
+      description: "Compile tasks.md into a Superpowers execution plan and run it with subagent-driven-development"
+    - name: speckit.sp.guard
+      file: commands/speckit.sp.guard.md
+      description: "Stop speckit-implement: this project implements through /speckit-sp-execute"
+
+hooks:
+  after_tasks:
+    command: speckit.analyze
+    optional: false
+    description: "Cross-artifact analysis is mandatory before execution"
+  before_implement:
+    command: speckit.sp.guard
+    optional: false
+    description: "Route implementation through Superpowers"
+
+tags:
+  - superpowers
+  - bridge

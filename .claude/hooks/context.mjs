@@ -9,16 +9,32 @@ const input = readInput()
 const root = projectDir(input)
 const lines = []
 
-const branch = run('git', ['branch', '--show-current'], root, 10_000).out.trim()
+const git = run('git', ['branch', '--show-current'], root, 10_000)
+const branch = git.code === 0 ? git.out.trim() : ''
 lines.push(`Branch: ${branch || '(detached)'}`)
 
-const specsDir = path.join(root, 'docs/specs')
-if (existsSync(specsDir)) {
-  const active = readdirSync(specsDir)
-    .filter((f) => f.endsWith('.md'))
-    .filter((f) => /^Status:\s*in-progress/im.test(readFileSync(path.join(specsDir, f), 'utf8')))
-  lines.push(`Active specs: ${active.length ? active.join(', ') : 'none'}`)
+// Spec Kit features: specs/NNN-name/{spec.md,tasks.md}. Show status and open task count for unfinished ones.
+const specsDir = path.join(root, 'specs')
+const readIf = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : '')
+const features = existsSync(specsDir)
+  ? readdirSync(specsDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && /^\d{3}-/.test(d.name))
+      .map((d) => d.name)
+      .sort()
+  : []
+const unfinished = []
+for (const name of features) {
+  const status = readIf(path.join(specsDir, name, 'spec.md'))
+    .match(/^\*\*Status\*\*:\s*(.+)$/m)?.[1]
+    ?.trim()
+  const tasks = readIf(path.join(specsDir, name, 'tasks.md'))
+  const open = (tasks.match(/^- \[ \] T\d+/gm) ?? []).length
+  const done = (tasks.match(/^- \[[xX]\] T\d+/gm) ?? []).length
+  if (!tasks || open > 0)
+    unfinished.push(`${name} (${status ?? 'no spec'}${tasks ? `, ${done}/${open + done} tasks` : ''})`)
 }
+lines.push(`Features in progress: ${unfinished.length ? unfinished.join('; ') : 'none'}`)
+lines.push('Rebuild: run /rebuild-next to continue (scope: docs/rebuild/backlog.md).')
 
 const prs = run(
   'gh',

@@ -1,12 +1,22 @@
 # EG Sound & Lighting — AI Development System & Rebuild Plan
 
-_Revision 2 · 2026-12-23 · Status: decisions D1–D5 recommended; owner inputs in §10 still open_
-_Replaces: the BMAD v4 workflow and the "Agentic SDLC Factory" spec. Revision 1 (2026-11-07/09) was audited on 2026-12-23; §0 lists what changed._
+_Revision 3 · 2026-12-23 · Status: D1, D2, D4 accepted; D3 and D5 superseded by ADR 0002; owner inputs in §10 still open_
+
+> **Revision 3 (2026-12-23, owner direction).** The rebuild covers **all** legacy functionality, uses the
+> latest stack at every layer, and runs on **Spec Kit (what) + Superpowers (how)**. Where this document
+> disagrees with the sources below, the sources win:
+>
+> - Principles, domain rules, stack constraints, workflow gates: `.specify/memory/constitution.md`
+> - Scope and build order (replaces §5.2 and Phase 3 of §6): `docs/rebuild/backlog.md`, enforced by `npm run check:backlog`
+> - Evidence: `docs/rebuild/requirements-register.md` (250 R-ids), `docs/rebuild/legacy-app-inventory.md` (104 F-ids), `docs/rebuild/stack-research.md`
+> - Decision record: `docs/decisions/0002-spec-kit-and-full-coverage.md`
+> - Entry point for building: `/rebuild-next`
+>   _Replaces: the BMAD v4 workflow and the "Agentic SDLC Factory" spec. Revision 1 (2026-11-07/09) was audited on 2026-12-23; §0 lists what changed._
 
 This is the plan for two things that have to fit together:
 
 1. The **development system**: how Claude Code builds this app with as much autonomy as possible, and stops loudly when something is wrong.
-2. The **app it builds**: a scoped rebuild of the EG platform on current library versions.
+2. The **app it builds**: a full-coverage rebuild of the EG platform on the current stack (backlog in `docs/rebuild/backlog.md`).
 
 ---
 
@@ -64,7 +74,7 @@ This is the plan for two things that have to fit together:
    - Access: RLS, tested with pgTAP.
    - Prices: computed on the server.
 3. **Use Claude Code's native features first.** Hooks, subagents, skills, built-in worktrees, the GitHub Action and MCP. Third-party pieces need a reason to be there.
-4. **One methodology, not a stack.** Superpowers (D3).
+4. **One methodology per layer.** Spec Kit for specification, Superpowers for execution, joined by one small owned bridge (ADR 0002).
 5. **Autonomy goes up, review stays human.** Agents plan, code, test, open PRs and fix CI. The owner merges to `main` and approves prod deploys, live keys and DNS.
 6. **The repo is the memory, and CI is the only status.** No status docs that claim completeness.
 7. **Business facts come from the owner, never from the model.** No invented phone numbers, prices, policies or certifications. Anything not yet supplied renders as a visible `TODO(owner)` that fails the launch checklist.
@@ -78,7 +88,7 @@ All 18 sections were read. The goals are sound. The implementation mostly report
 
 | Spec section / component                                       | What the spec's code actually does                                                                                             | Ruling              | Replacement in this plan                                                                                        |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------- | --------------------------------------------------------------------------------------------------------------- |
-| §1 Layer 0 "executable corpus": 150-row ledger, 43 corrections | Generates 145 filler rows tagged `[PROVEN]`; the gate counts rows                                                              | **Drop**            | `docs/specs/*.md` acceptance criteria, each mapped to a real test                                               |
+| §1 Layer 0 "executable corpus": 150-row ledger, 43 corrections | Generates 145 filler rows tagged `[PROVEN]`; the gate counts rows                                                              | **Drop**            | `specs/NNN/spec.md` acceptance criteria, each mapped to a real test                                             |
 | §1/§2 CliffCompaction proxy                                    | Real, but a v0.1.0 research prototype that proxies the model API                                                               | **Not now**         | Native compaction, a short CLAUDE.md, specs on disk                                                             |
 | §1 Letta / Zep memory                                          | Never installed by the script                                                                                                  | **Drop**            | Native auto-memory + `docs/decisions/` (ADRs)                                                                   |
 | §1 Context7 MCP                                                | Real. The spec's `claude mcp add context7` has no URL                                                                          | **Keep**            | Project `.mcp.json` entry (§4.4)                                                                                |
@@ -110,7 +120,7 @@ All 18 sections were read. The goals are sound. The implementation mostly report
  OWNER ── supplies business facts ── approves spec ── reviews PR ── merges ── approves prod deploy
    │                                        ▲
    ▼                                        │
- GitHub Issue / docs/specs/NNN.md           │ PR: CI green + reviewer report + Vercel preview
+ backlog row → specs/NNN-name/             │ PR: CI green + reviewer report + Vercel preview
    ▼                                        │
  Claude Code (via the workstation launcher: open profile, auto mode, machine sandbox)
    │  Superpowers: brainstorm → plan → native worktree → TDD subagents → review → finish-branch
@@ -190,7 +200,7 @@ This machine runs every session through a launcher, with managed settings, auto 
 - No imports from repo code.
 - Every script is tested in CI by feeding sample JSON. A missing script is non-blocking in Claude Code, so CI also checks that each file exists.
 
-### 4.3 Workflow plugin: **Superpowers v7.1.0** (D3)
+### 4.3 Workflow: **Spec Kit v1.5.1 + Superpowers v7.1.0** (ADR 0002; the text below is the original Superpowers-only design, kept for history; the step table in the constitution is current)
 
 - Enable it at project scope (`enabledPlugins` in `.claude/settings.json`; marketplace `claude-plugins-official`).
 - It provides:
@@ -200,7 +210,7 @@ This machine runs every session through a launcher, with managed settings, auto 
   - blocking code review;
   - verification before completion;
   - finish-branch, plus systematic debugging.
-- Brainstorm/design outputs are saved as `docs/specs/NNN-<name>.md`.
+- Specs live in `specs/NNN-<name>/` (Spec Kit). Superpowers brainstorming is switched off.
 - **Off for this project:** compound-engineering (overlapping workflows, Rails agents) and all BMAD v4 commands.
 - **Kept:** pr-review-toolkit (reviewer). ralph-loop is available only for level-3 runs (§7).
 
@@ -258,7 +268,7 @@ Path limits are enforced by a `hooks: PreToolUse` block inside each agent file. 
 
 ## 5. The app
 
-### 5.1 Stack (verified 2026-12-23)
+### 5.1 Stack (verified 2026-12-23; **superseded by the constitution's Technology section and `docs/rebuild/stack-research.md`**: Node 26, TypeScript 6.0, nuqs instead of TanStack Query/Zustand, react-email 6, Vercel AI SDK for AI)
 
 | Package                                                     | Version                 | Note                                                                                                                                                                                      |
 | ----------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -279,7 +289,7 @@ Path limits are enforced by a `hooks: PreToolUse` block inside each agent file. 
 
 **AI (v2):** `genkit` 1.45 + `@genkit-ai/google-genai`.
 
-### 5.2 v1 scope
+### 5.2 v1 scope (**superseded by `docs/rebuild/backlog.md`**, which covers every legacy requirement; kept for the reasoning)
 
 **Public site**
 
@@ -363,7 +373,7 @@ Path limits are enforced by a `hooks: PreToolUse` block inside each agent file. 
 
 **Cut:** "autonomous business engine", competitor and backlink automation, LLMO automation, production project management.
 
-### 5.3 Domain rules (in CLAUDE.md; enforced in DB, tests and lint)
+### 5.3 Domain rules (now in the constitution, principles II–VIII; enforced in DB, tests and lint)
 
 **Inventory model (hybrid)**
 
@@ -434,7 +444,7 @@ Path limits are enforced by a `hooks: PreToolUse` block inside each agent file. 
 ### 5.6 Content, brand and assets
 
 - **Content model:** page copy, projects/portfolio, testimonials and brands live in the repo as MDX/JSON, edited via PRs (Claude can do it from an issue). Equipment photos upload through admin to Supabase Storage. A CMS is deferred to v2.
-- **Brand:** dark (#000) + neon accent theme and Inter (from the PRD NFRs, UI/UX spec §6 and CLAUDE.md), written as Tailwind 4 theme tokens in `docs/specs/000-design-tokens.md`. Logo, favicon and OG image are **owner-supplied**; none exist in the repo today.
+- **Brand:** dark (#000) + neon accent theme and Inter (from the PRD NFRs, UI/UX spec §6 and CLAUDE.md), written as Tailwind 4 theme tokens by feature `002-design-system-and-shell`. Logo, favicon and OG image are **owner-supplied**; none exist in the repo today.
 - **3D/WebGL hero:** deferred to v2 by decision. v1 uses a video or photo hero within the LCP budget.
 - **Drawbridge:** the `/bridge` command can stay. `.moat/` has never existed, so there's no UI task backlog to import.
 - **No owner PII or business-sensitive data in git:** contact details come from env/config, and pricing comes from the DB.
@@ -497,11 +507,11 @@ Path limits are enforced by a `hooks: PreToolUse` block inside each agent file. 
 
 ## 7. Operating loop and autonomy levels
 
-| Level               | How                                                                                                                                                                                                                 | Human touchpoints                 |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| 1 Interactive       | `claude` in the repo (via the launcher) → Superpowers brainstorm/plan → execute                                                                                                                                     | Approve plan, review PR, merge    |
-| 2 Delegated         | GitHub issue linking a spec + `@claude` → the Action builds on a branch, opens a PR                                                                                                                                 | Write issue, review PR, merge     |
-| 3 Backlog burn-down | Headless `claude -p` through the launcher (which applies `denyInsteadOfPrompting`), or ralph-loop, works through `docs/specs` in order. **Stops** when ≥3 `agent` PRs are open, or CI fails twice on the same task. | Merge PRs to release backpressure |
+| Level               | How                                                                                                                                                                                                                                             | Human touchpoints                 |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| 1 Interactive       | `claude` in the repo (via the launcher) → Superpowers brainstorm/plan → execute                                                                                                                                                                 | Approve plan, review PR, merge    |
+| 2 Delegated         | GitHub issue linking a spec + `@claude` → the Action builds on a branch, opens a PR                                                                                                                                                             | Write issue, review PR, merge     |
+| 3 Backlog burn-down | Headless `claude -p` through the launcher (which applies `denyInsteadOfPrompting`), or ralph-loop, runs `/rebuild-next` through `docs/rebuild/backlog.md` in order. **Stops** when ≥3 `agent` PRs are open, or CI fails twice on the same task. | Merge PRs to release backpressure |
 
 **Never autonomous:** merging to `main`, prod migrations, live Stripe keys, DNS, deleting data, sending customer email from prod.
 
@@ -556,7 +566,7 @@ Sources: GitHub, Supabase, Vercel, Netlify, OpenNext, AWS, Railway, Stripe and N
 - **Phase 4 (launch) decision, still open:** a site that takes payments needs a hosted database with backups that doesn't pause. Supabase Pro ($25/mo, 7-day backups, never pauses) is the default; the migrations and pgTAP suite are portable to it unchanged. Supabase Free (no backups, pauses after 7 idle days) is not suitable for production.
 - The old cloud projects and their exposed keys are closed (§0).
 
-### D3. Workflow → **Superpowers only (v7.1.0); no Spec Kit; no BMAD**
+### D3. Workflow → ~~Superpowers only~~ **superseded: Spec Kit v1.5.1 + Superpowers v7.1.0; no BMAD** (ADR 0002)
 
 - **Superpowers** covers _how_ (worktree, TDD, subagents, review) and suits a solo dev in one repo. It's in the official marketplace and prefers native worktrees, which matches this machine.
 - **Spec Kit** (v1.5.1) covers _what_. Its documented install is a global `uv tool install`, which this machine refuses; a one-off `uvx` run would work. It also adds a second command set.
@@ -573,7 +583,7 @@ Sources: GitHub, Supabase, Vercel, Netlify, OpenNext, AWS, Railway, Stripe and N
   - Railway: no built-in cron.
 - **Launch cost:** about **$45/mo** + Stripe fees (+ Stripe Tax 0.5% if used).
 
-### D5. v1 scope → **self-serve online booking for dry-hire items; everything else through quotes that convert into reservations; no sales cart**
+### D5. v1 scope → (**scope superseded by the full backlog; "no sales cart" stands as a Parked row**) **self-serve online booking for dry-hire items; everything else through quotes that convert into reservations; no sales cart**
 
 - **Evidence:**
   - The inventory sheet is a rental fleet: quantities and a single "PRICE" column (the period isn't stated; day rates are likely but must be confirmed), with no sale SKUs.

@@ -9,7 +9,7 @@ Review the current branch against `main` (`git diff main...HEAD`). Do not edit a
 
 Check, and report each finding as BLOCKER / SHOULD-FIX / NIT with file:line:
 
-1. **Spec:** every acceptance criterion in the linked `docs/specs/` file is implemented _and_ tested.
+1. **Spec:** every functional requirement and acceptance scenario in `specs/NNN-name/spec.md` is implemented _and_ tested; every T-ID in `tasks.md` is `[X]`; every R-id the backlog row lists is addressed or moved in the backlog with a reason.
 2. **Domain rules (CLAUDE.md):** server-side prices only; webhook-only paid state; one availability
    table; cents as integers; RLS on new tables; `getClaims()` on the server, never `getSession()`.
 3. **Security:** no secrets or owner PII in code; no secret key in client components or

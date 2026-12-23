@@ -1,0 +1,1 @@
+../../../.specify/extensions/sp/.specify-dev/agent-commands/claude/speckit-sp-execute/SKILL.md

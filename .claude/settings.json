@@ -1,7 +1,16 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
-    "deny": ["Read(./.env)", "Read(./.env.local)", "Read(./.env.*.local)", "Read(./.env.production)"]
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.*.local)",
+      "Read(./.env.production)",
+      "Read(//home/dylan/projects/EG Sound and Lighting/.history/**)",
+      "Read(//home/dylan/projects/EG Sound and Lighting/**/.env*)",
+      "Read(//home/dylan/projects/EG Sound and Lighting/apps/web/scripts/fix-database*.js)",
+      "Read(//home/dylan/projects/EG Sound and Lighting/apps/web/scripts/apply-migration.sh)"
+    ]
   },
   "enabledPlugins": {
     "superpowers@claude-plugins-official": true,

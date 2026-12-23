@@ -15,10 +15,11 @@
     "test:mutation": "stryker run",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run build",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run check:backlog && npm test && npm run build",
     "db:types": "supabase gen types typescript --local > types/database.ts",
     "secrets:scan": "gitleaks git --redact --no-banner",
-    "e2e:install": "PLAYWRIGHT_BROWSERS_PATH=0 playwright install chromium"
+    "e2e:install": "PLAYWRIGHT_BROWSERS_PATH=0 playwright install chromium",
+    "check:backlog": "node scripts/check-backlog.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

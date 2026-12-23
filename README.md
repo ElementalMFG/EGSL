@@ -25,6 +25,10 @@ CI runs all of them, plus a secret scan of the full history, on every pull reque
 
 ## How this project is developed
 
-Claude Code does most of the implementation under the rules in `CLAUDE.md`, the guard hooks in
-`.claude/hooks/` and the required CI checks. The owner reviews and merges every pull request. The plan,
-decisions and scope are in `docs/PLAN.md`.
+Claude Code does most of the implementation; the owner approves specs and merges every pull request.
+
+- **What to build:** `docs/rebuild/backlog.md` maps every requirement and feature of the legacy app to 32 features. `npm run check:backlog` proves nothing was dropped.
+- **Rules:** `.specify/memory/constitution.md`.
+- **Workflow:** [Spec Kit](https://github.com/github/spec-kit) writes each feature's spec, plan and tasks in `specs/NNN-name/`. [Superpowers](https://github.com/obra/superpowers) builds it test-first in an isolated worktree, with review.
+- **Start or continue:** run `/rebuild-next` in Claude Code.
+- **Guardrails:** hooks in `.claude/hooks/` and the required CI checks.
