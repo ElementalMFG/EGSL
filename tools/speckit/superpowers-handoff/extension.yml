@@ -6,7 +6,7 @@ extension:
   version: '0.1.0'
   description: 'Spec Kit owns what (spec, plan, tasks); Superpowers executes tasks.md with worktree, TDD, subagents, review and finish.'
   author: eg-platform
-  repository: https://github.com/ElementalMFG/eg-platform
+  repository: https://github.com/ElementalMFG/EGSL
   license: MIT
   category: process
   effect: read-write

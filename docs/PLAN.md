@@ -545,7 +545,7 @@ Path limits are enforced by a `hooks: PreToolUse` block inside each agent file. 
 
 Sources: GitHub, Supabase, Vercel, Netlify, OpenNext, AWS, Railway, Stripe and Next.js docs; npm; the GitHub releases of Superpowers, Spec Kit and BMAD (fetched 2026-11-08 and re-checked 2026-12-23). Local: repo metadata, the inventory sheet, the Brief, the PRD, `~/System/ARCHITECTURE.md`.
 
-### D1. Repository → **new public repo `eg-platform`; archive `EG-DEV` (stays public, read-only)** _(revised 2026-12-23: owner keeps repos public)_
+### D1. Repository → **new public repo `ElementalMFG/EGSL` (local folder `eg-platform`); archive `EG-DEV` (stays public, read-only)** _(revised 2026-12-23: owner keeps repos public)_
 
 - **Why a new repo:** the legacy history holds two service-role keys, an access token, `node_modules` and `.history` env copies. A fresh repo starts with zero secrets and a correct `.gitignore`.
 - **Public is workable:**
