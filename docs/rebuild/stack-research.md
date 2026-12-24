@@ -1,5 +1,7 @@
 # EG platform: stack research by layer (verified 2026-12-23)
 
+> **Later changes:** the dependency tool is Dependabot, not Renovate (ADR 0003); TypeScript is 6.0.3 and Node 26, as recommended here (applied in commit `54bda87`).
+
 Inputs: `/home/dylan/projects/eg-platform/docs/PLAN.md` (rev 2, §4–§5), `/home/dylan/projects/eg-platform/package.json`, `next.config.ts`, `components.json`, `eslint.config.mjs`, `renovate.json`.
 Sources: `npm view <pkg> version time` (date = publish date of the `latest` version), `npm view … peerDependencies`, nodejs.org/dist/index.json, GitHub releases API, and the official docs/changelogs named in the rows. "npm" in the Source column means npm registry on 2026-12-23.
 

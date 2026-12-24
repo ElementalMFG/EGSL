@@ -1,11 +1,11 @@
 // PreToolUse (Write|Edit|MultiEdit|NotebookEdit): block writes to protected project paths.
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { block, projectDir, readInput, relPath, run } from './lib.mjs'
+import { absFile, block, projectDir, readInput, relPath, run } from './lib.mjs'
 
 const input = readInput()
-const root = projectDir(input)
-const file = input.tool_input?.file_path ?? input.tool_input?.notebook_path
+const file = absFile(input, input.tool_input?.file_path ?? input.tool_input?.notebook_path)
+const root = projectDir(input, file)
 const rel = relPath(root, file)
 if (!rel) process.exit(0) // outside the project: not this hook's business
 

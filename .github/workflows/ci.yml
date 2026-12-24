@@ -31,6 +31,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
+      - name: Every requirement and legacy feature is mapped to the backlog
+        run: npm run check:backlog
       - run: npm test -- --coverage
       - run: npm run build
 

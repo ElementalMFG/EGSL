@@ -1,6 +1,6 @@
 # 0001 Rebuild on a fresh repository with a Claude Code native dev system
 
-Date: 2026-12-23 · Status: accepted
+Date: 2026-12-23 · Status: accepted; D3 (workflow) and the D5 scope wording are superseded by ADR 0002
 
 ## Context
 

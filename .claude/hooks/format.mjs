@@ -1,14 +1,16 @@
 // PostToolUse (Write|Edit|MultiEdit): format the file, then show remaining lint errors to Claude.
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { projectDir, readInput, relPath, run } from './lib.mjs'
+import { absFile, mainDir, projectDir, readInput, relPath, run } from './lib.mjs'
 
 const input = readInput()
-const root = projectDir(input)
-const rel = relPath(root, input.tool_input?.file_path)
+const file = absFile(input, input.tool_input?.file_path)
+const root = projectDir(input, file)
+const rel = relPath(root, file)
 if (!rel || rel.startsWith('node_modules/') || !existsSync(path.join(root, rel))) process.exit(0)
 
-const bin = (name) => path.join(root, 'node_modules', '.bin', name)
+const binDir = existsSync(path.join(root, 'node_modules')) ? root : mainDir(input)
+const bin = (name) => path.join(binDir, 'node_modules', '.bin', name)
 
 if (/\.(tsx?|jsx?|mjs|cjs|css|json|md|mdx|ya?ml)$/.test(rel) && existsSync(bin('prettier'))) {
   run(bin('prettier'), ['--write', '--log-level', 'warn', rel], root, 60_000)

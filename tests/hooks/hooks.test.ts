@@ -85,6 +85,14 @@ describe('guard-paths', () => {
     expect(write('app/page.tsx').code).toBe(0)
     expect(write('/etc/hosts').code).toBe(0)
   })
+
+  it('protects the same paths inside a native worktree', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'guard-wt-'))
+    expect(write('.claude/worktrees/001-x/.claude/settings.json', dir).code).toBe(2)
+    expect(write('.claude/worktrees/001-x/.github/workflows/ci.yml', dir).code).toBe(2)
+    expect(write('.claude/worktrees/001-x/.env.local', dir).code).toBe(2)
+    expect(write('.claude/worktrees/001-x/app/page.tsx', dir).code).toBe(0)
+  })
 })
 
 describe('agent-scope', () => {
@@ -99,6 +107,11 @@ describe('agent-scope', () => {
     expect(scoped('supabase/migrations/1_x.sql')).toBe(0)
     expect(scoped('types/database.ts')).toBe(0)
     expect(scoped('app/page.tsx')).toBe(2)
+  })
+
+  it('applies the scope relative to a native worktree', () => {
+    expect(scoped('.claude/worktrees/001-x/supabase/migrations/1_x.sql')).toBe(0)
+    expect(scoped('.claude/worktrees/001-x/app/page.tsx')).toBe(2)
   })
 })
 

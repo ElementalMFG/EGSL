@@ -1,7 +1,7 @@
 # 0003: Dependabot instead of Renovate
 
 - **Status:** Accepted (owner asked for the safest fit, on free tiers only), 2026-12-24
-- **Supersedes:** the Renovate lines in PLAN §5.3 and stack-research ("Deps: Renovate weekly")
+- **Supersedes:** the Renovate lines in PLAN §4.6 and stack-research ("Deps: Renovate weekly")
 
 ## Context
 
