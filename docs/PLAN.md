@@ -1,6 +1,6 @@
 # EG Sound & Lighting — AI Development System & Rebuild Plan
 
-_Revision 3 · 2026-12-23 · Status: D1, D2, D4 accepted; D3 and D5 superseded by ADR 0002; owner inputs in §10 still open_
+_Revision 3 · 2026-12-24 · Status: D1, D2, D4 accepted; D3 and D5 superseded by ADR 0002; deps tool superseded by ADR 0003 (Dependabot). Owner inputs in §10: O3 (logo/photos) and O11 (social) answered by `docs/rebuild/business-facts.md`; the rest open and tracked in the backlog's Owner decisions table_
 
 > **Revision 3 (2026-12-23, owner direction).** The rebuild covers **all** legacy functionality, uses the
 > latest stack at every layer, and runs on **Spec Kit (what) + Superpowers (how)**. Where this document
@@ -123,14 +123,14 @@ All 18 sections were read. The goals are sound. The implementation mostly report
  backlog row → specs/NNN-name/             │ PR: CI green + reviewer report + Vercel preview
    ▼                                        │
  Claude Code (via the workstation launcher: open profile, auto mode, machine sandbox)
-   │  Superpowers: brainstorm → plan → native worktree → TDD subagents → review → finish-branch
+   │  Spec Kit: specify → clarify → plan → tasks → analyze; Superpowers: native worktree → TDD subagents → review → finish-branch
    │  Subagents: db-architect · stripe-payments · ui-builder · test-engineer · reviewer
    │  MCP: Supabase (local stack) · Context7 · Playwright · shadcn
    │  Hooks: guard paths/commands · format+lint on edit · typecheck+tests before Stop · context at start
    ▼
  Branch → PR (label: agent) → GitHub Actions (public repo: free minutes; fork PRs get no secrets)
    typecheck · eslint · vitest · pgTAP/RLS · migration check · build · Playwright E2E + axe · gitleaks
-   · Stryker (domain, pilot) · Lighthouse
+   · Stryker (domain, pilot) · Lighthouse  [planned; not yet CI jobs]
    ▼
  Owner merges → Vercel prod; migrations pushed by owner-run step
 ```
@@ -163,7 +163,7 @@ This machine runs every session through a launcher, with managed settings, auto 
 - **Commits** use explicit pathspecs (`git commit -- <paths>`).
 - **Secret environment variables** aren't passed to sandboxed commands. The app reads `.env.local` itself; MCP auth uses OAuth (§4.4).
 - **Docker is reachable from the sandbox** (Podman 4.9.3 behind the docker CLI), **but `supabase start` fails today** (checked 2026-12-23): containers created through the Docker API get `pids.max = 1`, so Postgres cannot fork ("can't fork: Resource temporarily unavailable"). The `podman` CLI gives 2048, and an explicit `--pids-limit` works. This is workstation container config, so it was handed to System; `scripts/setup-dev.sh` detects it. CI is unaffected (GitHub runners use real Docker).
-- **Node** is 22.23.5 via mise. Node ≥22.13 is needed (Vitest 5, Stryker 10, ctx7).
+- **Node** is 26 LTS via mise (`mise.toml`); CI uses Node 26.
 - **Claude Code** is 2.1.357.
 
 ### 4.1 Claude Code core
@@ -240,7 +240,7 @@ Path limits are enforced by a `hooks: PreToolUse` block inside each agent file. 
 
 ### 4.6 CI: `.github/workflows/ci.yml` (required for merge via branch protection)
 
-1. `npm ci` (Node 22.13+) → `tsc --noEmit` → `eslint .` (no `next lint` in Next 16; ESLint 9 or 10 flat config with rules banning `parseFloat` on money, `@ts-ignore` and `as any`).
+1. `npm ci` (Node 26) → `tsc --noEmit` → `eslint .` (no `next lint` in Next 16; ESLint 9 or 10 flat config with rules banning `parseFloat` on money, `@ts-ignore` and `as any`).
 2. `vitest run --coverage`, with a threshold on `lib/domain/**`.
 3. `supabase start` → migrations on a clean DB → `supabase test db` (pgTAP: RLS on every table, no overlapping bookings, pool counts never negative) → `supabase db lint` → `check-migrations.mjs`.
 4. `next build` (Turbopack is the default).
@@ -249,10 +249,10 @@ Path limits are enforced by a `hooks: PreToolUse` block inside each agent file. 
    - book (self-bookable) → Stripe test Checkout → webhook → portal shows the rental;
    - admin creates a hold, and the same dates become unavailable.
    - **axe-core** accessibility checks on every visited page (WCAG 2.2 AA).
-6. **StrykerJS** on `lib/domain/**`. It starts as a **pilot** (non-blocking) because of open Vitest-5 runner issues. It becomes required after one clean month.
+6. **StrykerJS** on `lib/domain/**` (_planned, not yet a CI job_). It starts as a **pilot** (non-blocking) because of open Vitest-5 runner issues. It becomes required after one clean month.
 7. **gitleaks** (binary v8.30+ or `gitleaks-action` v3; no license needed for a personal account). Also turn on GitHub **secret scanning and repo-level push protection** in Settings → Advanced Security. They're free for public repos, but repo push protection is off by default.
-8. Lighthouse CI (`treosh/lighthouse-ci-action`) on public pages: LCP < 2.5 s, accessibility ≥ 95.
-9. A hook self-test job (§4.2).
+8. _Planned, not yet a CI job:_ Lighthouse CI (`treosh/lighthouse-ci-action`) on public pages: LCP < 2.5 s, accessibility ≥ 95.
+9. Hook self-tests (§4.2) run inside the unit-test job (`tests/hooks/`).
 
 **Also**
 
@@ -444,7 +444,7 @@ Path limits are enforced by a `hooks: PreToolUse` block inside each agent file. 
 ### 5.6 Content, brand and assets
 
 - **Content model:** page copy, projects/portfolio, testimonials and brands live in the repo as MDX/JSON, edited via PRs (Claude can do it from an issue). Equipment photos upload through admin to Supabase Storage. A CMS is deferred to v2.
-- **Brand:** dark (#000) + neon accent theme and Inter (from the PRD NFRs, UI/UX spec §6 and CLAUDE.md), written as Tailwind 4 theme tokens by feature `002-design-system-and-shell`. Logo, favicon and OG image are **owner-supplied**; none exist in the repo today.
+- **Brand (superseded by `docs/rebuild/business-facts.md`: the real logo is in `docs/brand/`, the brand colour is blue, and 194 real photos are listed):** dark (#000) + neon accent theme and Inter (from the PRD NFRs, UI/UX spec §6 and CLAUDE.md), written as Tailwind 4 theme tokens by feature `002-design-system-and-shell`. Logo, favicon and OG image are **owner-supplied**; none exist in the repo today.
 - **3D/WebGL hero:** deferred to v2 by decision. v1 uses a video or photo hero within the LCP budget.
 - **Drawbridge:** the `/bridge` command can stay. `.moat/` has never existed, so there's no UI task backlog to import.
 - **No owner PII or business-sensitive data in git:** contact details come from env/config, and pricing comes from the DB.
@@ -463,13 +463,13 @@ Path limits are enforced by a `hooks: PreToolUse` block inside each agent file. 
 
 **Phase 1: Dev-system bootstrap** (½–1 day)
 
-1. Create the public repo `eg-platform` (D1). Turn on secret scanning + push protection and set up branch protection. Archive `EG-DEV` (read-only).
-2. Run `create-next-app@latest` with Next 16, TS, Tailwind 4 and App Router; pin TypeScript 5.9.3. Then `npx shadcn@latest init`, `npx supabase init`.
+1. Create the public repo `ElementalMFG/EGSL` (D1; local folder `eg-platform`; done 2026-12-23). Turn on secret scanning + push protection and set up branch protection. Archive `EG-DEV` (read-only).
+2. Run `create-next-app@latest` with Next 16, TS, Tailwind 4 and App Router; pin TypeScript 6.0.3 (<6.1). Then `npx shadcn@latest init`, `npx supabase init`.
 3. Write the correct `.gitignore` first (`node_modules`, `.next`, `.env*`, `.history/`, `.vercel`, `coverage`, `supabase/.temp`).
 4. Claude writes, with the file tools: CLAUDE.md, `.claude/settings.json`, `.claude/hooks/*.mjs`, `.claude/agents/*.md`, `.mcp.json`.
 5. Turn on Superpowers at project scope and add the Supabase skills. The **owner** supplies the Context7 API key (optional; Context7 works without one at lower limits).
 6. CI workflow, Dependabot, the Claude GitHub app (review workflow selected).
-7. `scripts/setup-dev.sh` checks only (it installs nothing global): Node ≥22.13, docker reachable, gitleaks on PATH, `npm ci`, prints missing `.env.local` keys.
+7. `scripts/setup-dev.sh` checks only (it installs nothing global): Node ≥26, docker reachable, gitleaks on PATH, `npm ci`, prints missing `.env.local` keys.
 8. **Gate proof:** open a PR with a type error, an RLS-less table, an overlapping-booking insert, an inaccessible button and a fake secret. CI must fail on every one. Then fix it and see it go green.
 
 **Phase 2: Data foundation** (1–2 days)
@@ -499,7 +499,7 @@ Path limits are enforced by a `hooks: PreToolUse` block inside each agent file. 
 - DNS cutover with Resend SPF/DKIM/DMARC that keeps existing MX/Workspace mail working.
 - 301s, Search Console, Google Business Profile.
 - Choose and provision the hosted production database (D2); the agent's Supabase MCP stays local-only.
-- Monitoring (Vercel + Supabase logs; Sentry optional).
+- Monitoring: Vercel + Supabase logs, plus Sentry (free Developer tier: source-mapped server and client errors, which Vercel logs don't give).
 
 **Phase 5: v2 features**, each specced fresh.
 
@@ -594,9 +594,9 @@ Sources: GitHub, Supabase, Vercel, Netlify, OpenNext, AWS, Railway, Stripe and N
 
 | #   | Decision | Recommendation                                                                                      | Cost                   |
 | --- | -------- | --------------------------------------------------------------------------------------------------- | ---------------------- |
-| D1  | Repo     | New public `eg-platform`; archive `EG-DEV`; push protection + gitleaks                              | $0                     |
+| D1  | Repo     | New public `ElementalMFG/EGSL` (folder `eg-platform`); archive `EG-DEV`; push protection + gitleaks | $0                     |
 | D2  | Database | Local Supabase only during the build; hosted production DB chosen at Phase 4 (Supabase Pro default) | $0 → ~$25/mo at launch |
-| D3  | Workflow | Superpowers v7.1 only                                                                               | $0                     |
+| D3  | Workflow | Spec Kit v1.5.1 + Superpowers v7.1.0 (ADR 0002)                                                     | $0                     |
 | D4  | Hosting  | Vercel Pro from first public deploy                                                                 | $0 → $20/mo            |
 | D5  | v1 scope | Dry-hire self-booking + quote→reservation; no sales cart                                            | Stripe fees            |
 
@@ -604,7 +604,7 @@ Sources: GitHub, Supabase, Vercel, Netlify, OpenNext, AWS, Railway, Stripe and N
 
 ## 10. Owner inputs (business facts the system must not invent)
 
-Needed before the phase shown. Until supplied, they render as `TODO(owner)` and block launch.
+The "Needed by" phases are from revision 2; the backlog's **Owner decisions needed** table maps each O-row to the features it blocks and is the live tracker. Until supplied, they render as `TODO(owner)` and block launch.
 
 | #   | Input                                                                                                                   | Needed by                           |
 | --- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |

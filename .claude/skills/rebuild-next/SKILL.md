@@ -8,6 +8,15 @@ description: Continue the legacy-to-new rebuild. Finds the next feature in docs/
 The backlog (`docs/rebuild/backlog.md`) is the scope and order. The constitution governs everything.
 This skill never skips owner approval and never merges.
 
+## 0. Preflight
+
+- `gh auth status` must succeed (the PR queue and states come from GitHub). If it fails, stop and give
+  the owner the exact sign-in command. Repo admin calls use `env -u GH_TOKEN gh …` (the stored login).
+- Run `scripts/setup-dev.sh`. If it reports that containers cannot fork, the local database is
+  unavailable: the spec, plan and tasks steps don't need it, and at execute time the CI database job
+  is the gate (see `/speckit-sp-execute` Step 3). Say so in the report.
+- `git status` must be clean and `main` up to date with `origin/main` before starting a new feature.
+
 ## 1. Find where we are
 
 1. Read the backlog tables in order: Launch, then 1.1, then AI. Ignore Parked.
@@ -33,16 +42,19 @@ Read the backlog section "Owner decisions needed", and `docs/PLAN.md` section 10
 
 ## 3. Resume at the right step
 
-| State             | Do                                                                                                                                                                                                                                                                                                        |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| not started       | `/speckit-assess-intake` using the row's Legacy reference paths (read-only; skip `*-COMPLETE.md`, never open `.env*` or `.history/`). Then `-define`, `-shape`, `-decide`. Then `/speckit-specify --number NNN "<row text>; covers <R-ids>; replaces <F-ids>; legacy: <paths>"`. Then `/speckit-clarify`. |
-| spec not approved | Summarise the spec for the owner: user stories, acceptance criteria, R-ids covered, TODO(owner) list. Ask for approval. **Stop here until they approve.**                                                                                                                                                 |
-| approved, no plan | `/speckit-plan`, then `/speckit-tasks` (analyze runs automatically; fix CRITICAL findings).                                                                                                                                                                                                               |
-| tasks ready       | `/speckit-sp-execute`.                                                                                                                                                                                                                                                                                    |
-| tasks done, no PR | `/speckit-converge`, then the checks, then `reviewer`, then finish the branch as a PR labelled `agent`.                                                                                                                                                                                                   |
+| State             | Do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| not started       | `git switch -c NNN-name main` (the backlog name, e.g. `001-data-foundation`); then `/speckit-assess-intake` using the row's Legacy reference paths (read-only; skip `*-COMPLETE.md`, never open `.env*` or `.history/`). Then `-define`, `-shape`, `-decide`. Then, with `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name` exported (this fixes the number and name; Spec Kit uses it as-is), `/speckit-specify "<row text>; covers <R-ids>; replaces <F-ids>; legacy: <paths>"`. Then `/speckit-clarify`. |
+| resuming any step | `git switch NNN-name` and export `SPECIFY_FEATURE_DIRECTORY=specs/NNN-name` first.                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| spec not approved | Summarise the spec for the owner: user stories, acceptance criteria, R-ids covered, TODO(owner) list. Ask for approval. **Stop here until they approve.**                                                                                                                                                                                                                                                                                                                                           |
+| approved, no plan | `/speckit-plan`, then `/speckit-tasks` (analyze runs automatically; fix CRITICAL findings).                                                                                                                                                                                                                                                                                                                                                                                                         |
+| tasks ready       | `/speckit-sp-execute`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| tasks done, no PR | `/speckit-converge`, then the checks, then `reviewer`, then finish the branch as a PR labelled `agent`.                                                                                                                                                                                                                                                                                                                                                                                             |
 
 ## 4. Coverage stays honest
 
+- A backlog row is never killed by the assess pipeline. If `/speckit-assess-decide` returns anything
+  other than go, turn its reasons into owner questions and `TODO(owner)` items in the spec, and continue.
 - The spec lists every R-id in its backlog row, under its requirements.
 - If clarification shows an R-id doesn't belong here, or should be parked, open a backlog change in
   the same PR and say so in the PR body. Never drop it silently.

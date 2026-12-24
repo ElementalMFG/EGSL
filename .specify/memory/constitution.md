@@ -70,7 +70,8 @@ owner's rules. An amount sent by the browser is never trusted.
 - Never invent business facts: phone numbers, addresses, prices, policies, certifications, team
   members, testimonials, partner brands or client lists.
 - A missing fact renders as a visible `TODO(owner): …` and blocks launch.
-- The legacy site's copy is presumed invented unless the owner confirms it.
+- The legacy **app's** copy is presumed invented unless the owner confirms it. `docs/rebuild/business-facts.md`
+  (from the live site, named by the owner as the source) counts as owner-confirmed.
 - No owner PII or private pricing goes in git. Secrets come from the environment, and gitleaks scans
   every commit and the full history.
 
@@ -154,4 +155,4 @@ Amend by PR with `/speckit-constitution`, and the owner approves. Versions follo
 - MINOR: a principle is added.
 - PATCH: wording changes only.
 
-**Version**: 1.0.1 | **Ratified**: 2026-12-24 (owner approved by merging PR #1) | **Last Amended**: 2026-12-24
+**Version**: 1.0.2 | **Ratified**: 2026-12-24 (owner approved by merging PR #1) | **Last Amended**: 2026-12-24

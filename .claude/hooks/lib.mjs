@@ -12,8 +12,27 @@ export function readInput() {
   }
 }
 
-export function projectDir(input) {
+// The main checkout (where node_modules and the hook config live).
+export function mainDir(input) {
   return process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd()
+}
+
+// The checkout a tool call acts on: a native worktree under .claude/worktrees/<name>/ when the
+// file (or, without a file, the session cwd) is inside one; otherwise the main checkout.
+export function projectDir(input, file) {
+  const base = mainDir(input)
+  const probe = file ? path.resolve(input.cwd || base, file) : path.resolve(input.cwd || base)
+  const wtRoot = path.join(base, '.claude', 'worktrees') + path.sep
+  if (probe.startsWith(wtRoot)) {
+    const name = probe.slice(wtRoot.length).split(path.sep)[0]
+    if (name) return path.join(wtRoot, name)
+  }
+  return base
+}
+
+// Absolute path of a tool's file argument (Claude Code sends absolute paths; tests may not).
+export function absFile(input, file) {
+  return file ? path.resolve(input.cwd || mainDir(input), file) : file
 }
 
 // Path of `file` relative to the project, with forward slashes; null if outside it.

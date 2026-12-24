@@ -48,7 +48,7 @@ Themes to carry into copy: sustainability/eco, community, accessibility and coll
 
 Only a **privacy notice**: data collected only from what visitors send (email/contact); never sold or rented;
 shared only to fulfil the request; marketing email unless the person opts out; people may see, correct or delete
-their data; encryption in transit for sensitive data; staff access on a need-to-know basis. Feature 017 (legal) can start
+their data; encryption in transit for sensitive data; staff access on a need-to-know basis. Features 003 (legal pages) and 018 (data-request handling) can start
 from this and must add what the new app actually does: accounts, Stripe, analytics, cookies.
 There are **no rental terms** on the site: deposit, damage, late fees and cancellation are still owner questions.
 
@@ -74,3 +74,10 @@ projects or name those clients until the owner confirms.
 Phone, email, street address, service area (cities/region), hours, years in business, team and owner names,
 certifications, pricing, rental policies, testimonials, client names. A web search for public listings
 (2026-12-24) found nothing that matches this business.
+
+## Old site URLs (for the 301 map, feature 017)
+
+The live site is Joomla. Its public pages are `/`, `/events.html`, `/equipment.html`, `/domes.html`,
+`/art-installations.html`, `/about.html`, `/about-us.html`, `/contact.html`, `/contact-us.html` and
+`/our-policies.html`. Before cutover, add any other indexed paths (for example `index.php?…`) from Search Console.
+The photos are served from `/images/igallery/…` on the old host, so archive them (feature 018) before DNS changes.

@@ -1,7 +1,7 @@
 // Stop: Claude may not finish with type errors or failing related tests.
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { block, projectDir, readInput, run } from './lib.mjs'
+import { block, mainDir, projectDir, readInput, run } from './lib.mjs'
 
 const input = readInput()
 // Loop guard: Claude is already continuing because of this hook. Let it stop, so an
@@ -18,8 +18,11 @@ const changed = [
 
 if (changed.length === 0) process.exit(0)
 
-const bin = (name) => path.join(root, 'node_modules', '.bin', name)
+const binDir = existsSync(path.join(root, 'node_modules')) ? root : mainDir(input)
+const bin = (name) => path.join(binDir, 'node_modules', '.bin', name)
 
+// next typegen first: route types (LayoutProps, PageProps) are generated, as in `npm run typecheck`.
+run(bin('next'), ['typegen'], root, 120_000)
 const tsc = run(bin('tsc'), ['--noEmit', '--pretty', 'false'], root)
 if (tsc.code !== 0) block(`Type check failed. Fix these before finishing:\n${tsc.out.slice(-4000)}`)
 

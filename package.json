@@ -20,7 +20,8 @@
     "secrets:scan": "gitleaks git --redact --no-banner",
     "e2e:install": "PLAYWRIGHT_BROWSERS_PATH=0 playwright install chromium",
     "check:backlog": "node scripts/check-backlog.mjs",
-    "fetch:site-media": "node scripts/fetch-site-media.mjs"
+    "fetch:site-media": "node scripts/fetch-site-media.mjs",
+    "check:coverage": "node scripts/speckit-coverage.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
