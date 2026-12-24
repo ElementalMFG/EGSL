@@ -89,12 +89,12 @@ Changing a row, or moving something to _Parked_, is an owner-visible PR.
 
 ## Owner decisions needed before the specs that depend on them
 
-| Decision                                                                                                                                                                                   | Blocks        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
-| Pricing scheme: the legacy code has three conflicting tier systems. Pick one, or none at launch.                                                                                           | 009, 024      |
-| Business facts: legal name, phone, address/service area, hours, years in business, team, certifications, real projects, testimonials. All legacy copy is presumed invented (inventory §6). | 003, 017, 018 |
-| Rental policies: deposit %, damage waiver, late fees, cancellation, turnaround buffers per category, vetting threshold.                                                                    | 009, 010, 012 |
-| Logo, brand assets, photography. The legacy repo contains none.                                                                                                                            | 002, 003      |
-| Inventory corrections: the archived parse misfiled items. The import produces a review CSV for the owner.                                                                                  | 001, 004      |
+| Decision                                                                                                                                                                                                                                                     | Blocks        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| Pricing scheme: the legacy code has three conflicting tier systems. Pick one, or none at launch.                                                                                                                                                             | 009, 024      |
+| Business facts: **partly answered** by the live site (`business-facts.md`: name, tagline, services, domes, mission, social, privacy notice). Still needed: phone, email, address/service area, hours, years in business, team, certifications, testimonials. | 003, 017, 018 |
+| Rental policies: deposit %, damage waiver, late fees, cancellation, turnaround buffers per category, vetting threshold.                                                                                                                                      | 009, 010, 012 |
+| Logo and photography: **found** on the live site (`docs/brand/logo-legacy-site.png`, 194 photos in `live-site-media.txt`). Still needed: confirm rights to the partner-looking dome photos, and any higher-resolution originals or a vector logo.            | 002, 003      |
+| Inventory corrections: the archived parse misfiled items. The import produces a review CSV for the owner.                                                                                                                                                    | 001, 004      |
 
 See `docs/PLAN.md` section 10 for the full owner-input list.
