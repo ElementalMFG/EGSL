@@ -154,4 +154,4 @@ Amend by PR with `/speckit-constitution`, and the owner approves. Versions follo
 - MINOR: a principle is added.
 - PATCH: wording changes only.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-23 (pending owner approval) | **Last Amended**: 2026-12-23
+**Version**: 1.0.0 | **Ratified**: 2026-12-24 (owner approved by merging PR #1) | **Last Amended**: 2026-12-23
