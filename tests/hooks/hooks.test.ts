@@ -102,6 +102,23 @@ describe('agent-scope', () => {
   })
 })
 
+describe('context (SessionStart)', () => {
+  it('lists unfinished Spec Kit features with status and task counts', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'ctx-'))
+    mkdirSync(path.join(dir, 'specs/003-catalog'), { recursive: true })
+    writeFileSync(path.join(dir, 'specs/003-catalog/spec.md'), '**Status**: Approved\n')
+    writeFileSync(path.join(dir, 'specs/003-catalog/tasks.md'), '- [X] T001 a\n- [ ] T002 b\n')
+    const r = spawnSync(process.execPath, [path.join(HOOKS, 'context.mjs')], {
+      input: '{}',
+      encoding: 'utf8',
+      env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+    })
+    expect(r.status).toBe(0)
+    expect(r.stdout).toContain('003-catalog (Approved, 1/2 tasks)')
+    expect(r.stdout).toContain('/rebuild-next')
+  })
+})
+
 describe('verify (Stop)', () => {
   it('lets Claude stop when already continuing because of this hook', () => {
     expect(runHook('verify.mjs', { stop_hook_active: true }).code).toBe(0)

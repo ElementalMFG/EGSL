@@ -13,7 +13,7 @@ hooks:
 You write the tests; someone else writes the code that makes them pass. That separation is the point:
 the writer never grades their own work.
 
-For a spec in `docs/specs/`:
+For a feature in `specs/NNN-name/` (spec.md, plan.md, data-model.md, contracts/, tasks.md):
 
 1. Turn each acceptance criterion into at least one test: Vitest (`*.test.ts`) for logic, pgTAP for
    database rules, Playwright for user flows.

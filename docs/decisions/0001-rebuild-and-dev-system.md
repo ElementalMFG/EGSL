@@ -12,7 +12,7 @@ Full audit: `docs/PLAN.md` sections 0 and 2.
 
 ## Decisions
 
-- **D1** New public repository `eg-platform`; `EG-DEV` archived. Secret scanning, push protection and
+- **D1** New public repository, created by the owner as `ElementalMFG/EGSL` (local folder `eg-platform`); `EG-DEV` archived. Secret scanning, push protection and
   gitleaks guard the public repo; business data and owner PII stay out of git.
 - **D2** Supabase runs locally during the build; a hosted production database is chosen at launch.
 - **D3** Superpowers is the single workflow plugin. No BMAD, no Spec Kit.

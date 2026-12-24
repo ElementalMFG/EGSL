@@ -1,0 +1,25 @@
+installed:
+- assess
+- bug
+- sp
+settings:
+  auto_execute_hooks: true
+hooks:
+  after_tasks:
+  - extension: sp
+    command: speckit.analyze
+    enabled: true
+    optional: false
+    priority: 10
+    prompt: Execute speckit.analyze?
+    description: Cross-artifact analysis is mandatory before execution
+    condition: null
+  before_implement:
+  - extension: sp
+    command: speckit.sp.guard
+    enabled: true
+    optional: false
+    priority: 10
+    prompt: Execute speckit.sp.guard?
+    description: Route implementation through Superpowers
+    condition: null

@@ -47,7 +47,7 @@ jobs:
       - run: npx supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - run: npx supabase db reset
       - run: npx supabase test db
-      - run: npx supabase db lint --level warning --fail-on error
+      - run: npx supabase db lint --schema public --level warning --fail-on error
       - run: node scripts/check-migrations.mjs
 
   e2e:

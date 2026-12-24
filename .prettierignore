@@ -8,3 +8,8 @@ reports
 supabase/.temp
 types/database.ts
 package-lock.json
+
+# Spec Kit (generated; manifests hash these files)
+.specify/*
+.claude/skills/speckit-*/
+!.specify/memory/

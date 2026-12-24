@@ -53,3 +53,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+
+# Spec Kit catalog caches, Claude Code worktrees
+.specify/**/.cache/
+.claude/worktrees/
