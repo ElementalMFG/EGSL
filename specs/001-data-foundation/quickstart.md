@@ -1,0 +1,15 @@
+# Quickstart: validate the data foundation
+
+## Prerequisites
+
+- Node 26 (`mise install`), `npm ci`.
+- Local database: `scripts/setup-dev.sh` must pass the container fork test. If it doesn't (the known workstation limit), push the branch and use the CI job "Migrations, RLS and pgTAP (clean local stack)".
+
+## Scenarios
+
+1. **Access rules and roles:** `npx supabase db reset && npm run test:db`. All pgTAP files in `supabase/tests/database/` pass: RLS everywhere; anon, customer and admin cases; the email-spoof case; storage buckets; seed idempotency; `launch_readiness()`.
+2. **Inventory review:** `npm run inventory:review`. Expect `data/inventory/review.csv` to account for all 100 item lines, with flags as in [the review contract](contracts/inventory-review-csv.md). Run it again; `git diff --exit-code data/inventory/review.csv` shows no change.
+3. **Seed from an approved file:** run `npm run inventory:seed -- --input tests/fixtures/inventory/approved.sample.csv --output /tmp/seed-check.sql`, load it into a reset database, and never copy the fixture to `data/inventory/approved.csv`. Expect catalog rows equal to the fixture. Run both commands again; the counts are unchanged.
+4. **Settings and readiness:** as admin, `select * from launch_readiness();` lists every `TODO(owner)` key and "inventory not approved".
+5. **Configuration:** unset `SUPABASE_SECRET_KEY` and run `npm run build`. It fails with `Invalid configuration: SUPABASE_SECRET_KEY: …` and prints no values.
+6. **Types:** after a schema change, the CI database job fails until `types/database.ts` is regenerated (`npm run db:types`, or download the CI artifact).

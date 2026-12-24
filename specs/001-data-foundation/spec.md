@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-24
 
-**Status**: Draft
+**Status**: Approved (owner, 2026-12-24)
 
 **Input**: User description: "`001-data-foundation`: baseline schema, RLS + pgTAP, `is_admin()`, generated types, `lib/env.ts`, owner-facts config, inventory import from the xlsx via a review CSV; covers R-047 (schema), R-135, R-152, R-163, R-164, R-178, R-236, R-245, R-250; replaces F-05, F-06, F-96, F-102, F-104"
 **Plan reference**: docs/PLAN.md sections 5.3 (domain rules), 5.5 (data import), 4.0 (workstation constraints)
@@ -13,9 +13,18 @@
 
 ## Owner Inputs Needed
 
-- TODO(owner): **O10**: may inventory prices be committed to this public repository? **Default until answered:** no. Approved prices live only in a private seed file that git ignores.
-- TODO(owner): **O4**: corrections to the inventory review file (names, quantities, price period, tracking type, self-bookable or quote-only, items in repair). Needed before real data is seeded, not to build this feature.
-- TODO(owner): **O1 / O9**: business timezone, hours, admin email addresses and alert recipients. Until answered, these settings hold a visible `TODO(owner)` value and launch stays blocked (R-250).
+- ~~O10~~ **Answered 2026-12-24:** prices may be committed to the public repository.
+- ~~Price period~~ **Answered 2026-12-24:** sheet prices are per-day rental rates.
+- TODO(owner): **O4**: corrections to the inventory review file (names, quantities, tracking type, self-bookable or quote-only, items in repair). Needed before real data is seeded, not to build this feature.
+- TODO(owner): **O1 / O9**: business timezone, hours, admin email addresses and alert recipients. The owner chose to decide admins later: admin accounts come from a private, uncommitted setup setting, and these values hold a visible `TODO(owner)` until supplied. Launch stays blocked until then (R-250).
+
+## Clarifications
+
+### Session 2026-12-24
+
+- Q: Can inventory prices be stored in the public repository? → A: Yes, prices can be public; the approved review file and price seed are committed like other data.
+- Q: What period do the sheet's prices cover? → A: Per day (a one-day rental rate); weekend and weekly rules belong to 009.
+- Q: Who are the admins and alert recipients? → A: Decide later; admin accounts are created from a private setup setting (never committed), and alert recipients stay `TODO(owner)`.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -50,7 +59,7 @@ As the owner, I want my real 2025 equipment list turned into clean catalog data,
 1. **Given** the 2025 spreadsheet, **When** the import runs, **Then** it writes one review row per item: all 100 item lines, with cells that list several items split into separate rows.
 2. **Given** a row the import can't resolve (no price, no quantity, a "repair" note, or a package with a price but no quantity), **When** the review file is written, **Then** that row is flagged with the reason, and nothing is guessed.
 3. **Given** the review file, **When** the owner inspects it, **Then** each row shows: name, category, quantity, price, price period, tracking type (individually tracked or pooled), self-bookable or quote-only, needs-photo, and any flags.
-4. **Given** an approved review file, **When** it is seeded, **Then** the catalog contains exactly its rows, and running the seed again changes nothing.
+4. **Given** an approved review file, **When** it is seeded, **Then** the catalog contains exactly its non-package rows (package rows are listed for the owner and seeded as kits in 007), and running the seed again changes nothing.
 5. **Given** the same spreadsheet, **When** the import runs twice, **Then** both review files are identical.
 6. **Given** restricted equipment (lasers, cryo/CO2, lifts, domes, stages, anything needing a crew), **When** the review file is written, **Then** it defaults to quote-only.
 
@@ -106,13 +115,13 @@ As the owner, I need private files (for example renter ID documents or insurance
 
 - A spreadsheet cell lists several items, with quantities and prices on matching lines. The import splits them by line, and flags the row if the line counts don't match.
 - Misspellings in item or category names (e.g. "distrobution") are corrected only through the owner's review file, never silently.
-- The price period isn't stated in the sheet. The review file carries a period column, defaulting to "per day" and flagged for owner confirmation.
+- The price period isn't stated in the sheet. The owner confirmed prices are per day, so the review file's period column is "per day" for every priced row.
 - An item marked "repair" is imported with its units flagged as unavailable for review.
-- A dome package has a price but no quantity: it is flagged, defaults to quote-only, and gets no quantity.
+- A dome package has a price but no quantity: it is flagged `package`, defaults to quote-only, and isn't seeded until its components are defined as a kit in 007 (plan-time refinement, 2026-12-24).
 - A truss heading spans two rows ("Truss (bolt)" and "(pin)"). Both become clean category or sub-type values in review.
 - Re-seeding after the owner changes the approved file: rows are updated by a stable key; nothing is duplicated, and removed rows are retired, not deleted.
 - Prices must never be stored as decimal fractions: all money is whole cents.
-- An approved file that contains prices must not be committed while O10 is unanswered.
+- No email address or other personal detail of the owner or staff is committed: admin accounts come from a private setup setting.
 
 ## Requirements _(mandatory)_
 
@@ -120,14 +129,14 @@ As the owner, I need private files (for example renter ID documents or insurance
 
 - **FR-001**: The system MUST keep a single, ordered migration history as the only source of the database structure. (R-236, constitution II)
 - **FR-002**: Every table MUST have row-level access rules switched on, and an automated check MUST fail when any table lacks them. (R-236)
-- **FR-003**: Admin status MUST be decided by the signed-in account's id, through one shared admin check, never by email. (R-236, F-104)
+- **FR-003**: Admin status MUST be decided by the signed-in account's id, through one shared admin check, never by email. Initial admin accounts MUST be created from a private setup setting that is never committed. (R-236, F-104)
 - **FR-004**: Anonymous visitors MUST be able to read active catalog categories and equipment, and nothing else. (R-236)
 - **FR-005**: Changes to inventory, settings and admin membership MUST be recorded in an audit log: who, what, when, old and new values. Only admins can read it. (F-96)
 - **FR-006**: The catalog model MUST support both individually tracked items (each unit with its own identity, for high-value gear such as consoles and domes) and pooled items (a quantity, for cables, mics and panels). Kits MUST be able to group components. (R-163)
 - **FR-007**: The structure MUST let the availability engine (008) make double booking impossible. That means unit identities, pool quantities and the database capability for time-range exclusion; the booking rules themselves belong to 008. (R-047 schema part)
 - **FR-008**: Equipment MUST carry a category, a tracking type, a self-bookable or quote-only flag, an active/retired state and a needs-photo marker. Categories MUST form one consistent taxonomy, starting from the sheet's categories after owner review. (F-05, R-164)
 - **FR-009**: An import MUST turn the 2025 inventory spreadsheet into a review file with the columns in User Story 2. It MUST split multi-item cells, flag unresolvable rows with a reason, default restricted gear to quote-only, and produce identical output on identical input. (R-164, F-06, F-102)
-- **FR-010**: Only an owner-approved review file MUST be seeded. Seeding MUST be idempotent (keyed on a stable item key), MUST retire rather than delete removed items, and MUST NOT require prices to be in git. (R-164, O10)
+- **FR-010**: Only an owner-approved review file MUST be seeded. Seeding MUST be idempotent (keyed on a stable item key), MUST retire rather than delete removed items. The approved file (with prices, per O10) is committed. (R-164)
 - **FR-011**: All money MUST be stored as whole cents. No fractional or floating-point money. (constitution V)
 - **FR-012**: Business facts and operational settings (name, tagline, mission, social links, phone, email, address, service area, hours, timezone, alert recipients, policy values) MUST be stored as data that admins can edit. (R-152)
 - **FR-013**: Facts confirmed from the live site (`docs/rebuild/business-facts.md`) MUST be seeded. Every other fact MUST be seeded as `TODO(owner)`, and a launch-readiness check MUST list every remaining `TODO(owner)`. (R-250, constitution VIII)
@@ -146,7 +155,7 @@ As the owner, I need private files (for example renter ID documents or insurance
 - **Equipment unit**: one individually tracked physical unit of an item: identifier, status (available, in repair, retired) and notes.
 - **Kit**: a named package (e.g. a dome package or a PA package) made of items and quantities.
 - **Audit entry**: who did what to which record, when, with the old and new values.
-- **Inventory review row** (a file, not a table): one proposed item from the spreadsheet with its flags, which the owner corrects and approves.
+- **Inventory review row** (a committed file, not a table): one proposed item from the spreadsheet with its flags, which the owner corrects and approves.
 
 ## Success Criteria _(mandatory)_
 
@@ -163,8 +172,8 @@ As the owner, I need private files (for example renter ID documents or insurance
 ## Assumptions
 
 - The CI database job is an acceptable gate until the workstation container limit is fixed (PLAN §4.0).
-- Prices stay out of git until the owner answers O10. The approved file and price seed are gitignored (`supabase/seed.private.sql`, `supabase/inventory-review*.csv`).
-- The price period defaults to "per day" for review, flagged for owner confirmation.
+- Prices may be public (O10, answered 2026-12-24): the approved review file is committed.
+- Prices are per-day rates (owner, 2026-12-24).
 - Customers, orders, reservations, quotes and pricing rules are added by their own features (006, 008, 009, 011, 013); this feature doesn't create them.
 - The legacy `OPTIMIZED-DATABASE-SCHEMA.md` (AI operations, BI views, partitioning) is out of scope (constitution X).
 - Equipment photos come later from owned or licensed sources. This feature only records whether a photo is needed.

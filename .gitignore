@@ -61,7 +61,5 @@ yarn-error.log*
 # Photos downloaded from the live site (npm run fetch:site-media); source material, not shipped
 assets/legacy-site/
 
-# Spec Kit active-feature pointer (per checkout); private seed data (owner decision O10)
+# Spec Kit active-feature pointer (per checkout)
 .specify/feature.json
-supabase/seed.private.sql
-supabase/inventory-review*.csv
