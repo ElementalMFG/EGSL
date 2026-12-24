@@ -26,6 +26,8 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
+      - name: Verify npm package signatures and provenance
+        run: npm audit signatures
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check

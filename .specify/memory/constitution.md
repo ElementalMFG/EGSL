@@ -89,8 +89,8 @@ legacy feature (F-01…) in `docs/rebuild/legacy-app-inventory.md`.
 
 - Prefer Claude Code-native and framework-native features.
 - Each third-party service needs a stated reason and a v1 need.
-- Keep versions current: Renovate proposes weekly; majors go through a PR with an ADR when
-  architecture changes.
+- Keep versions current: Dependabot proposes weekly, after a release cooldown; majors go
+  through a PR with an ADR when architecture changes.
 - Spec Kit decides _what_; Superpowers decides _how_. No BMAD.
 
 ### XI. Human merge
@@ -154,4 +154,4 @@ Amend by PR with `/speckit-constitution`, and the owner approves. Versions follo
 - MINOR: a principle is added.
 - PATCH: wording changes only.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-24 (owner approved by merging PR #1) | **Last Amended**: 2026-12-23
+**Version**: 1.0.1 | **Ratified**: 2026-12-24 (owner approved by merging PR #1) | **Last Amended**: 2026-12-24
