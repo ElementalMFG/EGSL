@@ -261,8 +261,8 @@ Path limits are enforced by a `hooks: PreToolUse` block inside each agent file. 
   - Fork PRs get no secrets.
   - Actions minutes on standard runners are free.
   - Never echo env values in logs.
-- Renovate (`renovatebot/github-action`) opens grouped weekly PRs. **TypeScript is pinned** (§5.1).
-- Branch protection on `main`: required checks, one owner approval, no force-push.
+- Dependabot (built into GitHub) opens grouped weekly PRs after a release cooldown. **TypeScript is pinned** (§5.1). Superseded Renovate; see ADR 0003.
+- Branch protection on `main`: PR required, the four CI checks required (strict), applies to admins, linear history, no force-push or deletion. No approval count, because GitHub doesn't let owners approve their own PRs; the owner merges.
 
 ---
 
@@ -468,7 +468,7 @@ Path limits are enforced by a `hooks: PreToolUse` block inside each agent file. 
 3. Write the correct `.gitignore` first (`node_modules`, `.next`, `.env*`, `.history/`, `.vercel`, `coverage`, `supabase/.temp`).
 4. Claude writes, with the file tools: CLAUDE.md, `.claude/settings.json`, `.claude/hooks/*.mjs`, `.claude/agents/*.md`, `.mcp.json`.
 5. Turn on Superpowers at project scope and add the Supabase skills. The **owner** supplies the Context7 API key (optional; Context7 works without one at lower limits).
-6. CI workflow, Renovate, the Claude GitHub app (review workflow selected).
+6. CI workflow, Dependabot, the Claude GitHub app (review workflow selected).
 7. `scripts/setup-dev.sh` checks only (it installs nothing global): Node ≥22.13, docker reachable, gitleaks on PATH, `npm ci`, prints missing `.env.local` keys.
 8. **Gate proof:** open a PR with a type error, an RLS-less table, an overlapping-booking insert, an inaccessible button and a fake secret. CI must fail on every one. Then fix it and see it go green.
 

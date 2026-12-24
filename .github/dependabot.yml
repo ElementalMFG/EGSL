@@ -1,0 +1,51 @@
+# Dependency updates (ADR 0003). Dependabot is built into GitHub: free, no third-party app.
+# Every update arrives as a PR and must pass the four required CI checks; a human merges.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+    open-pull-requests-limit: 3
+    labels: [dependencies]
+    # Supply-chain safety: don't propose a release until it has been public for a while,
+    # so a compromised or broken publish is usually caught and pulled first.
+    cooldown:
+      semver-major-days: 14
+      semver-minor-days: 7
+      semver-patch-days: 3
+    ignore:
+      # typescript-eslint (via eslint-config-next 16) supports TypeScript <6.1.
+      - dependency-name: typescript
+        versions: ['>=6.1.0']
+      # Match @types/node to the Node LTS in mise.toml; move both together.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+    groups:
+      next-react:
+        patterns: [next, eslint-config-next, react, react-dom, '@types/react', '@types/react-dom']
+        update-types: [minor, patch]
+      tailwind:
+        patterns: [tailwindcss, '@tailwindcss/*']
+        update-types: [minor, patch]
+      dev-minor-patch:
+        dependency-type: development
+        update-types: [minor, patch]
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+    labels: [dependencies]
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ['*']
