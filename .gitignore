@@ -57,3 +57,6 @@ yarn-error.log*
 # Spec Kit catalog caches, Claude Code worktrees
 .specify/**/.cache/
 .claude/worktrees/
+
+# Photos downloaded from the live site (npm run fetch:site-media); source material, not shipped
+assets/legacy-site/
