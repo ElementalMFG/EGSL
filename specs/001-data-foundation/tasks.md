@@ -40,17 +40,17 @@
 **Goal**: a repeatable sheet → review CSV → approved seed path.
 **Independent test**: the review file accounts for all 100 lines (94 item rows, 6 embedded headings); the sample fixture seeds exactly; seeding twice changes nothing.
 
-- [ ] T014 [P] [US2] Write failing Vitest tests for the sheet reader in `tests/inventory/xlsx.test.ts`, against a tiny fixture workbook built by a test helper in `tests/fixtures/inventory/`: shared strings, inline strings, multi-line cells, empty cells
-- [ ] T015 [P] [US2] Write failing Vitest tests for parsing in `tests/inventory/parse.test.ts`:
+- [x] T014 [P] [US2] Write failing Vitest tests for the sheet reader in `tests/inventory/xlsx.test.ts`, against a tiny fixture workbook built by a test helper in `tests/fixtures/inventory/`: shared strings, inline strings, multi-line cells, empty cells
+- [x] T015 [P] [US2] Write failing Vitest tests for parsing in `tests/inventory/parse.test.ts`:
   - multi-item cells split by line, with `split-mismatch` when the line counts differ
   - the flags `no-price`, `no-quantity`, `repair`, `package`, `misspelling?`, `default:tracking`, `default:booking`
   - the truss bolt/pin heading merge, the six headings embedded in item cells (contracts/inventory-review-csv.md), and the defaults per research R6
   - decimal-string → cents with no floating point (e.g. `12.29` → `1229`)
   - deterministic sort, plus a fast-check property that identical input gives identical output
-- [ ] T016 [US2] Implement the dependency-free reader (zip central directory, `node:zlib` inflateRawSync, targeted XML parsing) in `scripts/inventory/xlsx.ts`
-- [ ] T017 [US2] Implement parsing, flags and defaults per contracts/inventory-review-csv.md in `scripts/inventory/parse.ts`; extend the ESLint `parseFloat` ban to `scripts/inventory/**` in `eslint.config.mjs`
-- [ ] T018 [US2] Copy the owner's sheet into `data/inventory/source/eg-2025-inventory.xlsx` (prices may be public, O10) and implement `npm run inventory:review` (input path overridable) writing `data/inventory/review.csv`, in `scripts/inventory/build-review.ts`
-- [ ] T019 [US2] Generate and commit `data/inventory/review.csv`; verify all 100 item lines are accounted for: 94 item rows and 6 embedded headings (SC-003) and that a second run gives no diff (SC-004)
+- [x] T016 [US2] Implement the dependency-free reader (zip central directory, `node:zlib` inflateRawSync, targeted XML parsing) in `scripts/inventory/xlsx.ts`
+- [x] T017 [US2] Implement parsing, flags and defaults per contracts/inventory-review-csv.md in `scripts/inventory/parse.ts`; extend the ESLint `parseFloat` ban to `scripts/inventory/**` in `eslint.config.mjs`
+- [x] T018 [US2] Copy the owner's sheet into `data/inventory/source/eg-2025-inventory.xlsx` (prices may be public, O10) and implement `npm run inventory:review` (input path overridable) writing `data/inventory/review.csv`, in `scripts/inventory/build-review.ts`
+- [x] T019 [US2] Generate and commit `data/inventory/review.csv`; verify all 100 item lines are accounted for: 94 item rows and 6 embedded headings (SC-003) and that a second run gives no diff (SC-004)
 - [ ] T020 [P] [US2] Write failing Vitest tests for seed generation in `tests/inventory/build-seed.test.ts`, using `tests/fixtures/inventory/approved.sample.csv`:
   - it rejects unknown columns, invalid values, duplicate keys and a remaining `split-mismatch`
   - it skips `package` rows and lists them in a comment
