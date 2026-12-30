@@ -34,10 +34,15 @@ fi
 if [ -d "$ROOT/node_modules" ]; then ok "node_modules present"; else bad "run 'npm ci' first"; fi
 
 if [ -f "$ROOT/.env.local" ]; then
-  missing=$(grep -oE '^[A-Z0-9_]+=' "$ROOT/.env.example" | tr -d '=' | while read -r key; do
-    grep -qE "^${key}=.+" "$ROOT/.env.local" || echo "$key"
-  done)
-  if [ -z "$missing" ]; then ok ".env.local has every key in .env.example"; else bad ".env.local is missing values for: $(echo $missing)"; fi
+  # Required now (specs/001-data-foundation/contracts/env.md); the rest become required with their features.
+  required="NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY SUPABASE_SECRET_KEY NEXT_PUBLIC_SITE_URL"
+  missing=""; later=""
+  for key in $(grep -oE '^[A-Z0-9_]+=' "$ROOT/.env.example" | tr -d '='); do
+    grep -qE "^${key}=.+" "$ROOT/.env.local" && continue
+    case " $required " in *" $key "*) missing="$missing $key" ;; *) later="$later $key" ;; esac
+  done
+  if [ -z "$missing" ]; then ok ".env.local has every required key"; else bad ".env.local is missing values for:$missing"; fi
+  [ -n "$later" ] && echo "  later $later (needed from features 005 (email) and 011/012 (Stripe))"
 else
   bad ".env.local not found: copy .env.example and fill it in (start the local stack, then 'npx supabase status')"
 fi
