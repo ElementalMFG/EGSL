@@ -1,0 +1,95 @@
+import_key,category,name,quantity,price_cents,price_period,tracking,booking_mode,needs_photo,flags,source_row
+audio-qsc-hpr122i-stage-monitor,audio,QSC HPR122i stage monitor,4,5000,day,pooled,self_serve,true,default:tracking;default:booking,20
+audio-void-air-array-loudspeaker,audio,Void Air Array Loudspeaker,2,55000,day,pooled,self_serve,true,default:tracking;default:booking,11
+audio-void-air-motion-loudspeaker,audio,Void Air Motion Loudspeaker,2,20000,day,pooled,self_serve,true,default:tracking;default:booking,12
+audio-void-air-vantage-loudspeaker,audio,Void Air Vantage Loudspeaker,2,15000,day,pooled,self_serve,true,default:tracking;default:booking,14
+audio-void-air8,audio,Void Air8,2,10000,day,pooled,self_serve,true,default:tracking;default:booking,15
+audio-void-airten-v3-loudspeaker,audio,Void Airten V3 Loudspeaker,2,15000,day,pooled,self_serve,true,default:tracking;default:booking,15
+audio-void-bias-q1-amplifier,audio,Void Bias Q1 Amplifier,1,5000,day,pooled,self_serve,true,default:tracking;default:booking,18
+audio-void-bias-q2-amplifier,audio,Void Bias Q2  Amplifier,1,7500,day,pooled,self_serve,true,default:tracking;default:booking,17
+audio-void-bias-q5-amplifier,audio,Void Bias Q5 Amplifier,13,15000,day,pooled,self_serve,true,default:tracking;default:booking,18
+audio-void-hyperfold-quad-15-subwoofer,audio,"Void Hyperfold Quad 15"" subwoofer",4,30000,day,pooled,self_serve,true,default:tracking;default:booking,6
+audio-void-incubus-sub-triple-21-subwoofer,audio,"Void Incubus Sub Triple 21"" subwoofer",4,40000,day,pooled,self_serve,true,default:tracking;default:booking,5
+audio-void-nexus-6-loudspeaker,audio,Void Nexus 6 Loudspeaker,2,45000,day,pooled,self_serve,true,default:tracking;default:booking,12
+audio-void-stasys-118-single-18-subwoofer,audio,"Void Stasys 118 Single 18"" subwoofer",2,15000,day,pooled,self_serve,true,default:tracking;default:booking,8
+audio-void-stasys-xair-dual-18-subwoofer,audio,"Void Stasys Xair Dual 18"" subwoofer",6,25000,day,pooled,self_serve,true,default:tracking;default:booking,6
+audio-void-sub-vantage-quad-15-subwoofer,audio,"Void Sub Vantage Quad 15"" subwoofer",2,25000,day,pooled,self_serve,true,default:tracking;default:booking,7
+audio-void-tri-motion-loudspeaker,audio,Void Tri Motion Loudspeaker,2,25000,day,pooled,self_serve,true,default:tracking;default:booking,13
+audio-void-venu-212-v2,audio,Void Venu 212 V2,1,10000,day,pooled,self_serve,true,default:tracking;default:booking,16
+audio-void-horn-extention,audio,Void horn extention,4,20000,day,pooled,self_serve,true,default:tracking;default:booking;misspelling?,10
+audio-void-nexus-q-quad-12-subwoofer,audio,"Void nexus Q quad 12"" subwoofer",2,25000,day,pooled,self_serve,true,default:tracking;default:booking,9
+audio-void-nexus-xl-single-21-subwoofer,audio,"Void nexus XL Single 21"" subwoofer",10,25000,day,pooled,self_serve,true,default:tracking;default:booking,9
+cryo-club-cannon-mk2-micro,cryo,Club Cannon MK2  micro,4,15000,day,pooled,quote_only,true,default:tracking;default:booking,101
+cryo-club-cannon-big-red-button,cryo,Club Cannon big red button,1,10000,day,pooled,quote_only,true,default:tracking;default:booking,102
+dj-gear-pioneer-cdj-2000-nxs2,dj-gear,Pioneer CDJ 2000 NXS2,4,10000,day,pooled,self_serve,true,default:tracking;default:booking,39
+dj-gear-pioneer-cdj-3000,dj-gear,Pioneer CDJ 3000,2,12500,day,pooled,self_serve,true,default:tracking;default:booking,40
+dj-gear-pioneer-djm-900-nxs2,dj-gear,Pioneer DJM 900 NXS2,1,10000,day,pooled,self_serve,true,default:tracking;default:booking,40
+dj-gear-pioneer-djm-a9,dj-gear,Pioneer DJM A9,1,15000,day,pooled,self_serve,true,default:tracking;default:booking,41
+domes-44-domeguys-w-cover,domes,44' domeguys w/ cover,1,700000,day,serialized,quote_only,true,default:tracking;default:booking,82
+domes-w-360-projections,domes,W/ 360° projections,,1500000,day,serialized,quote_only,true,no-quantity;package;default:tracking;default:booking,83
+hazers-amhaze-whisper,hazers,Amhaze whisper,1,5000,day,pooled,self_serve,true,default:tracking;default:booking,90
+hazers-amhaze-ii,hazers,amhaze II,1,5000,day,pooled,self_serve,true,default:tracking;default:booking,91
+hazers-radiance,hazers,radiance,4,16000,day,pooled,self_serve,true,default:tracking;default:booking,92
+lasers-slick-lasers-15-watt,lasers,Slick Lasers 15 watt,8,50000,day,serialized,quote_only,true,default:tracking;default:booking,88
+lasers-slick-lasers-30-watt,lasers,Slick Lasers 30 watt,10,100000,day,serialized,quote_only,true,default:tracking;default:booking,88
+lasers-slick-lasers-5-watt,lasers,Slick Lasers 5 watt,2,25000,day,serialized,quote_only,true,default:tracking;default:booking,87
+lasers-slick-lasers-4-watt,lasers,Slick lasers 4 watt,4,20000,day,serialized,quote_only,true,default:tracking;default:booking,86
+lifts-prox-xtf-ft6033-728-lb-limit,lifts,ProX XTF-FT6033 (728 LB limit),2,35000,day,serialized,quote_only,true,default:tracking;default:booking,95
+lifts-t-180-crank-stand-440lb-limit,lifts,T-180 crank stand 440lb limit,2,20000,day,serialized,quote_only,true,default:tracking;default:booking,94
+lighting-230-watt-sharpy-7r-beam,lighting,230 watt Sharpy 7R beam,28,7500,day,pooled,self_serve,true,default:tracking;default:booking,48
+lighting-amdj-slim-par,lighting,AMDJ slim par,20,1000,day,pooled,self_serve,true,default:tracking;default:booking,53
+lighting-chauvet-fx-b,lighting,Chauvet FX-B,30,12500,day,pooled,self_serve,true,default:tracking;default:booking,56
+lighting-grandma-2-light,lighting,GrandMa 2 light,1,60000,day,pooled,self_serve,true,default:tracking;default:booking,57
+lighting-nwtiic-2x2-100-watt-led-blinders,lighting,NWTIIC  2x2 100 watt LED blinders,8,5000,day,pooled,self_serve,true,default:tracking;default:booking,51
+lighting-nwtiic-1000-watt-led-strobe-w-pixel-strip,lighting,NWTIIC 1000 watt Led strobe w/ pixel strip,10,4000,day,pooled,self_serve,true,default:tracking;default:booking,51
+lighting-nwtiic-18-watt-rgbwa-uv-6-in-1-led-wa,lighting,NWTIIC 18 watt RGBWA UV 6 in 1 LED wa,16,3500,day,pooled,self_serve,true,default:tracking;default:booking,52
+lighting-nwtiic-19x15-watt-4-in-1-zoom-wash,lighting,NWTIIC 19x15 watt 4 in 1 zoom wash,10,7500,day,pooled,self_serve,true,default:tracking;default:booking,50
+lighting-nwtiic-400-watt-led-b-s-w-hybrid,lighting,NWTIIC 400 watt LED B/S/W Hybrid,10,10000,day,pooled,self_serve,true,default:tracking;default:booking,49
+lighting-volux-farris-blade-ip65,lighting,Volux Farris Blade IP65,24,10000,day,pooled,self_serve,true,default:tracking;default:booking,54
+lighting-volux-phantra-7x60w-beamwash,lighting,Volux Phantra 7x60w beamwash,24,10000,day,pooled,self_serve,true,default:tracking;default:booking,54
+lighting-volux-hydrop,lighting,Volux hydrop,46,2500,day,pooled,self_serve,true,default:tracking;default:booking,55
+lighting-elation-dart-360,lighting,elation dart 360,16,10000,day,pooled,self_serve,true,default:tracking;default:booking,57
+microphones-audix-drum-mic-set,microphones,Audix drum mic set,1,10000,day,pooled,self_serve,true,default:tracking;default:booking,31
+microphones-sm57,microphones,SM57,4,1000,day,pooled,self_serve,true,default:tracking;default:booking,31
+microphones-sm58,microphones,SM58,6,1000,day,pooled,self_serve,true,default:tracking;default:booking,30
+microphones-shure-wireless,microphones,Shure wireless,2,10000,day,pooled,self_serve,true,default:tracking;default:booking,28
+microphones-ulp4-w-sm58-wireless-mic,microphones,ULP4 W/ SM58 wireless mic,2,10000,day,pooled,self_serve,true,default:tracking;default:booking,29
+microphones-d1,microphones,d1,1,,,pooled,self_serve,true,no-price;default:tracking;default:booking,35
+microphones-d6,microphones,d6,1,,,pooled,self_serve,true,no-price;default:tracking;default:booking,33
+microphones-f10,microphones,f10,3,,,pooled,self_serve,true,no-price;default:tracking;default:booking,32
+microphones-f12,microphones,f12,1,,,pooled,self_serve,true,no-price;default:tracking;default:booking,34
+microphones-f15,microphones,f15,2,,,pooled,self_serve,true,no-price;default:tracking;default:booking,35
+microphones-m422-cond-mic,microphones,m422 cond. mic,1,,,pooled,self_serve,true,no-price;default:tracking;default:booking,36
+microphones-sm91-kick-mic,microphones,sm91 kick mic,1,,,pooled,self_serve,true,no-price;default:tracking;default:booking,37
+mixers-behringer-s32,mixers,Behringer S32,1,7500,day,serialized,self_serve,true,default:tracking;default:booking,26
+mixers-behringer-x32-producer,mixers,Behringer x32 producer,1,10000,day,serialized,self_serve,true,default:tracking;default:booking,26
+mixers-behringer-x32-rack,mixers,Behringer x32 rack,1,7500,day,serialized,self_serve,true,default:tracking;default:booking,25
+mixers-midas-c32-rack,mixers,Midas C32 rack,1,7500,day,serialized,self_serve,true,default:tracking;default:booking,23
+mixers-midas-dl16,mixers,Midas DL16,1,5000,day,serialized,self_serve,true,default:tracking;default:booking,23
+mixers-midas-dl32,mixers,Midas DL32,1,,,serialized,self_serve,true,no-price;repair;default:tracking;default:booking,24
+mixers-midas-m32,mixers,Midas M32,1,20000,day,serialized,self_serve,true,default:tracking;default:booking,22
+power-distribution-100-amp-3-phase-power-distro,power-distribution,100 amp 3 phase power distro,1,20000,day,pooled,self_serve,true,default:tracking;default:booking,46
+power-distribution-motion-labs-200amp-cam-lock,power-distribution,Motion Labs 200amp cam lock,1,35000,day,pooled,self_serve,true,default:tracking;default:booking,44
+power-distribution-spyder-box-6x20amp,power-distribution,Spyder box 6x20amp,1,5000,day,pooled,self_serve,true,default:tracking;default:booking,46
+power-distribution-lex-cam-lock-distro,power-distribution,lex cam lock distro,1,10000,day,pooled,self_serve,true,default:tracking;default:booking,45
+projection-stages-cosmic-butterfly-stage,projection-stages,Cosmic Butterfly stage,1,250000,day,pooled,quote_only,true,default:tracking;default:booking,97
+projection-stages-geocrystal-stage,projection-stages,GeoCrystal stage,1,250000,day,pooled,quote_only,true,default:tracking;default:booking,98
+projection-stages-sacred-plains-stage,projection-stages,Sacred Plains stage,1,250000,day,pooled,quote_only,true,default:tracking;default:booking,99
+projectors-panisonic-dw10000u-projector,projectors,Panisonic DW10000U projector,5,30000,day,serialized,self_serve,true,default:tracking;default:booking;misspelling?,66
+projectors-panisonic-pjd7828hdl,projectors,Panisonic PJD7828HDL,4,4000,day,serialized,self_serve,true,default:tracking;default:booking;misspelling?,66
+truss-24-steel-base-plate,truss,"24"" steel base plate",4,1000,day,pooled,quote_only,true,default:tracking;default:booking,79
+truss-30-degree-angle-block,truss,30 Degree angle block,2,1500,day,pooled,quote_only,true,default:tracking;default:booking,73
+truss-36-aluminum-base-plate,truss,"36"" aluminum base plate",4,2000,day,pooled,quote_only,true,default:tracking;default:booking,78
+truss-applied-industries-5-way-corner-block,truss,Applied Industries 5 way corner block,6,1500,day,pooled,quote_only,true,default:tracking;default:booking,71
+truss-applied-industries-6-segment,truss,Applied Industries 6' segment,2,2500,day,pooled,quote_only,true,default:tracking;default:booking,71
+truss-applied-industries-8-black-segment,truss,Applied Industries 8' black segment,2,3000,day,pooled,quote_only,true,default:tracking;default:booking,70
+truss-global-truss-3-5-segment,truss,Global Truss 3.5' segment,4,1000,day,pooled,quote_only,true,default:tracking;default:booking,77
+truss-global-truss-7-5-segment,truss,Global Truss 7.5' segment,2,1500,day,pooled,quote_only,true,default:tracking;default:booking,77
+truss-global-truss-8-segment,truss,Global Truss 8' segment,4,2000,day,pooled,quote_only,true,default:tracking;default:booking,76
+truss-tomcat-10-black-segment,truss,Tomcat 10' black segment,10,3500,day,pooled,quote_only,true,default:tracking;default:booking,69
+truss-tomcat-36-base-plate,truss,"Tomcat 36"" base plate",8,3500,day,pooled,quote_only,true,default:tracking;default:booking,72
+truss-truss-ladder-cart,truss,Truss ladder cart,2,10000,day,pooled,quote_only,true,default:tracking;default:booking,80
+truss-truss-ladder-segment,truss,Truss ladder segment,28,1500,day,pooled,quote_only,true,default:tracking;default:booking,80
+video-wall-dvs-vizra-3-ip-500mm-x-1000mm-cuvable,video-wall,DVS Vizra 3 IP 500mm x 1000mm (cuvable,150,10000,day,pooled,self_serve,true,default:tracking;default:booking;misspelling?,60
+video-wall-novastar-vx1000-processor,video-wall,Novastar VX1000 processor,1,10000,day,pooled,self_serve,true,default:tracking;default:booking,62
+video-wall-novastar-vx600-processor,video-wall,Novastar VX600 processor,1,9000,day,pooled,self_serve,true,default:tracking;default:booking,62
