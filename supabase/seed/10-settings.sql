@@ -30,5 +30,21 @@ values
   ('alerts.recipients', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
    'Who receives admin notifications'),
   ('business.years_in_business', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
-   'Years in business')
+   'Years in business'),
+  ('policy.deposit', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
+   'Owner to supply: the deposit required and when it is paid and returned'),
+  ('policy.damage_waiver', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
+   'Owner to supply: whether a damage waiver is offered, its cost and what it covers'),
+  ('policy.late_fee', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
+   'Owner to supply: what a late return costs and when it applies'),
+  ('policy.cancellation', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
+   'Owner to supply: the cancellation and refund rules'),
+  ('policy.pickup_return', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
+   'Owner to supply: pickup and return times and rules'),
+  ('policy.delivery', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
+   'Owner to supply: whether delivery is offered, where, and on what terms'),
+  ('policy.vetting_threshold', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
+   'Owner to supply: which bookings need renter vetting'),
+  ('policy.id_insurance', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
+   'Owner to supply: the ID and insurance a renter must provide')
 on conflict (key) do nothing;
