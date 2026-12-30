@@ -51,6 +51,20 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"business_settings": {
+                  Row: {
+                    "description": string | null,"is_public": boolean,"key": string,"status": string,"updated_at": string,"updated_by": string | null,"value": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "description"?: string | null,"is_public"?: boolean,"key": string,"status": string,"updated_at"?: string,"updated_by"?: string | null,"value": NonNullable<Json>
+                  }
+                  Update: {
+                    "description"?: string | null,"is_public"?: boolean,"key"?: string,"status"?: string,"updated_at"?: string,"updated_by"?: string | null,"value"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"equipment": {
                   Row: {
                     "booking_mode": string,"category_id": string,"created_at": string,"description": string | null,"id": string,"import_key": string,"name": string,"needs_photo": boolean,"pool_quantity": number | null,"price_cents": number | null,"price_period": string | null,"status": string,"tracking": string,"updated_at": string
@@ -156,6 +170,11 @@ isOneToOne: false
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"launch_readiness":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "item": string,"reason": string
+            }[]
                            }
           }
           Enums: {
