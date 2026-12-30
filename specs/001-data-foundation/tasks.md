@@ -60,22 +60,22 @@
   - its output for the fixture equals the committed `tests/fixtures/inventory/approved.sample.sql`
 - [ ] T021 [P] [US2] Hand-write the expected `tests/fixtures/inventory/approved.sample.sql` for the fixture CSV (T022 must reproduce it exactly), and write failing pgTAP in `supabase/tests/database/060_seed_idempotency.test.sql` that inlines that SQL verbatim (a Vitest check in `tests/inventory/build-seed.test.ts` asserts the inlined copy matches the file), applies it twice, and checks that row counts, `updated_at` values and the `audit_log` count are unchanged after the second run, and that a retired item still exists
 - [ ] T022 [US2] Implement `npm run inventory:seed` (`--input`, `--output`; defaults `data/inventory/approved.csv` → `supabase/seed/20-inventory.sql`, which is an empty commented file when no approved file exists) in `scripts/inventory/build-seed.ts`
-- [ ] T040 [P] [US2] Write failing pgTAP in `supabase/tests/database/015_categories_seed.test.sql`: after seeding, exactly the 15 category slugs and names in data-model.md exist and are active
-- [ ] T023 [US2] Write `supabase/seed/15-categories.sql`: upserts for the 15 category slugs and names (data-model.md equipment_categories)
+- [x] T040 [P] [US2] Write failing pgTAP in `supabase/tests/database/015_categories_seed.test.sql`: after seeding, exactly the 15 category slugs and names in data-model.md exist and are active
+- [x] T023 [US2] Write `supabase/seed/15-categories.sql`: upserts for the 15 category slugs and names (data-model.md equipment_categories)
 
 ## Phase 5: User Story 3 - Business facts and settings as data (P2)
 
 **Goal**: a settings table, facts from the live site, `TODO(owner)` values and a readiness check.
 **Independent test**: the seeded keys match data-model.md, and `launch_readiness()` lists every TODO key plus "inventory not approved".
 
-- [ ] T024 [P] [US3] Write failing pgTAP in `supabase/tests/database/020_settings_and_readiness.test.sql`:
+- [x] T024 [P] [US3] Write failing pgTAP in `supabase/tests/database/020_settings_and_readiness.test.sql`:
   - the key format check rejects bad keys
   - anon sees only public `set` rows; non-admins can't write; admins (aal2) can
   - changes are audited and `updated_by` is set
   - every seeded key in data-model.md exists with its status and `is_public`
   - `launch_readiness()` lists the `todo_owner` keys and `inventory / not approved`, and returns zero rows for non-admins
-- [ ] T025 [US3] Create `supabase/migrations/<ts>_settings.sql`: `business_settings` (data-model.md business_settings.key, business_settings.value, business_settings.status, business_settings.is_public, business_settings.description, business_settings.updated_at, business_settings.updated_by), with explicit grants, RLS, `audit_row('key')` and updated_at triggers, and `launch_readiness()` granted to authenticated
-- [ ] T026 [US3] Seed the settings in `supabase/seed/10-settings.sql`: the business-facts.md facts as `set` and public; contact, hours, timezone, service area, alerts, years and the eight rental policy values as `todo_owner` (data-model.md seeded keys)
+- [x] T025 [US3] Create `supabase/migrations/<ts>_settings.sql`: `business_settings` (data-model.md business_settings.key, business_settings.value, business_settings.status, business_settings.is_public, business_settings.description, business_settings.updated_at, business_settings.updated_by), with explicit grants, RLS, `audit_row('key')` and updated_at triggers, and `launch_readiness()` granted to authenticated
+- [x] T026 [US3] Seed the settings in `supabase/seed/10-settings.sql`: the business-facts.md facts as `set` and public; contact, hours, timezone, service area, alerts, years and the eight rental policy values as `todo_owner` (data-model.md seeded keys)
 
 ## Phase 6: User Story 4 - Configuration fails fast; types match the database (P2)
 
