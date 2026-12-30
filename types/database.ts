@@ -51,6 +51,100 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"equipment": {
+                  Row: {
+                    "booking_mode": string,"category_id": string,"created_at": string,"description": string | null,"id": string,"import_key": string,"name": string,"needs_photo": boolean,"pool_quantity": number | null,"price_cents": number | null,"price_period": string | null,"status": string,"tracking": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "booking_mode": string,"category_id": string,"created_at"?: string,"description"?: string | null,"id"?: string,"import_key": string,"name": string,"needs_photo"?: boolean,"pool_quantity"?: number | null,"price_cents"?: number | null,"price_period"?: string | null,"status": string,"tracking": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "booking_mode"?: string,"category_id"?: string,"created_at"?: string,"description"?: string | null,"id"?: string,"import_key"?: string,"name"?: string,"needs_photo"?: boolean,"pool_quantity"?: number | null,"price_cents"?: number | null,"price_period"?: string | null,"status"?: string,"tracking"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "equipment_category_id_fkey"
+      columns: ["category_id"]
+isOneToOne: false
+      referencedRelation: "equipment_categories"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"equipment_categories": {
+                  Row: {
+                    "active": boolean,"id": string,"name": string,"slug": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"id"?: string,"name": string,"slug": string,"sort_order"?: number
+                  }
+                  Update: {
+                    "active"?: boolean,"id"?: string,"name"?: string,"slug"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"equipment_units": {
+                  Row: {
+                    "equipment_id": string,"id": string,"label": string,"notes": string | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "equipment_id": string,"id"?: string,"label": string,"notes"?: string | null,"status": string
+                  }
+                  Update: {
+                    "equipment_id"?: string,"id"?: string,"label"?: string,"notes"?: string | null,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "equipment_units_equipment_id_fkey"
+      columns: ["equipment_id"]
+isOneToOne: false
+      referencedRelation: "equipment"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"kit_items": {
+                  Row: {
+                    "equipment_id": string,"kit_id": string,"quantity": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "equipment_id": string,"kit_id": string,"quantity": number
+                  }
+                  Update: {
+                    "equipment_id"?: string,"kit_id"?: string,"quantity"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "kit_items_equipment_id_fkey"
+      columns: ["equipment_id"]
+isOneToOne: false
+      referencedRelation: "equipment"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "kit_items_kit_id_fkey"
+      columns: ["kit_id"]
+isOneToOne: false
+      referencedRelation: "kits"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"kits": {
+                  Row: {
+                    "booking_mode": string,"description": string | null,"id": string,"import_key": string,"name": string,"price_cents": number | null,"price_period": string | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "booking_mode": string,"description"?: string | null,"id"?: string,"import_key": string,"name": string,"price_cents"?: number | null,"price_period"?: string | null,"status": string
+                  }
+                  Update: {
+                    "booking_mode"?: string,"description"?: string | null,"id"?: string,"import_key"?: string,"name"?: string,"price_cents"?: number | null,"price_period"?: string | null,"status"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {
