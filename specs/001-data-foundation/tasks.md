@@ -102,13 +102,13 @@
 **Goal**: two buckets with correct policies.
 **Independent test**: the pgTAP storage cases pass.
 
-- [ ] T034 [P] [US5] Write failing pgTAP in `supabase/tests/database/050_storage.test.sql`:
+- [x] T034 [P] [US5] Write failing pgTAP in `supabase/tests/database/050_storage.test.sql`:
   - `equipment-images` is public-read and admin-write
   - `private-files` is not public
   - anon and non-admins can't select or insert objects in `private-files`; admins (aal2) can
-- [ ] T035 [US5] Create the buckets and the `storage.objects` policies in `supabase/migrations/<ts>_storage.sql`
-- [ ] T036 [P] [US5] Write a failing Vitest test in `tests/storage/private-files.test.ts`: `createPrivateFileUrl(path, expiresIn = 300)` passes the expiry to the admin client (mocked). A real end-to-end expiry check is deferred to 010, which is the first feature with private uploads.
-- [ ] T037 [US5] Implement `createPrivateFileUrl` in `lib/storage/private-files.ts`
+- [x] T035 [US5] Create the buckets and the `storage.objects` policies in `supabase/migrations/<ts>_storage.sql`
+- [x] T036 [P] [US5] Write a failing Vitest test in `tests/storage/private-files.test.ts`: `createPrivateFileUrl(path, expiresIn = 300)` passes the expiry to the admin client (mocked). A real end-to-end expiry check is deferred to 010, which is the first feature with private uploads.
+- [x] T037 [US5] Implement `createPrivateFileUrl` in `lib/storage/private-files.ts`
 
 ## Phase 8: Polish & cross-cutting
 
