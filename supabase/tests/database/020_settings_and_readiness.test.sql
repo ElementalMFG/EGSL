@@ -2,7 +2,7 @@
 -- The seed assertions need `supabase db reset` (supabase/seed/10-settings.sql); every other row is
 -- created here (zz020 keys). Users: ...2001 is an admin member, ...2002 is not.
 begin;
-select plan(75);
+select plan(81);
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-000000002001', 'member-020@example.com'),
@@ -48,6 +48,14 @@ select results_eq(
        ('contact.email', 'todo_owner', false),
        ('contact.phone', 'todo_owner', false),
        ('hours.weekly', 'todo_owner', false),
+       ('policy.cancellation', 'todo_owner', false),
+       ('policy.damage_waiver', 'todo_owner', false),
+       ('policy.delivery', 'todo_owner', false),
+       ('policy.deposit', 'todo_owner', false),
+       ('policy.id_insurance', 'todo_owner', false),
+       ('policy.late_fee', 'todo_owner', false),
+       ('policy.pickup_return', 'todo_owner', false),
+       ('policy.vetting_threshold', 'todo_owner', false),
        ('social.facebook', 'set', true),
        ('social.instagram', 'set', true) $$,
   'the seeded keys, statuses and is_public flags are exactly the data-model list');
@@ -55,7 +63,7 @@ select results_eq(
 select results_eq(
   $$ select count(*), bool_and(value = to_jsonb('TODO(owner)'::text))
        from public.business_settings where status = 'todo_owner' $$,
-  $$ values (8::bigint, true) $$,
+  $$ values (16::bigint, true) $$,
   'every todo_owner value is "TODO(owner)"');
 
 -- Verbatim from docs/rebuild/business-facts.md, each stored as a JSON string.
@@ -96,7 +104,10 @@ select results_eq(
   $$ select item collate "default" from public.launch_readiness() order by item collate "C" $$,
   $$ values ('alerts.recipients'), ('business.service_area'), ('business.timezone'),
             ('business.years_in_business'), ('contact.address'), ('contact.email'),
-            ('contact.phone'), ('hours.weekly') $$,
+            ('contact.phone'), ('hours.weekly'),
+            ('policy.cancellation'), ('policy.damage_waiver'), ('policy.delivery'),
+            ('policy.deposit'), ('policy.id_insurance'), ('policy.late_fee'),
+            ('policy.pickup_return'), ('policy.vetting_threshold') $$,
   'with an active item, readiness lists each todo_owner key once and no inventory row');
 select is_empty(
   $$ select item from public.launch_readiness() where coalesce(btrim(reason), '') = '' $$,
@@ -111,7 +122,10 @@ select results_eq(
   $$ select item collate "default" from public.launch_readiness() order by item collate "C" $$,
   $$ values ('alerts.recipients'), ('business.service_area'), ('business.timezone'),
             ('business.years_in_business'), ('contact.address'), ('contact.email'),
-            ('contact.phone'), ('hours.weekly'), ('inventory') $$,
+            ('contact.phone'), ('hours.weekly'), ('inventory'),
+            ('policy.cancellation'), ('policy.damage_waiver'), ('policy.delivery'),
+            ('policy.deposit'), ('policy.id_insurance'), ('policy.late_fee'),
+            ('policy.pickup_return'), ('policy.vetting_threshold') $$,
   'with all equipment retired, readiness adds inventory');
 select results_eq(
   $$ select reason collate "default" from public.launch_readiness() where item = 'inventory' $$,
@@ -159,6 +173,30 @@ select throws_ok(
   $$ insert into public.business_settings (key, value, status)
      values ('zz020.bad', '"a real value"', 'todo_owner') $$,
   '23514', null, 'a todo_owner setting can only hold "TODO(owner)"');
+
+-- A set value is never the placeholder or JSON null.
+select throws_ok(
+  format($$ insert into public.business_settings (key, value, status)
+            values (%L, %L, 'set') $$, k, v),
+  '23514', null, format('inserting a set setting with value %s is refused', v))
+  from (values ('zz020.bad_todo', '"TODO(owner)"'), ('zz020.bad_null', 'null')) as b(k, v);
+
+insert into public.business_settings (key, value, status)
+values ('zz020.flip', '"TODO(owner)"', 'todo_owner');
+select throws_ok(
+  $$ update public.business_settings set status = 'set' where key = 'zz020.flip' $$,
+  '23514', null, 'marking a todo_owner setting set without a new value is refused');
+select throws_ok(
+  $$ update public.business_settings set status = 'set', value = 'null'
+      where key = 'zz020.flip' $$,
+  '23514', null, 'marking a setting set with JSON null is refused');
+select lives_ok(
+  $$ update public.business_settings set status = 'set', value = '"real"'
+      where key = 'zz020.flip' $$,
+  'marking a setting set with a real value is accepted');
+select throws_ok(
+  $$ update public.business_settings set value = '"TODO(owner)"' where key = 'zz020.flip' $$,
+  '23514', null, 'putting the placeholder back into a set setting is refused');
 
 -- Grants and policies ----------------------------------------------------------------------------
 
