@@ -32,8 +32,8 @@
   - equipment (data-model.md equipment.import_key, equipment.category_id, equipment.name, equipment.tracking, equipment.pool_quantity, equipment.booking_mode, equipment.price_cents, equipment.price_period, equipment.needs_photo, equipment.status)
   - equipment_units (data-model.md equipment_units.equipment_id with on delete restrict, equipment_units.label, equipment_units.status), plus the serialized-only triggers
   - kits (data-model.md kits.import_key, kits.name, kits.booking_mode, kits.price_cents, kits.price_period, kits.status) and kit_items (data-model.md kit_items.quantity)
-- [ ] T012 [P] [US1] Write a failing Vitest test in `tests/admin/admin-grant.test.ts`: the script reads the email only from argv, calls `grant_admin` through the admin client (mocked), never writes the email to disk or logs it in full, and exits non-zero on error
-- [ ] T013 [US1] Implement `scripts/admin-grant.ts` (`npm run admin:grant -- <email>`), using `lib/env/schema.ts` for configuration
+- [x] T012 [P] [US1] Write a failing Vitest test in `tests/admin/admin-grant.test.ts`: the script reads the email only from argv, calls `grant_admin` through the admin client (mocked), never writes the email to disk or logs it in full, and exits non-zero on error
+- [x] T013 [US1] Implement `scripts/admin-grant.ts` (`npm run admin:grant -- <email>`), using `lib/env/schema.ts` for configuration
 
 ## Phase 4: User Story 2 - Real inventory through an owner review (P1)
 
