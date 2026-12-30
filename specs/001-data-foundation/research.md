@@ -2,11 +2,11 @@
 
 Each entry: Decision · Rationale · Alternatives considered.
 
-## R1. Database gate while the workstation can't run containers
+## R1. Database gate
 
-- **Decision:** the CI job "Migrations, RLS and pgTAP (clean local stack)" is the database gate for this feature. Local `npm run test:db` is used when `scripts/setup-dev.sh` passes the fork test.
-- **Rationale:** workstation containers get `pids.max=1` (PLAN §4.0). The CI job runs a clean Supabase stack and already passes on `main`.
-- **Alternatives:** wait for the System fix (blocks the critical path); a hosted Supabase dev project (cloud is closed by owner decision).
+- **Decision:** `npm run test:db` on the local stack while developing; the CI job "Migrations, RLS and pgTAP (clean local stack)" is the merge gate.
+- **Rationale:** the workstation container limit was fixed on 2026-12-29 (System: crun instead of runc); `npx supabase start` and `npm run test:db` were verified locally on 2026-12-30.
+- **Alternatives:** CI only (slower feedback); a hosted dev project (cloud closed by owner decision).
 
 ## R2. Storage policies in CI
 

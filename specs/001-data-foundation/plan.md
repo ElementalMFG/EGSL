@@ -4,7 +4,7 @@
 
 ## Summary
 
-Create the platform's baseline database: one migration history, RLS on every table proven by pgTAP, an id-based admin check, settings and business facts as data with `TODO(owner)` tracking, a catalog model (categories, pooled and serialized equipment, units, kits), an audit trail, and storage buckets with signed-URL access. Add a dependency-free, repeatable import that turns the 2025 inventory sheet into an owner-review CSV and seeds only the approved copy. Add typed, fail-fast configuration and committed generated types. The CI database job is the gate while the workstation can't run containers ([research R1](./research.md)).
+Create the platform's baseline database: one migration history, RLS on every table proven by pgTAP, an id-based admin check, settings and business facts as data with `TODO(owner)` tracking, a catalog model (categories, pooled and serialized equipment, units, kits), an audit trail, and storage buckets with signed-URL access. Add a dependency-free, repeatable import that turns the 2025 inventory sheet into an owner-review CSV and seeds only the approved copy. Add typed, fail-fast configuration and committed generated types. Database checks run locally (`npx supabase start`, fixed 2026-12-29) and in the CI database job ([research R1](./research.md)).
 
 ## Technical Context
 
@@ -22,7 +22,7 @@ Create the platform's baseline database: one migration history, RLS on every tab
 
 **Performance Goals**: not user-facing. Policies use `(select is_admin())` so it is evaluated once per statement; foreign-key columns are indexed.
 
-**Constraints**: no local DB today (CI gate); no ORM (constitution II); integer cents (V); no emails or secrets in git; prices may be committed (O10).
+**Constraints**: no ORM (constitution II); integer cents (V); no emails or secrets in git; prices may be committed (O10).
 
 **Scale/Scope**: about 100 equipment lines, 9 categories, a handful of admins.
 

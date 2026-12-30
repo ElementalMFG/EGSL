@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - Node 26 (`mise install`), `npm ci`.
-- Local database: `scripts/setup-dev.sh` must pass the container fork test. If it doesn't (the known workstation limit), push the branch and use the CI job "Migrations, RLS and pgTAP (clean local stack)".
+- Local database: `npx supabase start` (`scripts/setup-dev.sh` checks the container engine). The CI job "Migrations, RLS and pgTAP (clean local stack)" is the merge gate.
 
 ## Scenarios
 

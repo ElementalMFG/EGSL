@@ -144,7 +144,7 @@ As the owner, I need private files (for example renter ID documents or insurance
 - **FR-015**: Configuration MUST be validated at startup and build. Missing or malformed values stop the app with a message that names the value but never prints it. Server-only secrets MUST be impossible to include in browser code. (R-236)
 - **FR-016**: Data types MUST be generated from the schema and committed, and the checks MUST fail when they are stale. Code MUST NOT use untyped escapes. (R-245)
 - **FR-017**: There MUST be a private file area readable only through time-limited links issued to authorised users, and a public image area anyone can read but only admins can write. (R-178)
-- **FR-018**: Database checks (access rules, admin check, seed idempotency, storage rules) MUST run automatically on a clean database in CI. While the workstation can't run the local database, the CI database job is the gate. (constitution I)
+- **FR-018**: Database checks (access rules, admin check, seed idempotency, storage rules) MUST run automatically on a clean database in CI. They also run locally with `npm run test:db`. (constitution I)
 
 ### Key Entities _(include if feature involves data)_
 
@@ -171,7 +171,7 @@ As the owner, I need private files (for example renter ID documents or insurance
 
 ## Assumptions
 
-- The CI database job is an acceptable gate until the workstation container limit is fixed (PLAN §4.0).
+- The local database works on the workstation (fixed 2026-12-29); the CI database job remains the merge gate.
 - Prices may be public (O10, answered 2026-12-24): the approved review file is committed.
 - Prices are per-day rates (owner, 2026-12-24).
 - Customers, orders, reservations, quotes and pricing rules are added by their own features (006, 008, 009, 011, 013); this feature doesn't create them.
