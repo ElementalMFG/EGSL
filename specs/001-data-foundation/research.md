@@ -23,7 +23,7 @@ Each entry: Decision · Rationale · Alternatives considered.
 ## R4. Reading the .xlsx without a third-party parser
 
 - **Decision:** a small dependency-free reader in `scripts/inventory/xlsx.ts`: it reads the zip central directory and inflates entries with `node:zlib` `inflateRawSync`, then reads `sharedStrings.xml` and `sheet1.xml` with targeted parsing of `<c>`/`<v>`/`<si>`. Scripts run as TypeScript directly on Node 26 (native type stripping).
-- **Rationale:** the sheet is tiny and fixed (one sheet, three columns, 102 rows); constitution X prefers native over third-party. Verified by reading it with the Python standard library on 2026-12-24 (10 categories, 100 item lines, 25 multi-item rows, 6 unpriced rows).
+- **Rationale:** the sheet is tiny and fixed (one sheet, three columns, 102 rows); constitution X prefers native over third-party. Verified by reading it with the Python standard library on 2026-12-24 and again on 2026-12-30: 10 standalone headings (two of them truss), 100 further text lines = 94 items + 6 headings typed inside item cells (rows 28, 48, 59, 82, 90, 97), 25 multi-line rows, 6 rows with an empty price cell.
 - **Alternatives:** `exceljs` (heavy dependency for one file); SheetJS (distributed outside npm); converting by hand once (not repeatable).
 
 ## R5. Review and approved files
@@ -34,7 +34,7 @@ Each entry: Decision · Rationale · Alternatives considered.
 
 ## R6. Tracking and booking-mode defaults
 
-- **Decision:** default `tracking = serialized` for the sheet categories Mixers/sound boards, Projectors, Lasers and Lifts, and for any item named like a dome; `pooled` for everything else. Default `booking_mode = quote_only` for Lasers, Lifts, Cryo, domes, stages and truss; `self_serve` otherwise. Every defaulted value is flagged `default:tracking` / `default:booking` in the review file.
+- **Decision:** default `tracking = serialized` for the categories mixers, projectors, lasers, lifts and domes; `pooled` for everything else. Default `booking_mode = quote_only` for the categories lasers, lifts, cryo, domes, projection-stages and truss; `self_serve` otherwise. Every defaulted value is flagged `default:tracking` / `default:booking` in the review file.
 - **Rationale:** PLAN §5.3 (serialized for high-value gear, quote-only for restricted gear); the owner confirms in review (O4).
 - **Alternatives:** require the owner to fill every value (slower first review).
 

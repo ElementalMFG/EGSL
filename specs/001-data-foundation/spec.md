@@ -56,7 +56,7 @@ As the owner, I want my real 2025 equipment list turned into clean catalog data,
 
 **Acceptance Scenarios**:
 
-1. **Given** the 2025 spreadsheet, **When** the import runs, **Then** it writes one review row per item: all 100 item lines, with cells that list several items split into separate rows.
+1. **Given** the 2025 spreadsheet, **When** the import runs, **Then** it accounts for all 100 text lines below the headings: one review row for each of the 94 items, with cells that list several items split into separate rows, and the 6 section headings typed inside item cells (Mics, Lighting, Video Wall, Dome, Hazers, Projection stages) used as categories.
 2. **Given** a row the import can't resolve (no price, no quantity, a "repair" note, or a package with a price but no quantity), **When** the review file is written, **Then** that row is flagged with the reason, and nothing is guessed.
 3. **Given** the review file, **When** the owner inspects it, **Then** each row shows: name, category, quantity, price, price period, tracking type (individually tracked or pooled), self-bookable or quote-only, needs-photo, and any flags.
 4. **Given** an approved review file, **When** it is seeded, **Then** the catalog contains exactly its non-package rows (package rows are listed for the owner and seeded as kits in 007), and running the seed again changes nothing.
@@ -163,7 +163,7 @@ As the owner, I need private files (for example renter ID documents or insurance
 
 - **SC-001**: 100% of tables have access rules; the automated check proves it on every change.
 - **SC-002**: 0 successful unauthorised reads or writes in the role-based test suite (anonymous, customer, admin, email-spoof case).
-- **SC-003**: The import accounts for all 100 item lines of the 2025 sheet. Every line either becomes a clean review row or is flagged with a reason; none is silently dropped or invented.
+- **SC-003**: The import accounts for all 100 item lines of the 2025 sheet: 94 items and 6 section headings typed inside item cells (count refined at execute time, 2026-12-30). Every item either becomes a clean review row or is flagged with a reason; none is silently dropped or invented.
 - **SC-004**: Running the import twice on the same sheet gives byte-identical review files, and seeding the same approved file twice leaves the database unchanged.
 - **SC-005**: Every business fact not confirmed by the owner or the live site shows as `TODO(owner)`, and the readiness check lists all of them.
 - **SC-006**: A missing required configuration value stops the app within one start attempt, with a message naming the value.

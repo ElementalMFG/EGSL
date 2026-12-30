@@ -24,7 +24,7 @@ Create the platform's baseline database: one migration history, RLS on every tab
 
 **Constraints**: no ORM (constitution II); integer cents (V); no emails or secrets in git; prices may be committed (O10).
 
-**Scale/Scope**: about 100 equipment lines, 9 categories, a handful of admins.
+**Scale/Scope**: 94 equipment lines, 15 categories, a handful of admins.
 
 ## Constitution Check
 
@@ -70,7 +70,7 @@ supabase/
 │   └── <ts>_storage.sql                           # buckets + storage.objects policies
 ├── seed/
 │   ├── 10-settings.sql                            # business facts + TODO(owner) keys
-│   ├── 15-categories.sql                          # the nine category slugs
+│   ├── 15-categories.sql                          # the 15 category slugs
 │   └── 20-inventory.sql                           # generated from data/inventory/approved.csv (empty until approved)
 ├── tests/database/
 │   ├── 000_rls_everywhere.test.sql                # exists

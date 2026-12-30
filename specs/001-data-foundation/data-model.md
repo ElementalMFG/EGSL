@@ -1,6 +1,6 @@
 # Data model: Data foundation (001)
 
-All tables are in `public`, have RLS enabled, and are audited by `audit_row(<pk columns>)`, except `audit_log` itself. Grants are explicit: `select` on catalog tables and public settings goes to `anon` and `authenticated`; writes go to `authenticated` only where an admin policy allows them; `audit_log` gets no insert, update or delete grant for `anon`, `authenticated` or `service_role`. Money is `bigint` cents. Timestamps are `timestamptz`, defaulting to `now()`. `updated_at` is maintained by a trigger.
+All tables are in `public`, have RLS enabled, and are audited by `audit_row(<pk columns>)`, except `audit_log` itself. Grants are explicit: `select` on catalog tables and public settings goes to `anon` and `authenticated`; writes go to `authenticated` only where an admin policy allows them; `audit_log` gets no insert, update or delete grant for `anon`, `authenticated` or `service_role`. Supabase's default privileges grant everything, including `truncate` (which RLS does not cover), so each migration first revokes all from `anon`, `authenticated` and `service_role`, then grants what is listed; functions revoke `execute` the same way. Money is `bigint` cents. Timestamps are `timestamptz`, defaulting to `now()`. `updated_at` is maintained by a trigger.
 
 ## admin_users
 
@@ -40,7 +40,9 @@ Seeded keys (from `docs/rebuild/business-facts.md`):
 | sort_order | int         | default 0                                 |
 | active     | boolean     | default true                              |
 
-RLS: anyone can select active rows; admins have full access. Seeded by `supabase/seed/15-categories.sql` (static, from the sheet headings): audio, mixers, dj-gear, power-distribution, projectors, truss, lasers, lifts, cryo.
+RLS: anyone can select active rows; admins have full access. Seeded by `supabase/seed/15-categories.sql` (static, from the sheet's headings, including the six typed inside item cells), with `sort_order` 10, 20, … in this order:
+
+`audio` Audio · `mixers` Mixers · `microphones` Microphones · `dj-gear` DJ Gear · `power-distribution` Power Distribution · `lighting` Lighting · `video-wall` Video Wall · `projectors` Projectors · `truss` Truss · `domes` Domes · `lasers` Lasers · `hazers` Hazers · `lifts` Lifts · `projection-stages` Projection Stages · `cryo` Cryo
 
 ## equipment
 
@@ -72,7 +74,7 @@ RLS: anyone can select `status = 'active'` rows; admins have full access.
 | status       | text      | check in (`available`, `repair`, `retired`) |
 | notes        | text null |                                             |
 
-Only items with tracking = serialized may have units (trigger check). The inventory seed creates `quantity` units per serialized item, labelled `<IMPORT_KEY>-NN`, with status `repair` when the row is flagged `repair`. RLS: admins only. Public availability comes later through 008's functions.
+Only items with tracking = serialized may have units (trigger check on units, and a matching trigger on equipment that refuses switching an item with units to `pooled`). The inventory seed creates `quantity` units per serialized item, labelled `<IMPORT_KEY>-NN` (the import key in upper case, NN from 01), with status `repair` when the row is flagged `repair`. RLS: admins only. Public availability comes later through 008's functions.
 
 ## kits / kit_items
 
@@ -104,7 +106,7 @@ RLS: admins can select. No other policies; only the `audit_row()` trigger writes
 
 ## Storage
 
-- Bucket `equipment-images`: public read; only admins may insert, update or delete.
+- Bucket `equipment-images`: public read by URL (`public = true`, no anonymous listing policy); only admins may insert, update or delete.
 - Bucket `private-files`: not public. Admins may read and write. Files are served through signed URLs created server-side with a short expiry (default 300 s). Customer access rules arrive with 010.
 
 ## Extensions
@@ -113,4 +115,4 @@ RLS: admins can select. No other policies; only the `audit_row()` trigger writes
 
 ## Seeding rules
 
-Seeds upsert on `import_key` with `on conflict … do update … where (row) is distinct from excluded`, so re-seeding identical data changes no rows, timestamps or audit entries (SC-004). Items missing from the approved file are set to `retired`, never deleted.
+Seeds upsert on `import_key` with `on conflict … do update … where (row) is distinct from excluded`, so re-seeding identical data changes no rows, timestamps or audit entries (SC-004). Items missing from the approved file are set to `retired`, never deleted. Settings use `on conflict (key) do nothing`, so re-seeding never overwrites a value an admin has edited.
