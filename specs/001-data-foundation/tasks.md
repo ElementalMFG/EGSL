@@ -75,7 +75,7 @@
   - every seeded key in data-model.md exists with its status and `is_public`
   - `launch_readiness()` lists the `todo_owner` keys and `inventory / not approved`, and returns zero rows for non-admins
 - [ ] T025 [US3] Create `supabase/migrations/<ts>_settings.sql`: `business_settings` (data-model.md business_settings.key, business_settings.value, business_settings.status, business_settings.is_public, business_settings.description, business_settings.updated_at, business_settings.updated_by), with explicit grants, RLS, `audit_row('key')` and updated_at triggers, and `launch_readiness()` granted to authenticated
-- [ ] T026 [US3] Seed the settings in `supabase/seed/10-settings.sql`: the business-facts.md facts as `set` and public; contact, hours, timezone, service area, alerts and years as `todo_owner` (data-model.md seeded keys)
+- [ ] T026 [US3] Seed the settings in `supabase/seed/10-settings.sql`: the business-facts.md facts as `set` and public; contact, hours, timezone, service area, alerts, years and the eight rental policy values as `todo_owner` (data-model.md seeded keys)
 
 ## Phase 6: User Story 4 - Configuration fails fast; types match the database (P2)
 

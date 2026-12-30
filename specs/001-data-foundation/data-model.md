@@ -14,21 +14,21 @@ RLS: select for admins only. No insert, update or delete policies: writes go thr
 
 ## business_settings
 
-| Column                 | Type                   | Rules                                                         |
-| ---------------------- | ---------------------- | ------------------------------------------------------------- |
-| key                    | text PK                | check `key ~ '^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$'`              |
-| value                  | jsonb                  | not null; `"TODO(owner)"` when status = todo_owner            |
-| status                 | text                   | check in (`set`, `todo_owner`)                                |
-| is_public              | boolean                | default false                                                 |
-| description            | text                   | what the setting is for                                       |
-| updated_at, updated_by | timestamptz, uuid null | set by the `set_updated_at()` and `set_updated_by()` triggers |
+| Column                 | Type                   | Rules                                                                                                      |
+| ---------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
+| key                    | text PK                | check `key ~ '^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$'`                                                           |
+| value                  | jsonb                  | not null; `"TODO(owner)"` when status = todo_owner; never `"TODO(owner)"` or JSON `null` when status = set |
+| status                 | text                   | check in (`set`, `todo_owner`)                                                                             |
+| is_public              | boolean                | default false                                                                                              |
+| description            | text                   | what the setting is for                                                                                    |
+| updated_at, updated_by | timestamptz, uuid null | set by the `set_updated_at()` and `set_updated_by()` triggers                                              |
 
 RLS: anyone can select rows where `is_public and status = 'set'`; admins can select, insert, update and delete all rows.
 
 Seeded keys (from `docs/rebuild/business-facts.md`):
 
 - **set, public:** `business.name`, `business.tagline`, `business.mission`, `business.vision`, `business.value`, `social.facebook`, `social.instagram`
-- **todo_owner:** `contact.phone`, `contact.email`, `contact.address`, `business.service_area`, `business.timezone`, `hours.weekly`, `alerts.recipients`, `business.years_in_business`
+- **todo_owner:** `contact.phone`, `contact.email`, `contact.address`, `business.service_area`, `business.timezone`, `hours.weekly`, `alerts.recipients`, `business.years_in_business`, and the rental policy values of FR-012 (owner inputs O5, O6; used by 009 to 012): `policy.deposit`, `policy.damage_waiver`, `policy.late_fee`, `policy.cancellation`, `policy.pickup_return`, `policy.delivery`, `policy.vetting_threshold`, `policy.id_insurance`
 
 ## equipment_categories
 
