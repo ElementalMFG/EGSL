@@ -162,7 +162,7 @@ This machine runs every session through a launcher, with managed settings, auto 
 - **Hooks run outside the sandbox.** Keep them self-contained in `.claude/hooks/` and call `node` by absolute path. Hook scripts must not import repo code.
 - **Commits** use explicit pathspecs (`git commit -- <paths>`).
 - **Secret environment variables** aren't passed to sandboxed commands. The app reads `.env.local` itself; MCP auth uses OAuth (§4.4).
-- **Docker is reachable from the sandbox** (Podman 4.9.3 behind the docker CLI), **but `supabase start` fails today** (checked 2026-12-23): containers created through the Docker API get `pids.max = 1`, so Postgres cannot fork ("can't fork: Resource temporarily unavailable"). The `podman` CLI gives 2048, and an explicit `--pids-limit` works. This is workstation container config, so it was handed to System; `scripts/setup-dev.sh` detects it. CI is unaffected (GitHub runners use real Docker).
+- **Docker is reachable from the sandbox** (Podman 4.9.3 behind the docker CLI), **fixed 2026-12-29** (System switched podman to `crun`; the cause was runc 1.5.3; `supabase start` brings up all services). Original finding: **`supabase start` failed** (checked 2026-12-23): containers created through the Docker API get `pids.max = 1`, so Postgres cannot fork ("can't fork: Resource temporarily unavailable"). The `podman` CLI gives 2048, and an explicit `--pids-limit` works. This is workstation container config, so it was handed to System; `scripts/setup-dev.sh` detects it. CI is unaffected (GitHub runners use real Docker).
 - **Node** is 26 LTS via mise (`mise.toml`); CI uses Node 26.
 - **Claude Code** is 2.1.357.
 

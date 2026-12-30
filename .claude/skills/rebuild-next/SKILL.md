@@ -11,10 +11,10 @@ This skill never skips owner approval and never merges.
 ## 0. Preflight
 
 - `gh auth status` must succeed (the PR queue and states come from GitHub). If it fails, stop and give
-  the owner the exact sign-in command. Repo admin calls use `env -u GH_TOKEN gh …` (the stored login).
-- Run `scripts/setup-dev.sh`. If it reports that containers cannot fork, the local database is
-  unavailable: the spec, plan and tasks steps don't need it, and at execute time the CI database job
-  is the gate (see `/speckit-sp-execute` Step 3). Say so in the report.
+  the owner the exact sign-in command. Use plain `gh …`, including admin calls: EG sessions get the full ElementalMFG login as `GH_TOKEN`.
+- Run `scripts/setup-dev.sh`. Start the local stack with `npx supabase start` before execute (fixed on the
+  workstation 2026-12-29). If it can't start, the CI database job is the fallback gate (see
+  `/speckit-sp-execute` Step 3); say so in the report.
 - `git status` must be clean and `main` up to date with `origin/main` before starting a new feature.
 
 ## 1. Find where we are
