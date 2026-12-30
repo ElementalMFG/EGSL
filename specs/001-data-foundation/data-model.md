@@ -14,14 +14,14 @@ RLS: select for admins only. No insert, update or delete policies: writes go thr
 
 ## business_settings
 
-| Column                 | Type                   | Rules                                                                  |
-| ---------------------- | ---------------------- | ---------------------------------------------------------------------- |
-| key                    | text PK                | check `key ~ '^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$'`                       |
-| value                  | jsonb                  | not null; `"TODO(owner)"` when status = todo_owner                     |
-| status                 | text                   | check in (`set`, `todo_owner`)                                         |
-| is_public              | boolean                | default false                                                          |
-| description            | text                   | what the setting is for                                                |
-| updated_at, updated_by | timestamptz, uuid null | both set by the `set_updated_at()` trigger (`updated_by = auth.uid()`) |
+| Column                 | Type                   | Rules                                                         |
+| ---------------------- | ---------------------- | ------------------------------------------------------------- |
+| key                    | text PK                | check `key ~ '^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$'`              |
+| value                  | jsonb                  | not null; `"TODO(owner)"` when status = todo_owner            |
+| status                 | text                   | check in (`set`, `todo_owner`)                                |
+| is_public              | boolean                | default false                                                 |
+| description            | text                   | what the setting is for                                       |
+| updated_at, updated_by | timestamptz, uuid null | set by the `set_updated_at()` and `set_updated_by()` triggers |
 
 RLS: anyone can select rows where `is_public and status = 'set'`; admins can select, insert, update and delete all rows.
 
