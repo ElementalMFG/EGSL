@@ -13,4 +13,4 @@
 - `lib/env/schema.ts` holds the Zod schemas and `parseEnv()`, and is safe in plain Node. `next.config.ts`, the scripts and the tests import it.
 - `lib/env/server.ts` re-exports the parsed server env and imports `server-only`, so importing it from client code fails the build. `lib/env/client.ts` exposes only `NEXT_PUBLIC_*`.
 - Vitest aliases `server-only` to an empty module.
-- Every CI job that runs `npm run build` (checks, e2e) supplies non-secret placeholder values for the required keys.
+- Every CI job that loads `next.config.ts` (checks, where `next typegen` loads it before the build does, and e2e) supplies non-secret placeholder values for the required keys.

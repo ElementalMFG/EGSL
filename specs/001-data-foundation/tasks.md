@@ -82,15 +82,15 @@
 **Goal**: Zod-validated config, server-only secrets, committed generated types, no mock data.
 **Independent test**: a missing key fails the build and names only the key; stale types fail CI; mock data can't be committed.
 
-- [ ] T027 [P] [US4] Write failing Vitest tests in `tests/env/env.test.ts`:
+- [x] T027 [P] [US4] Write failing Vitest tests in `tests/env/env.test.ts`:
   - a valid env parses
   - a missing or malformed key throws `Invalid configuration: <KEY>: …`, and the message never contains values
   - optional Stripe and Resend keys are validated by prefix when present
   - `next.config.ts` calls `parseEnv` (contracts/env.md)
-- [ ] T028 [US4] Implement `lib/env/schema.ts` (Zod schemas and `parseEnv`, plain Node), `lib/env/server.ts` (`import 'server-only'`, parsed server env) and `lib/env/client.ts` (explicit `NEXT_PUBLIC_*` reads)
-- [ ] T029 [US4] Call `parseEnv(process.env)` from `lib/env/schema.ts` in `next.config.ts` so `next build` validates the configuration
-- [ ] T030 [P] [US4] Write a failing Vitest test in `tests/supabase/clients.test.ts`: the server, browser and admin factories return clients typed with `Database`; `lib/supabase/admin.ts` imports `server-only`; the browser factory uses only client env
-- [ ] T031 [US4] Implement typed Supabase clients in `lib/supabase/server.ts` (cookies via `@supabase/ssr`), `lib/supabase/client.ts` and `lib/supabase/admin.ts` (secret key; `server-only`)
+- [x] T028 [US4] Implement `lib/env/schema.ts` (Zod schemas and `parseEnv`, plain Node), `lib/env/server.ts` (`import 'server-only'`, parsed server env) and `lib/env/client.ts` (explicit `NEXT_PUBLIC_*` reads)
+- [x] T029 [US4] Call `parseEnv(process.env)` from `lib/env/schema.ts` in `next.config.ts` so `next build` validates the configuration
+- [x] T030 [P] [US4] Write a failing Vitest test in `tests/supabase/clients.test.ts`: the server, browser and admin factories return clients typed with `Database`; `lib/supabase/admin.ts` imports `server-only`; the browser factory uses only client env
+- [x] T031 [US4] Implement typed Supabase clients in `lib/supabase/server.ts` (cookies via `@supabase/ssr`), `lib/supabase/client.ts` and `lib/supabase/admin.ts` (secret key; `server-only`)
 - [ ] T032 [P] [US4] Write a regression-guard Vitest test in `tests/data/no-mock-data.test.ts` (FR-014, R-135); prove it fails first by running it against a temporary seed file containing `(555) 555-0100`:
   - `data/inventory/approved.csv`, if present, isn't identical to the test fixture
   - the seed files contain only approved inventory, the static categories, business-facts.md values or `TODO(owner)`
