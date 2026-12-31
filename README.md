@@ -25,7 +25,7 @@ CI runs all of them, plus a secret scan of the full history, on every pull reque
 
 ## How this project is developed
 
-Claude Code does most of the implementation; the owner approves specs and merges every pull request.
+Claude Code does most of the implementation; the owner approves every spec. Pull requests are merged once CI and review pass; production stays with the owner (constitution XI).
 
 - **What to build:** `docs/rebuild/backlog.md` maps every requirement and feature of the legacy app to 32 features. `npm run check:backlog` proves nothing was dropped.
 - **Rules:** `.specify/memory/constitution.md`.

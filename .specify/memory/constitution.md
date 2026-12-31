@@ -94,10 +94,26 @@ legacy feature (F-01…) in `docs/rebuild/legacy-app-inventory.md`.
   through a PR with an ADR when architecture changes.
 - Spec Kit decides _what_; Superpowers decides _how_. No BMAD.
 
-### XI. Human merge
+### XI. Gated merge, owner-only production
 
-Agents plan, code, test, open PRs and fix CI. Only the owner merges, and only the owner approves
-production deploys and migrations, live keys, DNS and data deletion.
+Agents plan, code, test, open PRs and fix CI. By the owner's standing permission (2026-12-30), the
+agent also merges its own PRs and Dependabot PRs, only when every condition holds:
+
+- All four required CI checks passed.
+- The `reviewer` agent found nothing blocking.
+- The merge is a squash, pinned to the head commit that passed (`--match-head-commit`).
+- A Dependabot update is a patch or minor version. For a major version, the agent first tells the owner
+  what changes and waits for an answer.
+
+Only the owner approves feature specs, constitution amendments, production deploys, production
+database migrations, live Stripe keys, DNS, deleting data or repositories, paid services, and changes
+to the agent's own settings, hooks or CI workflows. A merge to `main` must never deploy to production
+by itself.
+
+The owner can withdraw this permission at any time, and the agent then stops merging.
+
+_Why:_ the checks and the review decide whether code is sound. What can cost money, lose data or reach
+customers stays with a person.
 
 ## Technology and quality constraints
 
@@ -139,7 +155,7 @@ Each `plan.md` Technical Context must conform to this section. Changing it requi
 | Tasks                        | `/speckit-tasks`, then `/speckit-analyze` (automatic)              | no CRITICAL findings                                           |
 | Execute                      | `/speckit-sp-execute`                                              | coverage script exits 0; TDD per task; task review passes      |
 | Converge and verify          | `/speckit-converge`, `npm run check` (plus `test:db` / `test:e2e`) | nothing unbuilt; checks green                                  |
-| Review and finish            | `reviewer` agent, PR labelled `agent`                              | `REVIEW: PASS`; CI green; owner merges                         |
+| Review and finish            | `reviewer` agent, PR labelled `agent`                              | `REVIEW: PASS`; CI green; merged under XI                      |
 
 - `/speckit-implement` is blocked; implementation goes through `/speckit-sp-execute`.
 - There is one branch per feature (`NNN-name`) in a native worktree. Never push to `main`.
@@ -155,4 +171,4 @@ Amend by PR with `/speckit-constitution`, and the owner approves. Versions follo
 - MINOR: a principle is added.
 - PATCH: wording changes only.
 
-**Version**: 1.0.2 | **Ratified**: 2026-12-24 (owner approved by merging PR #1) | **Last Amended**: 2026-12-24
+**Version**: 2.0.0 | **Ratified**: 2026-12-24 (owner approved by merging PR #1) | **Last Amended**: 2026-12-30

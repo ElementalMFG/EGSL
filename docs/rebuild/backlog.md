@@ -24,12 +24,14 @@ remove it here in the same PR.
 
 From 001 (data foundation):
 
-- **003, 007:** public pages read settings through `public_settings()`. A key it does not return is still
-  open and shows as `TODO(owner)`. A settings editor sets value, status and `is_public` together, and
-  checks the shape of each value: a placeholder nested in a list or object still counts as set.
+- **003, 007:** public pages read settings through `public_settings()`. A public fact it does not
+  return is still open and shows as `TODO(owner)`. A settings editor sets value, status and `is_public`
+  together, and checks the shape of each value: a placeholder nested in a list or object still counts
+  as set.
 - **004:** decide what an inactive category hides. Today its active items stay public, and an active kit
   shows the id of a retired item. Give the storage buckets size and file-type limits.
-- **005, 010:** uploads use generated file names, because private-file links refuse other names.
+- **005, 010:** uploads use generated file names. Private-file links refuse any character outside
+  `A-Z a-z 0-9 . _ -` in a path segment.
 - **006:** turn on email confirmation and TOTP; `proxy.ts` refreshes the session and applies the cache
   headers from `setAll`; add a way to remove an admin.
 - **007:** decide what loading the inventory file may do once admins can edit items. Today it overwrites
@@ -40,6 +42,7 @@ From 001 (data foundation):
 - **006, 010, 018:** the audit log keeps full copies of changed rows. Decide what to leave out before
   customer or ID data is stored.
 - **018:** `launch_readiness()` gives an error to anyone but an admin with MFA. An error means not ready.
+  Production deploys need the owner's approval, so a merge to `main` must not deploy by itself.
 
 ## Launch (v1)
 

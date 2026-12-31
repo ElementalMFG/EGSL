@@ -63,3 +63,6 @@ assets/legacy-site/
 
 # Spec Kit active-feature pointer (per checkout)
 .specify/feature.json
+
+# Queries saved from local Supabase Studio; they can hold real addresses
+supabase/snippets/

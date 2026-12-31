@@ -66,7 +66,7 @@ through the steps below.
    coverage script), then runs Superpowers subagent-driven development: native worktree, test-first,
    task review.
 6. **Finish:** `/speckit-converge`, then the checks, then `reviewer` (`REVIEW: PASS`), then a PR with
-   the `agent` label. The owner merges.
+   the `agent` label. Merge it under constitution XI once CI and the review pass.
 
 Switched off, because they overlap:
 
@@ -87,5 +87,27 @@ Small changes that alter no acceptance criterion skip Spec Kit: copy, typos, dep
 - **Commits:** `git add` and `git commit` as separate commands, with explicit paths
   (`git commit -m "…" -- <paths>`). Never push to `main`.
 - **Backpressure:** at three open `agent` PRs, stop starting features.
-- **Owner-only:** merging, production deploys and migrations, live Stripe keys, DNS, deleting data, and
-  changes to `.claude/settings.json`, `.claude/hooks/` or CI.
+- **Merging (constitution XI):** merge your own PRs, and Dependabot patch and minor updates, once the 4
+  required checks pass and `reviewer` finds nothing blocking. Squash, and pin the commit that passed:
+  `gh pr merge <N> --squash --match-head-commit <sha>`. For a Dependabot major version, tell the owner
+  what changes first.
+- **Owner-only:** approving specs and constitution amendments, production deploys and migrations, live Stripe keys, DNS, deleting
+  data or repositories, paid services, and changes to `.claude/settings.json`, `.claude/hooks/` or CI.
+  The owner unlocks those files for one task with `.claude/ALLOW_CONFIG_EDITS`.
+
+## Owner preferences (standing decisions)
+
+- **Free and first-party first.** Prefer free, native or first-party tools when they are equal or
+  better. State any cost before proposing a paid service. Hosting cost (O13) is open: raise it before
+  018, with the free options and their costs.
+- **Keep it simple.** Do the work end to end, and ask only for decisions that are really the owner's.
+  Continue `/rebuild-next` from feature to feature, and stop at each new spec's approval.
+- **Supabase is local only.** The cloud project is closed. Old Supabase and Stripe keys in the legacy
+  history are known and closed: never raise, test or list them.
+- **Facts come from the owner or the live site** (`docs/rebuild/business-facts.md`). Keep `TODO(owner)`
+  for phone, email, address, hours, timezone, admin emails and policies. When a feature needs them,
+  collect them into one list and ask once.
+- **Brand and prices.** The brand colour is blue (logo in `docs/brand/`). Prices may be public, and
+  sheet prices are per day.
+- **Inventory.** Never create `data/inventory/approved.csv` before the owner approves the list.
+- **GitHub.** Use plain `gh`. Never delete a repository unless the owner asks for it.

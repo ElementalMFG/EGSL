@@ -6,7 +6,7 @@ description: Continue the legacy-to-new rebuild. Finds the next feature in docs/
 # Rebuild: next feature
 
 The backlog (`docs/rebuild/backlog.md`) is the scope and order. The constitution governs everything.
-This skill never skips owner approval and never merges.
+This skill never skips the owner's approval of a spec, and merges only as constitution XI allows.
 
 ## 0. Preflight
 
@@ -27,7 +27,7 @@ This skill never skips owner approval and never merges.
    - **in progress:** `specs/NNN-name/` exists. Find the first missing artifact: spec.md, then the
      spec's `**Status**: Approved`, then plan.md, tasks.md, execution-plan.md, then unticked T-IDs.
    - **not started:** none of the above.
-3. The next feature is the first row that is not merged and not in PR, and whose **Deps** are all
+3. Finish open `agent` PRs first (section 3, "in PR"). The next feature is the first row that is not merged and not in PR, and whose **Deps** are all
    merged. If a dependency is only in PR, say so and pick the next independent row instead.
 4. If three `agent` PRs are open, stop. Tell the owner the review queue is full and list the PRs.
 
@@ -49,7 +49,8 @@ Read the backlog section "Owner decisions needed", and `docs/PLAN.md` section 10
 | spec not approved | Summarise the spec for the owner: user stories, acceptance criteria, R-ids covered, TODO(owner) list. Ask for approval. **Stop here until they approve.**                                                                                                                                                                                                                                                                                                                                           |
 | approved, no plan | `/speckit-plan`, then `/speckit-tasks` (analyze runs automatically; fix CRITICAL findings).                                                                                                                                                                                                                                                                                                                                                                                                         |
 | tasks ready       | `/speckit-sp-execute`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| tasks done, no PR | `/speckit-converge`, then the checks, then `reviewer`, then finish the branch as a PR labelled `agent`.                                                                                                                                                                                                                                                                                                                                                                                             |
+| tasks done, no PR | `/speckit-converge`, then the checks, then `reviewer`, then finish the branch as a PR labelled `agent` and merge it under constitution XI.                                                                                                                                                                                                                                                                                                                                                          |
+| in PR             | Wait for the 4 required checks. Run `reviewer` on the head commit if it has not passed that commit. Then merge it under constitution XI, update `main`, and go back to step 1.                                                                                                                                                                                                                                                                                                                      |
 
 ## 4. Coverage stays honest
 
@@ -65,5 +66,5 @@ Read the backlog section "Owner decisions needed", and `docs/PLAN.md` section 10
 End with:
 
 - the feature and step you reached
-- what the owner needs to do: approve, answer TODOs, or review a PR
+- what the owner needs to do: approve a spec or answer TODOs
 - the next feature `/rebuild-next` will pick

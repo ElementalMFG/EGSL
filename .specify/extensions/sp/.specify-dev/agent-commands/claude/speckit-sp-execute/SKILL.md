@@ -63,4 +63,4 @@ tasks.md in the same commit.
    push the branch and use the CI job "Migrations, RLS and pgTAP (clean local stack)" as the database
    gate, and say so in the PR body.
 4. Use superpowers:finishing-a-development-branch (option: push and open a PR with the `agent` label;
-   never merge).
+   do not merge here: `/rebuild-next` merges under constitution XI).
