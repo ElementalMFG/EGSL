@@ -1,6 +1,6 @@
 # Master plan: the original EG app, rebuilt completely
 
-**Draft of 2026-12-31, for owner approval.** The constitution stays the highest rule. After approval,
+**Approved by the owner, 2026-12-31**, with all recommendations, plus Microsoft sign-in and `operating-model.md`. The constitution stays the highest rule. After approval,
 `backlog.md` and `requirements-register.md` take over the scope below, and this file keeps the reasons and order.
 
 ## 1. The aim, in the owner's direction
@@ -19,6 +19,7 @@ What is not carried over: the old code, invented facts and numbers, fake data sh
 | `master-plan.md`                              | what is built, in what order, what is still to decide                        |
 | `design-guide.md`                             | how every screen looks, moves and behaves                                    |
 | `architecture.md`                             | how the parts fit together, and on which technology                          |
+| `operating-model.md`                          | how it stays simple, how payments work, and how one person runs it           |
 | `requirements-register.md`, `backlog.md`      | every requirement and the feature that delivers it                           |
 | `legacy-review/public-design.md`              | the old public site, page by page                                            |
 | `legacy-review/customer-admin.md`             | the old customer and admin sides, flows and faults                           |
@@ -52,17 +53,17 @@ line was dropped.
 
 Each stage ends with something the owner can use and judge. A feature starts only when the ones it needs are merged.
 
-| Stage                   | What the owner gets                                                                                                                                                    | Features, in order                                         |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| A. Look                 | The original design as working parts; home page approved beside the old one                                                                                            | 002 (corrected)                                            |
-| B. Public site          | Every public page, catalog, search, compare, wishlist, inquiries, accounts                                                                                             | 003, 006, 033, 004, 005                                    |
-| C. Renting              | Stock, availability, prices, agreement, basket, payment, instant quote, quotes                                                                                         | 007, 008, 009, 010, 011, 012, 013                          |
-| D. Running the business | Customer portal, messages, admin operations, search visibility, launch checks                                                                                          | 014, 015, 016, 017, 018                                    |
-| **Launch**              |                                                                                                                                                                        |                                                            |
-| E. Team and service     | Staff roles, self-service, upkeep, event projects, installs and domes, reports, tiers and promotions, calendar and SMS, owner-edited content, notification centre      | 019, 020, 021, 022, 036, 023, 024, 025, 026, 041           |
-| F. Growth               | Equipment sales, shipping, loyalty, business accounts, reviews, Google Workspace, purchasing, asset accounts, finance reports, 3D dome and 360° tools, field app, help | 034, 035, 037, 038, 040, 039, 043, 042, 044, 052, 053, 054 |
-| G. AI and marketing     | AI platform, sales help, content tools, operations help, social media, campaigns                                                                                       | 027, 028, 029, 030, 031, 032                               |
-| H. Later                | Chat, market watch, generated media, predictions, experiments, recurring billing, international, partner interface                                                     | 045 to 051, 055                                            |
+| Stage                   | What the owner gets                                                                                                                                                    | Features, in order                                          |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| A. Look                 | The original design as working parts; home page approved beside the old one                                                                                            | 002 (corrected)                                             |
+| B. Public site          | Every public page, catalog, search, compare, wishlist, inquiries, accounts                                                                                             | 003, 006, 033, 004, 005                                     |
+| C. Renting              | Stock, availability, prices, agreement, basket, payment, instant quote, quotes                                                                                         | 007, 008, 009, 010, 011, 012, 013                           |
+| D. Running the business | Customer portal, messages, admin operations, website editing, search visibility, launch checks                                                                         | 014, 015, 016, 056 (owner-edited website content), 017, 018 |
+| **Launch**              |                                                                                                                                                                        |                                                             |
+| E. Team and service     | Staff roles, self-service, upkeep, event projects, installs and domes, reports, tiers and promotions, calendar and SMS, owner-edited content, notification centre      | 019, 020, 021, 022, 036, 023, 024, 025, 026, 041            |
+| F. Growth               | Equipment sales, shipping, loyalty, business accounts, reviews, Google Workspace, purchasing, asset accounts, finance reports, 3D dome and 360° tools, field app, help | 034, 035, 037, 038, 040, 039, 043, 042, 044, 052, 053, 054  |
+| G. AI and marketing     | AI platform, sales help, content tools, operations help, social media, campaigns                                                                                       | 027, 028, 029, 030, 031, 032                                |
+| H. Later                | Chat, market watch, generated media, predictions, experiments, recurring billing, international, partner interface                                                     | 045 to 051, 055                                             |
 
 A feature may move to an earlier stage when the owner asks. Each move into A to D delays the launch.
 
@@ -85,7 +86,7 @@ A feature may move to an earlier stage when the owner asks. Each move into A to 
 5. Side-by-side pictures, old and new, at three sizes. The owner sees the first screen of each area early.
 6. All checks, final review, pull request, merge.
 
-## 7. Rule changes that need the owner's yes
+## 7. Rule changes (approved, 2026-12-31)
 
 | Rule                                   | Today                                          | Proposed                                                                                                                              |
 | -------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -100,12 +101,11 @@ A feature may move to an earlier stage when the owner asks. Each move into A to 
 
 ## 8. Questions for the owner
 
-**Needed to approve this plan**
+**Answered on 2026-12-31**
 
-1. Sell equipment online with a cart and shipping? Recommended: yes, in stage F, after renting works.
-2. Customer sign-in with password, Google and Apple as well as an email link? Recommended: yes. Apple needs a
-   developer account at $99 a year; the others are free.
-3. Is the build order right, or should something from stage E or F come before launch? Recommended: keep it.
+1. Equipment sales online, with cart and shipping: yes, in stage F.
+2. Customer sign-in: password, Google, Apple and Microsoft, as well as an email link.
+3. Build order: approved. Editing website content moves into stage D (see `operating-model.md` section 4).
 
 **Needed later, asked when the feature comes up**
 

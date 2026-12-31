@@ -1,6 +1,6 @@
 # Design guide: the original look, built properly
 
-**Draft of 2026-12-31. It takes effect when the owner approves the home page built from it.**
+**In force since 2026-12-31 (decision 0005).** The owner still judges the home page built from it, and may adjust it.
 
 The old EG site is the model for every screen of the new one. The owner chose its neon colours (option A,
 2026-12-31), asked for its interface to be copied as the baseline, and then improved and completed.

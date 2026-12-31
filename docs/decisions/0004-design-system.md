@@ -1,6 +1,6 @@
 # 0004: Design system: brand, typefaces, motion and browsers
 
-- **Status:** Accepted (the owner approved the 002 spec and its colours), 2026-12-30
+- **Status:** Accepted (the owner approved the 002 spec and its colours), 2026-12-30; colour, typefaces and motion superseded by 0005
 - **Supersedes:** the neon green, purple and cyan accents of R-025, and the brand line in PLAN §5.6
 
 ## Context

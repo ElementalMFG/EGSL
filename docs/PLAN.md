@@ -445,7 +445,7 @@ Path limits are enforced by a `hooks: PreToolUse` block inside each agent file. 
 
 - **Content model:** page copy, projects/portfolio, testimonials and brands live in the repo as MDX/JSON, edited via PRs (Claude can do it from an issue). Equipment photos upload through admin to Supabase Storage. A CMS is deferred to v2.
 - **Brand (decided in ADR `0004-design-system.md`; this line is superseded by `docs/rebuild/business-facts.md`: the real logo is in `docs/brand/`, the brand colour is blue, and 194 real photos are listed):** dark (#000) + neon accent theme and Inter (from the PRD NFRs, UI/UX spec §6 and CLAUDE.md), written as Tailwind 4 theme tokens by feature `002-design-system-and-shell`. Logo, favicon and OG image are **owner-supplied**; none exist in the repo today.
-- **3D/WebGL hero:** deferred to v2 by decision. v1 uses a video or photo hero within the LCP budget.
+- **3D/WebGL hero:** a subtle 3D sparkle ships in 002, loaded after the text (ADR 0005).
 - **Drawbridge:** the `/bridge` command can stay. `.moat/` has never existed, so there's no UI task backlog to import.
 - **No owner PII or business-sensitive data in git:** contact details come from env/config, and pricing comes from the DB.
 
@@ -583,7 +583,7 @@ Sources: GitHub, Supabase, Vercel, Netlify, OpenNext, AWS, Railway, Stripe and N
   - Railway: no built-in cron.
 - **Launch cost:** about **$45/mo** + Stripe fees (+ Stripe Tax 0.5% if used).
 
-### D5. v1 scope → (**scope superseded by the full backlog; "no sales cart" stands as a Parked row**) **self-serve online booking for dry-hire items; everything else through quotes that convert into reservations; no sales cart**
+### D5. v1 scope → (**scope superseded by the full backlog; "no sales cart" superseded by ADR 0005: equipment sales with a cart come in stage F**) **self-serve online booking for dry-hire items; everything else through quotes that convert into reservations; no sales cart**
 
 - **Evidence:**
   - The inventory sheet is a rental fleet: quantities and a single "PRICE" column (the period isn't stated; day rates are likely but must be confirmed), with no sale SKUs.
@@ -598,7 +598,7 @@ Sources: GitHub, Supabase, Vercel, Netlify, OpenNext, AWS, Railway, Stripe and N
 | D2  | Database | Local Supabase only during the build; hosted production DB chosen at Phase 4 (Supabase Pro default) | $0 → ~$25/mo at launch |
 | D3  | Workflow | Spec Kit v1.5.1 + Superpowers v7.1.0 (ADR 0002)                                                     | $0                     |
 | D4  | Hosting  | Vercel Pro from first public deploy                                                                 | $0 → $20/mo            |
-| D5  | v1 scope | Dry-hire self-booking + quote→reservation; no sales cart                                            | Stripe fees            |
+| D5  | v1 scope | Dry-hire self-booking + quote→reservation; sales cart later (ADR 0005)                              | Stripe fees            |
 
 ---
 

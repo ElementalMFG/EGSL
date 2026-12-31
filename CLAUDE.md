@@ -15,12 +15,16 @@ The constitution is the highest rule. The plan is the background.
 | ------------------------------------------------ | -------------------------------------------------------------------------------------- |
 | Scope: every feature to build, in order          | `docs/rebuild/backlog.md` (checked by `npm run check:backlog`)                         |
 | Legacy requirements (R-ids) and features (F-ids) | `docs/rebuild/requirements-register.md`, `docs/rebuild/legacy-app-inventory.md`        |
-| Plan, decisions, owner inputs                    | `docs/PLAN.md`, `docs/decisions/`                                                      |
+| Approved master plan and build order             | `docs/rebuild/master-plan.md`                                                          |
+| Look, system design, how it is run               | `docs/rebuild/design-guide.md`, `architecture.md`, `operating-model.md`                |
+| Old app, page by page, with every old criterion  | `docs/rebuild/legacy-review/`                                                          |
+| Background, decisions, owner inputs              | `docs/PLAN.md`, `docs/decisions/`                                                      |
 | Feature specs, plans, tasks                      | `specs/NNN-name/` (Spec Kit)                                                           |
 | Legacy app (read-only reference)                 | `/home/dylan/projects/EG Sound and Lighting/` (`apps/web`, `docs/stories`, `docs/prd`) |
 
-The legacy repo shows **intent only**. Its code is mostly broken or mock, its copy is mostly invented,
-and its `*-COMPLETE.md` files are false. Read the legacy files, never port or copy them. Never open
+The legacy app is **the model** for pages, functions, flows, look and motion: match it, then improve it. Its code
+is mostly broken or mock, its copy is mostly invented, and its `*-COMPLETE.md` files are false, so rebuild the
+code and never carry over invented facts. Never open
 `.env*` or `.history/` there: they hold old credentials (deny rules block them).
 
 ## Stack
@@ -107,7 +111,11 @@ Small changes that alter no acceptance criterion skip Spec Kit: copy, typos, dep
 - **Facts come from the owner or the live site** (`docs/rebuild/business-facts.md`). Keep `TODO(owner)`
   for phone, email, address, hours, timezone, admin emails and policies. When a feature needs them,
   collect them into one list and ask once.
-- **Brand and prices.** The brand colour is blue (logo in `docs/brand/`). Prices may be public, and
-  sheet prices are per day.
+- **Look.** The old app's neon colours, layout and motion (`docs/rebuild/design-guide.md`), with a subtle 3D sparkle
+  on the home page and no stage or beams. A design idea that is in neither the old app nor an approved spec is a
+  question for the owner first.
+- **Simple and self-run.** Build every feature the simplest reliable way, so one person can run the business from
+  admin without a developer (`docs/rebuild/operating-model.md`).
+- **Prices.** Prices may be public, and sheet prices are per day.
 - **Inventory.** Never create `data/inventory/approved.csv` before the owner approves the list.
 - **GitHub.** Use plain `gh`. Never delete a repository unless the owner asks for it.

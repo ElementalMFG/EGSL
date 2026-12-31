@@ -1,16 +1,16 @@
 # System design: how the whole platform fits together
 
-**Draft of 2026-12-31, for owner approval with the master plan.** The constitution stays the highest rule. Each
+**Approved with the master plan, 2026-12-31.** `operating-model.md` decides how simply each part is built. The constitution stays the highest rule. Each
 feature's own plan gives the exact tables, screens and tests; this file fixes what they share.
 
 ## 1. One application, four areas
 
-| Area     | Who             | Sign-in                                                  | Contents                                                                                                             |
-| -------- | --------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Public   | everyone        | none                                                     | home, services, structures and domes, events, projects, brands, about, catalog, quote, contact, help, policies, blog |
-| Booking  | everyone        | email check before paying                                | basket, dates, delivery, agreement, payment, confirmation                                                            |
-| Customer | renters         | email link or code; more methods if the owner wants them | dashboard, rentals, quotes, invoices, saved items, addresses, preferences, support                                   |
-| Admin    | owner and staff | password plus authenticator code                         | today, bookings, calendar, leads and quotes, equipment, projects, customers, marketing, reports, AI, settings        |
+| Area     | Who             | Sign-in                                          | Contents                                                                                                             |
+| -------- | --------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Public   | everyone        | none                                             | home, services, structures and domes, events, projects, brands, about, catalog, quote, contact, help, policies, blog |
+| Booking  | everyone        | email check before paying                        | basket, dates, delivery, agreement, payment, confirmation                                                            |
+| Customer | renters         | Google, Apple, Microsoft, password or email link | dashboard, rentals, quotes, invoices, saved items, addresses, preferences, support                                   |
+| Admin    | owner and staff | password plus authenticator code                 | today, bookings, calendar, leads and quotes, equipment, projects, customers, marketing, reports, AI, settings        |
 
 All four are one Next.js 16 application with one database, one set of design parts and one test suite. Pages are
 built on the server and arrive complete; only interactive parts load scripts.
