@@ -130,7 +130,7 @@ execution-plan.md says for each file what is taken over.
 
 ### Checks
 
-- [ ] T054 [P] [US3] Repair the suites of Phase 5: in `e2e/accessibility.spec.ts` the exceptions for gradient text also check full opacity and an allowed gradient, know the new utilities and no longer the stage; in `e2e/support/overlays.ts` a toast cannot close by itself while it is checked; in `e2e/motion.spec.ts` the new rule (position, size and opacity; colours of text, edges and fills up to 0.3 seconds; endless movement only with a pause button) nothing growing under reduced motion, and the cases for scroll-linked reveals replaced by `Reveal`. Show for each change that it can fail
+- [x] T054 [P] [US3] Repair the suites of Phase 5: in `e2e/accessibility.spec.ts` the exceptions for gradient text also check full opacity and an allowed gradient, know the new utilities and no longer the stage; in `e2e/support/overlays.ts` a toast cannot close by itself while it is checked; in `e2e/motion.spec.ts` the new rule (position, size and opacity; colours of text, edges and fills up to 0.3 seconds; endless movement only with a pause button) nothing growing under reduced motion, and the cases for scroll-linked reveals replaced by `Reveal`. Show for each change that it can fail
 - [x] T055 [P] Write a failing Vitest test in `tests/repo/editor-settings.test.ts` (FR-027): `.vscode/settings.json` and `.vscode/extensions.json` parse, git ignores neither, and both name the Prettier formatter
 - [x] T056 Add `.vscode/settings.json` and `.vscode/extensions.json`, and allow the first in `.gitignore`
 
