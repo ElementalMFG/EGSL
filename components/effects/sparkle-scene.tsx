@@ -1,0 +1,72 @@
+'use client'
+
+import { useEffect, useRef } from 'react'
+import type { Sparkles } from './sparkles'
+
+const COLOURS = ['var(--neon-green)', 'var(--neon-cyan)', 'var(--neon-purple-text)']
+
+/**
+ * The sparkle behind the words of its nearest positioned parent, which needs `isolate`. It draws while
+ * `<html data-effects="playing">` is set, whoever sets it. Until its first picture, and wherever it cannot
+ * be drawn, still dots are there instead.
+ */
+export function SparkleScene() {
+  const holder = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const page = document.documentElement
+    // A new canvas each time, because a drawing context that was given back cannot be used again.
+    const canvas = document.createElement('canvas')
+    canvas.className = 'pointer-events-none absolute inset-0 -z-10 size-full motion-reduce:hidden'
+    holder.current?.prepend(canvas)
+
+    let sparkles: Sparkles | null = null
+    let asked = false
+    let left = false
+
+    const isPlaying = () => page.dataset.effects === 'playing'
+    const load = async () => {
+      asked = true
+      const drawable = canvas.getContext('webgl2', {
+        antialias: false,
+        depth: false,
+        powerPreference: 'low-power',
+        failIfMajorPerformanceCaveat: true,
+      })
+      if (!drawable) return
+      // Without the script the still dots stay, and the browser itself reports the missing file.
+      const script = await import('./sparkles').catch(() => null)
+      if (!script || left) return
+      const colours = COLOURS.map((colour) => {
+        canvas.style.color = colour
+        return getComputedStyle(canvas).color
+      })
+      sparkles = script.startSparkles(canvas, colours, isPlaying())
+    }
+    const follow = () => {
+      if (sparkles) return isPlaying() ? sparkles.play() : sparkles.pause()
+      if (asked || !isPlaying() || document.readyState !== 'complete') return
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) void load()
+    }
+
+    const mark = new MutationObserver(follow)
+    mark.observe(page, { attributeFilter: ['data-effects'] })
+    window.addEventListener('load', follow)
+    follow()
+
+    return () => {
+      left = true
+      mark.disconnect()
+      window.removeEventListener('load', follow)
+      sparkles?.stop()
+      canvas.remove()
+    }
+  }, [])
+
+  return (
+    <div ref={holder} aria-hidden="true" className="group contents">
+      {/* Around the words and not behind them, where a dot would disturb the letters. */}
+      <div className="still-sparkles mask-radial-to-background pointer-events-none absolute inset-0 -z-10 mask-radial-[min(52vw,30rem)_56%] mask-radial-from-transparent mask-radial-from-92% mask-radial-to-100% mask-radial-at-center motion-safe:group-has-data-drawn:hidden" />
+    </div>
+  )
+}
