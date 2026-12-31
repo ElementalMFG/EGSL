@@ -2,5 +2,7 @@
 export const PAGES: readonly { path: string; reference: boolean }[] = [
   // `reference` marks the pages under /design, which exist only with ENABLE_REFERENCE_PAGE=1.
   { path: '/', reference: false },
+  { path: '/contact', reference: false },
   { path: '/design', reference: true },
+  { path: '/design/frame', reference: true },
 ]
