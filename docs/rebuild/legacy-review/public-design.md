@@ -216,7 +216,7 @@ Drawer: empty state; items grouped into sales and rentals; quantity; totals; che
 
 ### 5.8 Sign-in pages (`app/(auth)/layout.tsx`, `components/auth/*`)
 
-Centred green "EG" tile, name, tagline, card, Back to Home, with a faint giant "EG" behind.
+Centred green "EG" tile, name, tagline, card, Back to Home, with a faint 128px "EG" wholly hidden behind it (never visible; not carried over).
 
 - `/login`: email, password, Forgot password?, Sign In (to `/customer`), Sign up. Both links are black on near-black.
 - `/signup`: names, email, company, phone, password, confirm; success, then login after 2s.
