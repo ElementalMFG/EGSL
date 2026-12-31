@@ -1,17 +1,22 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test'
 import { expectFilledHeader, FILLED, FILLED_WIDTHS, FOLD } from './support/header'
 import { expectOneRow, expectNoSidewaysScroll } from './support/layout'
 import { visit } from './support/visit'
 
-// A changed setting reaches the site without a new build (T021; FR-005, US1 scenario 6), and the header
-// row still fits a phone once there is a real number in it (FR-002).
+// A changed setting reaches the site without a new build (T021; FR-005, US1 scenario 6), the header row
+// still fits a phone once there is a real number in it (FR-002), and the contact page needs no scripts, also
+// when the settings cannot be read (T057; FR-004).
 //
 // The settings are shared by every page, so playwright.config.ts runs this file alone, after all the
-// other projects. Keep it to one test: a second one would run at the same time.
+// other projects, and its tests run one after the other.
+test.describe.configure({ mode: 'default' })
 
 const SETTINGS_SERVER = 'http://127.0.0.1:3199/__test'
-/** The site reads the settings again after 60 seconds (research R6). */
-const REFRESH_LIMIT = 100_000
+/**
+ * The site reads the settings again after 60 seconds (research R6). A page built just before that keeps the old
+ * ones for another 60, so a change can take two minutes; the limit of FR-005 is five.
+ */
+const REFRESH_LIMIT = 150_000
 
 /** Whether the number can be read in the header, or in what opens over the page beside it. */
 const canRead = (page: Page, phone: string) =>
@@ -51,9 +56,20 @@ test.afterEach(async ({ request }) => {
   expect(response.status()).toBe(204)
 })
 
+/** Opens the contact page as a browser without scripts shows it. */
+async function contactWithoutScripts(browser: Browser, look: (page: Page) => Promise<void>) {
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  const page = await context.newPage()
+  expect((await page.goto('/contact'))?.status()).toBe(200)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await look(page)
+  await context.close()
+}
+
 test('a new phone number and email appear on every page as links, without a new build', async ({
   page,
   request,
+  browser,
 }, testInfo) => {
   test.setTimeout(3 * REFRESH_LIMIT + 120_000)
 
@@ -211,4 +227,38 @@ test('a new phone number and email appear on every page as links, without a new 
       }
     }
   }
+
+  await test.step('/contact without scripts', () =>
+    contactWithoutScripts(browser, async (page) => {
+      const main = page.getByRole('main')
+      const call = main.getByRole('link', { name: long })
+      await expect(call).toBeVisible()
+      await expect(call).toHaveAttribute('href', /^tel:\+1/)
+      await expect(main.getByRole('link', { name: email })).toBeVisible()
+      for (const name of ['Facebook', 'Instagram']) {
+        await expect(main.getByRole('link', { name })).toBeVisible()
+      }
+    }))
+})
+
+test('when the settings cannot be read, the contact page says so without scripts', async ({
+  request,
+  browser,
+}) => {
+  test.setTimeout(REFRESH_LIMIT + 60_000)
+  expect((await request.post(`${SETTINGS_SERVER}/fail`)).status()).toBe(204)
+  await expect
+    .poll(async () => (await request.get('/contact')).text(), {
+      message: 'the site has noticed: neither a number nor its TODO is left',
+      timeout: REFRESH_LIMIT,
+      intervals: [2_000],
+    })
+    .not.toMatch(/tel:|TODO\(owner\): phone number/)
+  await contactWithoutScripts(browser, async (page) => {
+    const main = page.getByRole('main')
+    // What is wrong, and what to do.
+    await expect(main.getByText(/contact details.*\b(cannot|could not|unavailable)\b/i)).toBeVisible()
+    await expect(main.getByText(/try again/i)).toBeVisible()
+    await expect(main.locator('[data-slot="skeleton"]')).toHaveCount(0)
+  })
 })

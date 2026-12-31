@@ -1,6 +1,6 @@
 // The browser tests' stand-in for Supabase's public_settings() (specs/002 research R11), because the CI
-// browser job has no database. A test changes a value with PUT /__test/settings and undoes it with
-// POST /__test/reset.
+// browser job has no database. A test changes a value with PUT /__test/settings, makes every reading fail with
+// POST /__test/fail, and undoes both with POST /__test/reset.
 import { createServer } from 'node:http'
 import { text } from 'node:stream/consumers'
 
@@ -20,8 +20,10 @@ const SEED = {
 
 export function createSettingsServer() {
   const settings = new Map(Object.entries(SEED))
+  let failing = false
 
   function reset() {
+    failing = false
     settings.clear()
     for (const [key, value] of Object.entries(SEED)) settings.set(key, value)
   }
@@ -39,6 +41,10 @@ export function createSettingsServer() {
   return createServer(async (request, response) => {
     switch (`${request.method} ${request.url}`) {
       case 'POST /rest/v1/rpc/public_settings': {
+        if (failing) {
+          response.writeHead(500).end('the test asked for a failure')
+          return
+        }
         const rows = Array.from(settings, ([key, value]) => ({ key, value }))
         response.writeHead(200, { 'content-type': 'application/json' })
         response.end(JSON.stringify(rows))
@@ -51,6 +57,10 @@ export function createSettingsServer() {
         } catch {
           response.writeHead(400).end('expected a JSON object of settings')
         }
+        return
+      case 'POST /__test/fail':
+        failing = true
+        response.writeHead(204).end()
         return
       case 'POST /__test/reset':
         reset()

@@ -2,12 +2,13 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { contrast, hue, luminance, rgb, type Rgb } from '../tests/design/colour'
 import { CONTRACT } from '../tests/design/css'
 import { claimsIn } from '../tests/home/old-claims'
+import { unreadable } from './support/contrast'
 import { brightest, coloursAt, lettering, plant } from './support/pixels'
 import { settled, visit } from './support/visit'
 
-// The home page as a visitor sees it, and what is left of the framework's starter (T040, T048; FR-017, US2
-// scenario 8, SC-012). What the server sends is in tests/home/. The sparkle and its pause button are in
-// sparkle.spec.ts, the header in shell.spec.ts.
+// The home page as a visitor sees it, and what is left of the framework's starter (T040, T048, T057; FR-011,
+// FR-017, FR-023, US2 scenarios 8 and 9, SC-010, SC-012). What the server sends is in tests/home/. The sparkle
+// and its pause button by themselves are in sparkle.spec.ts, the header in shell.spec.ts.
 
 const SETTINGS = 'http://127.0.0.1:3199/rest/v1/rpc/public_settings'
 const DESKTOP = { width: 1440, height: 900 }
@@ -18,6 +19,17 @@ const PHONE = { width: 390, height: 844 }
 const TILES = ['Audio', 'Lighting', 'Staging', 'Video', 'Effects', 'Rigging']
 const SERVICES = ['Equipment Rentals', 'Art Installations', 'Event Production']
 const CLOSING = 'Ready to Get Started?'
+
+declare global {
+  interface Window {
+    heroSparkle: {
+      /** How often the sparkle was drawn. */
+      pictures: number
+      /** While it is set, each picture is added to it: the brighter colour stays. */
+      trail: OffscreenCanvasRenderingContext2D | null
+    }
+  }
+}
 
 const token = (name: string): Rgb => rgb(CONTRACT.get(name)!)
 
@@ -105,6 +117,27 @@ const heroTexts = (page: Page) =>
     }
     return [...found.values()]
   })
+
+/** The words of the hero that can be seen, line by line. */
+const heroWords = (page: Page) =>
+  heroOf(page).evaluate((hero) => {
+    const found: { text: string; left: number; top: number; right: number; bottom: number }[] = []
+    const walker = document.createTreeWalker(hero, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent!.trim() || node.parentElement!.closest('[aria-hidden="true"], .sr-only, script'))
+        continue
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      for (const { left, top, right, bottom } of range.getClientRects())
+        found.push({ text: node.textContent!.trim(), left, top, right, bottom })
+    }
+    return found
+  })
+
+/** The amounts of WCAG 1.4.12. */
+const WIDER_SPACING = `
+  * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }
+  p { margin-bottom: 2em !important }`
 
 /** The hero's parts by their place on the page: badge, title, tagline, facts, buttons, number tiles. */
 async function heroParts(page: Page) {
@@ -529,19 +562,7 @@ test.describe('the colours of the home page, as painted', () => {
 
   /** The words of the hero that a still dot lies on, or within 2 pixels of. */
   async function wordsWithDots(page: Page) {
-    const words = await heroOf(page).evaluate((hero) => {
-      const found: { text: string; left: number; top: number; right: number; bottom: number }[] = []
-      const walker = document.createTreeWalker(hero, NodeFilter.SHOW_TEXT)
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (!node.textContent!.trim() || node.parentElement!.closest('[aria-hidden="true"], .sr-only'))
-          continue
-        const range = document.createRange()
-        range.selectNodeContents(node)
-        for (const { left, top, right, bottom } of range.getClientRects())
-          found.push({ text: node.textContent!.trim(), left, top, right, bottom })
-      }
-      return found
-    })
+    const words = await heroWords(page)
     const { right, bottom } = await boxOf(heroOf(page))
     const clip = { x: 0, y: 0, width: Math.ceil(right), height: Math.ceil(bottom) }
     // The hero can be higher than the screen, hence fullPage. The letters go, or they would hide a dot.
@@ -587,14 +608,10 @@ test.describe('the colours of the home page, as painted', () => {
   for (const spaced of [false, true]) {
     test(`the still dots stay off the words${spaced ? ' with wider text spacing' : ''}`, async ({ page }) => {
       test.setTimeout(90_000)
+      // Otherwise the sparkle takes their place where the machine can draw it.
+      await page.emulateMedia({ reducedMotion: 'reduce' })
       await visit(page, '/')
-      if (spaced) {
-        // The amounts of WCAG 1.4.12.
-        await page.addStyleTag({
-          content: `* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }
-            p { margin-bottom: 2em !important }`,
-        })
-      }
+      if (spaced) await page.addStyleTag({ content: WIDER_SPACING })
       for (const size of [
         { width: 320, height: 640 },
         { width: 360, height: 740 },
@@ -689,6 +706,234 @@ test.describe('the colours of the home page, as painted', () => {
     expect(await light(1)).toEqual(token('neon-green'))
     expect(await light(2)).toEqual(token('neon-green'))
     expect(await light(3)).toEqual([0, 0, 0])
+  })
+})
+
+test.describe('the sparkle of the home page and its pause button', () => {
+  test.describe.configure({ timeout: 90_000 })
+
+  /** Counts the pictures the sparkle draws. Must run before the page loads. */
+  const watchSparkle = (page: Page) =>
+    page.addInitScript(() => {
+      window.heroSparkle = { pictures: 0, trail: null }
+      const getContext = HTMLCanvasElement.prototype.getContext as (
+        this: HTMLCanvasElement,
+        kind: string,
+        options?: object,
+      ) => RenderingContext | null
+      HTMLCanvasElement.prototype.getContext = function (
+        this: HTMLCanvasElement,
+        kind: string,
+        options?: object,
+      ) {
+        // Browsers call drawing without a graphics chip a caveat; the tests must run there too.
+        return getContext.call(this, kind, { ...options, failIfMajorPerformanceCaveat: false })
+      } as typeof HTMLCanvasElement.prototype.getContext
+      for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+        const draw = Reflect.get(WebGL2RenderingContext.prototype, name) as (...values: unknown[]) => void
+        Reflect.set(
+          WebGL2RenderingContext.prototype,
+          name,
+          function (this: WebGL2RenderingContext, ...values: unknown[]) {
+            draw.apply(this, values)
+            const { canvas } = this
+            // The page's own code is done then, and the picture can still be read.
+            queueMicrotask(() => {
+              const { trail } = window.heroSparkle
+              window.heroSparkle.pictures++
+              trail?.drawImage(canvas, 0, 0, trail.canvas.width, trail.canvas.height)
+            })
+          },
+        )
+      }
+    })
+  const pictures = (page: Page) => page.evaluate(() => window.heroSparkle.pictures)
+  async function expectDrawing(page: Page) {
+    const before = await pictures(page)
+    await expect
+      .poll(() => pictures(page), { message: 'the sparkle draws', timeout: 15_000 })
+      .toBeGreaterThan(before + 2)
+  }
+  /** How many pictures come in 30 frames of the browser, where a running sparkle draws about 15. */
+  const newPictures = (page: Page) =>
+    page.evaluate(async () => {
+      const before = window.heroSparkle.pictures
+      for (let i = 0; i < 30; i++) await new Promise(requestAnimationFrame)
+      return window.heroSparkle.pictures - before
+    })
+
+  /** What moves for ever by style sheet, anywhere on the page. */
+  const endless = (page: Page) =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((one) => one.timeline instanceof DocumentTimeline && one.playState === 'running')
+        .filter((one) => one.effect?.getComputedTiming().endTime === Infinity)
+        .map((one) => (one instanceof CSSAnimation ? one.animationName : 'unnamed'))
+        .sort(),
+    )
+  const expectEndless = (page: Page, names: string[]) =>
+    expect.poll(() => endless(page), 'what moves for ever by style sheet').toEqual(names)
+
+  const pauseButtons = (page: Page) => page.getByRole('button', { name: /\b(pause|play|resume)\b/i })
+
+  test('one button in the hero stops the sparkle, the title and the cue, and starts them again', async ({
+    page,
+    browserName,
+  }) => {
+    // Not every engine can draw it on a machine without a graphics chip.
+    const draws = browserName === 'chromium'
+    await watchSparkle(page)
+    await visit(page, '/')
+    await expect(pauseButtons(page)).toHaveCount(1)
+    const button = heroOf(page).getByRole('button')
+    await expect(button).toBeVisible()
+    await expectEndless(page, ['breathe', 'cue'])
+    if (draws) {
+      await expectDrawing(page)
+      const [hero, canvas] = [await boxOf(heroOf(page)), await boxOf(heroOf(page).locator('canvas'))]
+      for (const side of ['left', 'top', 'right', 'bottom'] as const)
+        expect(Math.abs(canvas[side] - hero[side]), `the sparkle fills the hero: ${side}`).toBeLessThan(2)
+    }
+
+    await button.click()
+    await expectEndless(page, [])
+    await expect.poll(() => newPictures(page), 'pictures drawn while paused').toBe(0)
+
+    await button.click()
+    await expectEndless(page, ['breathe', 'cue'])
+    if (draws) await expectDrawing(page)
+  })
+
+  test('under reduced motion there are still dots, no button, and nothing moves', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await watchSparkle(page)
+    await visit(page, '/')
+    const dots = heroOf(page).locator('.still-sparkles')
+    await expect(dots).toBeVisible()
+    await expect(dots).not.toHaveCSS('background-image', 'none')
+    expect(await newPictures(page)).toBe(0)
+    expect(await pictures(page)).toBe(0)
+    await expect(pauseButtons(page)).toHaveCount(0)
+    await expectEndless(page, [])
+  })
+
+  test.describe('over time', () => {
+    test.skip(
+      ({ isMobile, browserName }) => isMobile || browserName !== 'chromium',
+      'measured at both widths in one engine, at one dot to a pixel',
+    )
+
+    /**
+     * Lets the sparkle run for 20 seconds of its own clock, and then puts a still picture in its place that
+     * has at each pixel the brightest colour the sparkle ever had there.
+     */
+    async function showTrail(page: Page) {
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+      await page.evaluate(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>('main canvas')!
+        const trail = new OffscreenCanvas(canvas.clientWidth, canvas.clientHeight).getContext('2d')!
+        trail.fillRect(0, 0, trail.canvas.width, trail.canvas.height)
+        trail.globalCompositeOperation = 'lighten'
+        window.heroSparkle.trail = trail
+      })
+      const before = await pictures(page)
+      await page.clock.runFor(20_000)
+      expect((await pictures(page)) - before, 'pictures in 20 seconds').toBeGreaterThan(200)
+      await page.evaluate(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>('main canvas')!
+        const { trail } = window.heroSparkle
+        const image = trail!.getImageData(0, 0, trail!.canvas.width, trail!.canvas.height)
+        // From light on black to light alone, which the page shows through.
+        for (let i = 0; i < image.data.length; i += 4) {
+          const strength = Math.max(...image.data.subarray(i, i + 3))
+          for (let c = i; c < i + 3 && strength > 0; c++) image.data[c] = (image.data[c]! * 255) / strength
+          image.data[i + 3] = strength
+        }
+        const still = canvas.cloneNode() as HTMLCanvasElement
+        still.width = image.width
+        still.height = image.height
+        still.getContext('2d')!.putImageData(image, 0, 0)
+        canvas.replaceWith(still)
+      })
+      // The halo at its strongest.
+      await page.addStyleTag({
+        content: '.title-breath { animation: none !important; opacity: 1 !important }',
+      })
+    }
+
+    /** How much of the still picture is lit, and which words it touches. */
+    async function touched(page: Page) {
+      const words = await heroWords(page)
+      return page.evaluate((words) => {
+        const canvas = document.querySelector<HTMLCanvasElement>('main canvas')!
+        const { width, height } = canvas
+        const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height)
+        const at = canvas.getBoundingClientRect()
+        let lit = 0
+        for (let i = 3; i < data.length; i += 4) if (data[i]! > 40) lit++
+        const hit = words.flatMap(({ text, left, top, right, bottom }) => {
+          let most = 0
+          for (let y = Math.max(0, Math.floor(top - at.top)); y < Math.min(height, bottom - at.top); y++)
+            for (let x = Math.max(0, Math.floor(left - at.left)); x < Math.min(width, right - at.left); x++)
+              most = Math.max(most, data[(y * width + x) * 4 + 3]!)
+          // Of 255: less than this cannot be seen.
+          return most < 16 ? [] : [`${text}: ${most}`]
+        })
+        return { lit, words: words.length, hit }
+      }, words)
+    }
+
+    /** Every text of the hero whose letters do not stand out enough from what is beside them. */
+    async function faint(page: Page) {
+      const count = await heroOf(page).evaluate((hero) => {
+        let count = 0
+        for (const element of hero.querySelectorAll(':not([aria-hidden="true"], [aria-hidden="true"] *)')) {
+          if (element.matches('.sr-only, script')) continue
+          if ([...element.childNodes].some((node) => node instanceof Text && node.data.trim()))
+            element.setAttribute('data-word', String(count++))
+        }
+        return count
+      })
+      expect(count, 'texts in the hero').toBeGreaterThan(10)
+      const doubts = Array.from({ length: count }, (_, i) => ({
+        target: `[data-word="${i}"]`,
+        why: 'the sparkle moves behind it',
+      }))
+      return unreadable(page, doubts)
+    }
+
+    for (const size of [DESKTOP, PHONE, { width: 320, height: 640 }]) {
+      for (const spaced of [false, true]) {
+        const name = `${size.width} pixels${spaced ? ' with wider text spacing' : ''}`
+        test(`no point is ever drawn at the words, which stay readable, at ${name}`, async ({ page }) => {
+          await page.clock.install()
+          await watchSparkle(page)
+          await visit(page, '/', size)
+          if (spaced) await page.addStyleTag({ content: WIDER_SPACING })
+          await expectDrawing(page)
+          await showTrail(page)
+
+          const { lit, words, hit } = await touched(page)
+          expect(lit, 'pixels that a point has lit').toBeGreaterThan(100)
+          expect(words, 'lines of words').toBeGreaterThan(10)
+          expect.soft(hit, 'words with a point on them').toEqual([])
+          expect.soft(await faint(page), 'words that a point makes hard to read').toEqual([])
+
+          // The check itself: a line of light through the title is found by both.
+          const title = (await titleLines(page))[0]!
+          await page.evaluate(({ left, top, right, bottom }) => {
+            const canvas = document.querySelector<HTMLCanvasElement>('main canvas')!
+            const at = canvas.getBoundingClientRect()
+            const paper = canvas.getContext('2d')!
+            paper.fillStyle = '#00ff88'
+            paper.fillRect(left - at.left, (top + bottom) / 2 - at.top - 3, right - left, 6)
+          }, title)
+          expect((await touched(page)).hit).not.toEqual([])
+          expect(await faint(page)).not.toEqual([])
+        })
+      }
+    }
   })
 })
 

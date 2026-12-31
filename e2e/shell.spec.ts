@@ -921,6 +921,23 @@ test.describe('without JavaScript', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Contact us' })).toBeVisible()
   })
 
+  test('the contact page shows the phone, email and profiles, and no placeholder', async ({ page }) => {
+    await open(page, '/contact', PHONE)
+    const main = page.getByRole('main')
+    // The settings have neither yet; settings-change.spec.ts has both.
+    await expect(main.getByText('TODO(owner): phone number')).toBeVisible()
+    await expect(main.getByText('TODO(owner): email address')).toBeVisible()
+    for (const [name, host] of [
+      ['Facebook', /^https:\/\/www\.facebook\.com\//],
+      ['Instagram', /^https:\/\/instagram\.com\//],
+    ] as const) {
+      const profile = main.getByRole('link', { name })
+      await expect(profile).toBeVisible()
+      await expect(profile).toHaveAttribute('href', host)
+    }
+    await expect(main.locator('[data-slot="skeleton"]')).toHaveCount(0)
+  })
+
   test('a wide screen has every section in the footer', async ({ page }) => {
     await open(page, '/design/frame', WIDE)
     const menu = footerOf(page).getByRole('navigation', { name: 'Footer' })
