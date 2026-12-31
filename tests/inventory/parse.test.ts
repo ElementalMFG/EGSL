@@ -61,7 +61,7 @@ describe('CSV', () => {
     ])
   })
 
-  it('round-trips any table', () => {
+  it('round-trips any table', async () => {
     const field = fc
       .array(fc.constantFrom('a', ' ', ',', '"', '\n', '\r', ';', '°'), { maxLength: 6 })
       .map((chars) => chars.join(''))
@@ -71,7 +71,7 @@ describe('CSV', () => {
         fc.array(fc.array(field, { minLength: width, maxLength: width }), { minLength: 1, maxLength: 5 }),
       )
 
-    fc.assert(
+    await fc.assert(
       fc.property(table, (rows) => {
         expect(parseCsv(formatCsv(rows))).toEqual(rows)
       }),
@@ -96,8 +96,8 @@ describe('priceToCents', () => {
     expect(priceToCents(raw)).toBeNull()
   })
 
-  it('is exact for every whole-cent amount and never negative', () => {
-    fc.assert(
+  it('is exact for every whole-cent amount and never negative', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 100_000_000 }), (cents) => {
         const raw = `${Math.trunc(cents / 100)}.${String(cents % 100).padStart(2, '0')}`
         expect(priceToCents(raw)).toBe(cents)
@@ -490,8 +490,8 @@ describe('parseInventory: properties', () => {
 
   const sheets = fc.array(section, { minLength: 1, maxLength: 5 }).map(layOut)
 
-  it('gives identical CSV whatever order the sections and their items arrive in', () => {
-    fc.assert(
+  it('gives identical CSV whatever order the sections and their items arrive in', async () => {
+    await fc.assert(
       fc.property(sheets, (blocks) => {
         expect(csvOf(parseInventory(reordered(blocks)).rows)).toBe(
           csvOf(parseInventory(inSheetOrder(blocks)).rows),
@@ -501,8 +501,8 @@ describe('parseInventory: properties', () => {
     )
   })
 
-  it('writes exactly one row per item line, under its heading, with a unique key and no negative money', () => {
-    fc.assert(
+  it('writes exactly one row per item line, under its heading, with a unique key and no negative money', async () => {
+    await fc.assert(
       fc.property(sheets, (blocks) => {
         const rows = parseInventory(inSheetOrder(blocks)).rows
         const expected = blocks.flatMap((b) =>
