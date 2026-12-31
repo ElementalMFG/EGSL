@@ -9,7 +9,7 @@ type SubEntry = Page & { description: string }
 export type NavEntry = Page & { description?: string; children?: readonly SubEntry[] }
 
 /** Only sections whose pages exist. A feature adds its entry in the same change as its page. */
-export const siteNav: readonly NavEntry[] = []
+export const siteNav: readonly NavEntry[] = [{ label: 'Contact', href: '/contact' }]
 
 /** A sample menu for the reference pages only. Most of these pages do not exist. */
 export const sampleNav: readonly NavEntry[] = [

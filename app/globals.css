@@ -294,6 +294,152 @@
 }
 
 /*
+ * The site header: clear over the top of a page, solid as soon as the page moves. The background is
+ * switched in one step by the scroll position, so no script watches the scrolling, and that also holds
+ * for reduced motion (hence !important, which wins over the rule at the end of this file). The blur and
+ * the line below only fade. Always solid where the browser has no scroll timelines.
+ */
+@utility header-surface {
+  background-color: color-mix(in srgb, var(--background) 88%, transparent);
+
+  @supports (animation-timeline: scroll()) {
+    background-color: transparent;
+    animation: header-solid 1ms steps(1, jump-end) both !important;
+    animation-timeline: scroll(root) !important;
+    animation-range: 0px 1px !important;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      animation: header-fade 1ms linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px 4rem;
+      opacity: 0;
+    }
+  }
+}
+
+@keyframes header-solid {
+  from {
+    background-color: transparent;
+  }
+  to {
+    background-color: color-mix(in srgb, var(--background) 88%, transparent);
+  }
+}
+
+@keyframes header-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The front edge of the stage: a line of light above the footer, and its spill below. */
+@utility footer-light {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--card);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, transparent, var(--brand), transparent),
+      radial-gradient(ellipse 60% 100% at 50% 0%, var(--glow), transparent);
+    background-repeat: no-repeat;
+    background-size:
+      100% 1px,
+      100% 100%;
+  }
+
+  @media (forced-colors: active) {
+    border-top: 1px solid CanvasText;
+
+    &::before {
+      background-image: none;
+    }
+  }
+}
+
+/*
+ * The home page's stage. Each lamp hangs from the truss at --x and leans by --lean; its beam comes on
+ * once, after --delay, by opacity alone. Only light text and the logo stand in these beams.
+ */
+@utility stage-lamp {
+  --y: calc(var(--header-height) + 1rem);
+  /* On a narrow, tall screen the same lean would cross the beams right behind the text. */
+  --turn: calc(var(--lean) * -0.35);
+  @media (width >= 48rem) {
+    --turn: calc(var(--lean) * -1);
+  }
+
+  mix-blend-mode: plus-lighter;
+  background-image:
+    radial-gradient(circle at var(--x) var(--y), var(--foreground), var(--brand) 3px, transparent 1.5rem),
+    conic-gradient(
+      from calc(171deg + var(--turn)) at var(--x) var(--y),
+      transparent,
+      color-mix(in srgb, var(--primary-from) 40%, transparent) 5deg,
+      color-mix(in srgb, var(--primary-to) 65%, transparent) 9deg,
+      color-mix(in srgb, var(--primary-from) 40%, transparent) 13deg,
+      transparent 18deg
+    );
+  mask-image: radial-gradient(circle 95vh at var(--x) var(--y), black, transparent);
+  animation: stage-on var(--duration-reveal) var(--ease-out) var(--delay) both;
+
+  @media (forced-colors: active) {
+    display: none;
+  }
+}
+
+@keyframes stage-on {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Haze, and the pool of light where the beams land. */
+@utility stage-floor {
+  background-image:
+    radial-gradient(ellipse 55% 24% at 50% 66%, var(--brand-deep), transparent),
+    radial-gradient(ellipse 85% 60% at 50% 60%, var(--glow), transparent);
+
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+
+/* Two rails with cross-bracing between them. */
+@utility stage-truss {
+  border-block: 1px solid var(--border);
+  background-image:
+    repeating-linear-gradient(45deg, var(--border) 0 1px, transparent 1px 8px),
+    repeating-linear-gradient(-45deg, var(--border) 0 1px, transparent 1px 8px);
+  background-color: var(--background);
+}
+
+/* Upside down and fading away, like a shape on a polished floor. */
+@utility stage-reflection {
+  transform: scaleY(-1);
+  mask-image: linear-gradient(to top, rgb(0 0 0 / 45%), transparent 85%);
+
+  @media (forced-colors: active) {
+    display: none;
+  }
+}
+
+/*
  * Rises into place as it scrolls into view. The hidden start exists only where the browser can also
  * finish it, so content never depends on motion; it is also left out of print.
  */
