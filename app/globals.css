@@ -2,6 +2,12 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
+/* Files that name classes without using them, such as the samples the colour rule refuses. */
+@source not '../tests';
+@source not '../docs';
+@source not '../specs';
+@source not '../eslint.config.mjs';
+
 /*
  * The look of the whole site: specs/002-design-system-and-shell/contracts/design-tokens.md.
  * Colours are written here and nowhere else (eslint.config.mjs refuses them in app/ and components/).
@@ -14,17 +20,18 @@
   /*
    * Body sizes are Tailwind's own: text-base 16px, text-sm 14px, text-xs 12px (badges only).
    * Heading sizes keep Tailwind's names, because cn() mistakes new ones (text-h1) for colours and
-   * drops them. The smallest values keep long words in the wide heading typeface inside 320px.
+   * drops them. The smallest values keep "ACCOMMODATIONS" inside a 320px screen. No size grows
+   * past 2.5 times its smallest, so zooming to 200% and beyond still enlarges it.
    */
   --text-2xl: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
   --text-2xl--line-height: 1.3;
-  --text-3xl: clamp(1.375rem, 1.225rem + 0.75vw, 1.875rem);
+  --text-3xl: clamp(1.3125rem, 1.15rem + 0.8vw, 1.875rem);
   --text-3xl--line-height: 1.25;
-  --text-4xl: clamp(1.5rem, 1.25rem + 1.25vw, 2.375rem);
+  --text-4xl: clamp(1.375rem, 1.1rem + 1.4vw, 2.375rem);
   --text-4xl--line-height: 1.2;
-  --text-5xl: clamp(1.75rem, 1.35rem + 2vw, 3.25rem);
+  --text-5xl: clamp(1.5rem, 0.9rem + 3vw, 3.25rem);
   --text-5xl--line-height: 1.15;
-  --text-6xl: clamp(1.875rem, 1.2rem + 3.375vw, 4.5rem);
+  --text-6xl: clamp(1.5rem, 0.5rem + 5vw, 3.75rem);
   --text-6xl--line-height: 1.1;
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -150,10 +157,10 @@
   h1,
   h2,
   h3 {
-    @apply font-heading font-bold text-balance;
+    @apply font-heading font-bold text-balance wrap-break-word;
   }
   h1 {
-    @apply text-5xl;
+    @apply text-5xl uppercase;
   }
   h2 {
     @apply text-4xl;

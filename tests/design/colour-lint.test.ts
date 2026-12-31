@@ -37,6 +37,11 @@ const REFUSED = [
   'from-blue-500',
   'bg-[#123456]',
   'hover:text-[#ccc]',
+  // Tailwind writes spaces in arbitrary values as underscores.
+  'shadow-[0_1px_2px_rgb(0_0_0/0.5)]',
+  'shadow-[0_0_10px_rgba(0,0,0,0.5)]',
+  'bg-[linear-gradient(#fff_0%,#000_100%)]',
+  'shadow-[0_0_8px_#fff_inset]',
 ]
 
 const ALLOWED = [
