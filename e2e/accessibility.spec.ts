@@ -16,6 +16,23 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } })
 /** Base UI stands an empty, tabbable, hidden element on each side of what is open, to pass focus on. */
 const FOCUS_GUARD = 'span[data-base-ui-focus-guard][aria-hidden="true"]:empty'
 
+/** Whether the Tab key, forwards and backwards, stays in what is open for more than a whole round. */
+async function keepsFocus(page: Page, inside: string): Promise<boolean> {
+  const open = page.locator(inside)
+  const stops = await open.locator('a, button, input, select, textarea, [tabindex]').count()
+  for (const key of ['Tab', 'Shift+Tab']) {
+    for (let i = 0; i < stops + 2; i++) {
+      await page.keyboard.press(key)
+      // A focus guard passes it on in the next moment.
+      const back = await page
+        .waitForFunction((open) => document.activeElement?.closest(open), inside, { timeout: 2_000 })
+        .catch(() => null)
+      if (!back) return false
+    }
+  }
+  return true
+}
+
 async function check(page: Page, inside?: string) {
   const { violations, incomplete } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -23,7 +40,30 @@ async function check(page: Page, inside?: string) {
     .analyze()
   const contrast = incomplete.filter(({ id }) => id === 'color-contrast').flatMap(({ nodes }) => nodes)
   const crashed = (node: NodeResult) => node.none.find(({ id }) => id === 'error-occurred')
+  // Text on a gradient, the haze or beside a glow: axe cannot judge it, so it is measured.
+  const faint = await unreadable(
+    page,
+    contrast
+      .filter((node) => !crashed(node))
+      .map((node) => ({
+        target: node.target.join(' '),
+        why: node.any[0]?.data?.messageKey ?? 'no reason given',
+      })),
+    inside,
+  )
+  // What axe can neither pass nor fail, in every rule but contrast.
+  const open = incomplete
+    .filter(({ id }) => id !== 'color-contrast')
+    .flatMap(({ id, nodes }) => nodes.filter((node) => !crashed(node)).map((node) => ({ id, node })))
+  // The one exception, aria-hidden-focus on what lies behind a dialog: Base UI hides it from screen readers
+  // and holds the focus instead of making each link there unreachable. So that is tried out.
+  const behind = ({ id, node }: (typeof open)[number]) =>
+    id === 'aria-hidden-focus' && /^<[^>]* data-base-ui-inert/.test(node.html)
+  const held = inside !== undefined && open.some(behind) && (await keepsFocus(page, inside))
   return {
+    undecided: open
+      .filter((one) => !(held && behind(one)))
+      .map(({ id, node }) => `${id}: ${node.target.join(' ')} ${node.html}`),
     violations: violations.flatMap(({ id, nodes }) =>
       nodes.map((node) => `${id}: ${node.target.join(' ')} ${node.html}`),
     ),
@@ -33,24 +73,15 @@ async function check(page: Page, inside?: string) {
         .filter(crashed)
         .map((node) => `${id}, at ${node.target.join(' ')}: ${crashed(node)?.data?.message}`),
     ),
-    // Text on a gradient, the haze or beside a glow: axe cannot judge it, so it is measured.
-    faint: await unreadable(
-      page,
-      contrast
-        .filter((node) => !crashed(node))
-        .map((node) => ({
-          target: node.target.join(' '),
-          why: node.any[0]?.data?.messageKey ?? 'no reason given',
-        })),
-      inside,
-    ),
+    faint,
   }
 }
 
 async function expectAccessible(page: Page, inside?: string) {
-  const { violations, skipped, faint } = await check(page, inside)
+  const { violations, skipped, undecided, faint } = await check(page, inside)
   expect.soft(violations, 'WCAG violations').toEqual([])
   expect.soft(skipped, 'rules that axe gave up on for the whole page').toEqual([])
+  expect.soft(undecided, 'what axe leaves open').toEqual([])
   expect.soft(faint, 'text that is too faint on what is painted behind it').toEqual([])
 }
 
@@ -130,6 +161,65 @@ test.describe('the check itself', () => {
     ])
   })
 
+  test('names faint placeholders, wherever the field stands', async ({ page }) => {
+    await visit(page, '/design/frame')
+    await page.addStyleTag({
+      content: `input { display: block; padding: 8px; border: 1px solid #777; color: #fff }
+        #faint::placeholder, #black::placeholder, #filled::placeholder { color: #333 }
+        #black { background: #000 } #pale::placeholder { color: #fff; opacity: 0.4 } #good::placeholder { color: #a3a3a3 }`,
+    })
+    await page.locator('h1').evaluate((heading) => {
+      for (const id of ['faint', 'black', 'pale', 'good', 'filled']) {
+        heading.insertAdjacentHTML(
+          'afterend',
+          `<input id="${id}" aria-label="Planted" placeholder="Sample ${id}">`,
+        )
+      }
+      document.querySelector<HTMLInputElement>('#filled')!.value = 'Sample'
+    })
+    const found = (await check(page)).faint.join('\n')
+    expect(
+      ['faint', 'black', 'pale', 'good', 'filled'].filter((id) => found.includes(`Sample ${id}`)),
+    ).toEqual(['faint', 'black', 'pale'])
+  })
+
+  test('names text in a see-through panel, whose colour cannot be told from the ground', async ({ page }) => {
+    await visit(page, '/design/frame')
+    const panel = 'opacity: 0.65; background-image: linear-gradient(#777, #767676)'
+    expect(Object.keys(await faults(page, { 'Planted panel text': [panel, 'color: #fff'] }))).toEqual([
+      'Planted panel text',
+    ])
+  })
+
+  test('names what lies behind a dialog that lets the focus out', async ({ page }) => {
+    await visit(page, '/contact')
+    await page.locator('body').evaluate((body) => {
+      const behind = body.querySelectorAll('header, main, footer, a[href="#main"]')
+      for (const part of behind) {
+        part.setAttribute('aria-hidden', 'true')
+        part.setAttribute('data-base-ui-inert', '')
+      }
+      body.insertAdjacentHTML(
+        'afterbegin',
+        '<div role="dialog" aria-modal="true" aria-label="Planted" data-under-test><button>One</button></div>',
+      )
+    })
+    const { undecided } = await check(page, '[data-under-test]')
+    expect(undecided).toContainEqual(expect.stringMatching(/^aria-hidden-focus: header /))
+  })
+
+  test('names what axe leaves open besides contrast', async ({ page }) => {
+    await visit(page, '/design/frame')
+    await page.locator('h1').evaluate((heading) =>
+      heading.insertAdjacentHTML(
+        'afterend',
+        `<p style="background-image: linear-gradient(#111, #222)">Planted text with
+          <a href="#planted" style="text-decoration: none; color: var(--brand)">a link</a> in the middle of it.</p>`,
+      ),
+    )
+    expect((await check(page)).undecided).toEqual([expect.stringMatching(/^link-in-text-block: .*#planted/)])
+  })
+
   test('lets gradient letters pass only when large, at full strength, in one of the three and on a dark ground', async ({
     page,
   }) => {
@@ -171,7 +261,7 @@ test.describe('the check itself', () => {
     }
     const classes = 'haze hero-title title-breath title-shade gradient-neon gradient-text'
     await plant(page, classes, title('title-shade'))
-    expect(await check(page)).toEqual({ violations: [], skipped: [], faint: [] })
+    expect(await check(page)).toEqual({ violations: [], skipped: [], undecided: [], faint: [] })
 
     // The same halo at full strength, with nothing dark between it and the letters.
     await page.addStyleTag({

@@ -3,11 +3,12 @@ import { contrast, luminance, over, type Rgb, rgb, steps } from '../../tests/des
 import { CONTRACT, GRADIENTS } from '../../tests/design/css'
 
 // Settles what axe leaves open: text on a gradient, on the haze or beside a glow (FR-013). The letters are
-// taken away, and the ground that is then painted beside them is measured, pixel by pixel.
+// taken away, and the ground that is then painted beside them is measured, pixel by pixel. Placeholders are
+// measured everywhere: axe looks only at the colour of the field.
 
 export interface Doubt {
   target: string
-  /** Why axe could not tell. */
+  /** Why it is measured. */
   why: string
 }
 
@@ -26,7 +27,7 @@ const LETTERING = new Map(
 
 /** Everything as it is, without the letters. A copy of a text, such as its halo, belongs to the ground. */
 const GROUND = `
-  *:not([data-copy]) {
+  *:not([data-copy]), *::placeholder {
     -webkit-text-fill-color: transparent !important;
     text-decoration-color: transparent !important;
   }
@@ -42,7 +43,7 @@ const LETTERS = `
   }
   html { background: #000 !important; }
   img, svg, canvas, video { visibility: hidden !important; }
-  [data-doubt] { -webkit-text-fill-color: #fff !important; }`
+  [data-doubt], [data-doubt]::placeholder { -webkit-text-fill-color: #fff !important; opacity: 1 !important; }`
 
 interface Letters {
   id: number
@@ -107,10 +108,13 @@ const describe = (page: Page, doubts: Doubt[], inside?: string) =>
         if (inside && !element.closest(inside)) return
         // Its original is measured, with this copy behind it.
         if (element.matches('[data-copy]')) return
+        // An empty field is on the list twice when axe names it too.
+        if (element.matches('[data-doubt]')) return
+        const empty = element.matches(':placeholder-shown')
         element.setAttribute('data-doubt', String(id))
-        const own = getComputedStyle(element)
+        const own = getComputedStyle(element, empty ? '::placeholder' : undefined)
         const ink = inkOf(own.webkitTextFillColor)
-        let opacity = 1
+        let opacity = empty ? Number(own.opacity) : 1
         let effect: string | null = null
         let painter: Element | null = null
         for (let part: Element | null = element; part; part = part.parentElement) {
@@ -125,7 +129,7 @@ const describe = (page: Page, doubts: Doubt[], inside?: string) =>
         const size = Number.parseFloat(own.fontSize)
         found.push({
           id,
-          name: `"${element.textContent.trim().slice(0, 40)}" in <${element.tagName.toLowerCase()} class="${(element.getAttribute('class') ?? '').slice(0, 60)}">`,
+          name: `"${(empty ? (element.getAttribute('placeholder') ?? '') : element.textContent).trim().slice(0, 40)}" in <${element.tagName.toLowerCase()} class="${(element.getAttribute('class') ?? '').slice(0, 60)}">`,
           ink,
           opacity,
           picture: painter && getComputedStyle(painter).backgroundImage,
@@ -222,6 +226,8 @@ async function grounds(page: Page, ids: number[], inside?: string): Promise<Map<
 
 function verdict({ ink, opacity, picture, effect, large }: Letters, ground: Rgb[]): string | null {
   if (effect) return `it stands under ${effect}`
+  // Seen through, a panel and its text mix with what is behind them, and a picture cannot tell them apart.
+  if (opacity !== 1) return `it or something around it has an opacity of ${opacity}`
   if (ground.length === 0) return 'no letter of it is painted'
   let needed = large ? 3 : 4.5
   let colours: (beside: Rgb) => readonly Rgb[]
@@ -229,12 +235,11 @@ function verdict({ ink, opacity, picture, effect, large }: Letters, ground: Rgb[
     // The one exception from the usual rule: letters that show a gradient.
     const allowed = picture === null ? undefined : LETTERING.get(picture)
     if (!allowed) return `its letters show ${picture ?? 'nothing'}`
-    if (opacity !== 1) return `its gradient letters have an opacity of ${opacity}`
     if (!large) return 'its gradient letters are too small'
     needed = 3
     colours = () => allowed
   } else {
-    colours = (beside) => [over(ink.colour, ink.alpha * opacity, beside)]
+    colours = (beside) => [over(ink.colour, ink.alpha, beside)]
   }
   let worst = { share: Infinity, letter: ground[0]!, beside: ground[0]! }
   for (const beside of ground) {
@@ -250,8 +255,23 @@ function verdict({ ink, opacity, picture, effect, large }: Letters, ground: Rgb[
   return `${worst.share.toFixed(2)}:1 instead of ${needed}:1, rgb(${worst.letter.map(Math.round).join()}) on the ${lit} rgb(${worst.beside.join()})`
 }
 
-/** Those of the doubted texts that cannot be read well enough. `inside` leaves out what lies behind. */
-export async function unreadable(page: Page, doubts: Doubt[], inside?: string): Promise<string[]> {
+/** Every empty field that can be used and shows a placeholder. */
+const placeholders = (page: Page): Promise<Doubt[]> =>
+  page.evaluate(() =>
+    [...document.querySelectorAll(':placeholder-shown:not(:disabled)')]
+      .filter((field) => field.checkVisibility() && field.getAttribute('placeholder')?.trim())
+      .map((field, i) => {
+        field.setAttribute('data-placeholder-shown', String(i))
+        return { target: `[data-placeholder-shown="${i}"]`, why: 'it does not look at placeholders' }
+      }),
+  )
+
+/**
+ * Those of the doubted texts, and of all placeholders, that cannot be read well enough. `inside` leaves out
+ * what lies behind.
+ */
+export async function unreadable(page: Page, undecided: Doubt[], inside?: string): Promise<string[]> {
+  const doubts = undecided.concat(await placeholders(page))
   if (doubts.length === 0) return []
   const { found, gone } = await describe(page, doubts, inside)
   const measured = new Map<number, Rgb[]>()
@@ -270,7 +290,7 @@ export async function unreadable(page: Page, doubts: Doubt[], inside?: string): 
     left = left.filter((id) => !measured.has(id))
   }
   await page.evaluate(() => {
-    for (const mark of ['data-doubt', 'data-letters-of', 'data-copy'])
+    for (const mark of ['data-doubt', 'data-letters-of', 'data-copy', 'data-placeholder-shown'])
       for (const element of document.querySelectorAll(`[${mark}]`)) element.removeAttribute(mark)
   })
   return gone.concat(

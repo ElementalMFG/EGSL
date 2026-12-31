@@ -31,6 +31,9 @@ const FADE = 300
 /** What moves by itself for longer needs a pause button. */
 const BY_ITSELF = 5_000
 
+/** Pages with endless movement (contracts/shell.md). It waits for the button, so without one nothing would show. */
+const ENDLESS = ['/', '/design/sparkle']
+
 interface Movement {
   /** The name of the keyframes, or "transition". */
   name: string
@@ -43,6 +46,10 @@ interface Movement {
 declare global {
   interface Window {
     seenMotion: Map<string, Movement>
+    /** Remembers where a control and everything inside it is. */
+    rest: (control: Element) => void
+    /** Whether any of it has moved since. */
+    hasMoved: (control: Element) => boolean
   }
 }
 
@@ -189,14 +196,36 @@ const lasting = (page: Page) =>
     return [...new Set(names)]
   }, BY_ITSELF)
 
+/** Whether the page still looks different from one moment to the next after five seconds, however it is drawn. */
+async function keepsChanging(page: Page): Promise<boolean> {
+  const look = () => page.screenshot({ fullPage: true, scale: 'css' })
+  const start = Date.now()
+  let [before, still] = [await look(), 0]
+  while (Date.now() - start < BY_ITSELF + 1_000) {
+    await page.waitForTimeout(300)
+    const now = await look()
+    still = now.equals(before) ? still + 1 : 0
+    if (still === 2) return false
+    before = now
+  }
+  return true
+}
+
+/** What moves by itself for more than five seconds, in the style sheet or drawn by a script. */
+const moving = async (page: Page) => [
+  ...(await lasting(page)),
+  ...((await keepsChanging(page)) ? ['the picture of the page keeps changing'] : []),
+]
+
+const pauseButton = (page: Page) => page.getByRole('button', { name: /pause/i }).filter({ visible: true })
+
 /** The same, unless one visible pause button stops it. */
 async function unstoppable(page: Page): Promise<string[]> {
-  const moving = await lasting(page)
-  if (moving.length === 0) return []
-  const button = page.getByRole('button', { name: /pause/i }).filter({ visible: true })
-  if ((await button.count()) !== 1) return moving
-  await button.click()
-  return lasting(page)
+  const before = await moving(page)
+  if (before.length === 0) return []
+  if ((await pauseButton(page).count()) !== 1) return before
+  await pauseButton(page).click()
+  return moving(page)
 }
 
 /** Text that is on the page but see-through. The halo of a title is a copy, hidden from screen readers. */
@@ -226,10 +255,40 @@ async function close(page: Page, { kind, find }: Overlay) {
 }
 
 /**
- * Which of these move or grow when they are pointed at, pressed or focused, by a tenth of a pixel or more.
+ * Which of these move or grow, or have a part that does, when they are pointed at, pressed or focused.
  * The reference page has over a hundred of them, so each takes as few trips to the browser as it can.
  */
 async function restless(page: Page, controls: Locator): Promise<string[]> {
+  /**
+   * Boxes to a tenth of a pixel, and turns, which can leave a box as it was. An arrow that is turned over
+   * because the menu of its control has opened shows a state, so then only the boxes count.
+   */
+  await page.evaluate(() => {
+    const placesIn = (control: Element) => {
+      const open = control.getAttribute('aria-expanded') === 'true'
+      return [control, ...control.querySelectorAll('*')].map((part) => {
+        const { left, top, width, height } = part.getBoundingClientRect()
+        const turns = ['', '::before', '::after'].map((layer) => {
+          const { transform, translate, scale, rotate } = getComputedStyle(part, layer || undefined)
+          return [transform, translate, scale, rotate].join()
+        })
+        return {
+          box: [left, top, width, height].map((side) => side.toFixed(1)).join(),
+          turns: open ? null : turns.join(),
+        }
+      })
+    }
+    let before: ReturnType<typeof placesIn> = []
+    window.rest = (control) => (before = placesIn(control))
+    window.hasMoved = (control) => {
+      const after = placesIn(control)
+      if (after.length !== before.length) return true
+      return after.some(({ box, turns }, i) => {
+        const was = before[i]!
+        return box !== was.box || (turns !== null && was.turns !== null && turns !== was.turns)
+      })
+    }
+  })
   const usable = await controls.evaluateAll((all) =>
     all.flatMap((element, i) => {
       // The link to the main content is clipped away until it has the focus: it appears, it does not move.
@@ -238,26 +297,26 @@ async function restless(page: Page, controls: Locator): Promise<string[]> {
       return seen && !element.matches(':disabled, [aria-disabled="true"]') ? [i] : []
     }),
   )
-  /** Where it is, to a tenth of a pixel, in the middle of the window if asked, and a point on its first line. */
-  const look = (control: Locator, bring = false) =>
-    control.evaluate((element, bring) => {
-      if (bring) element.scrollIntoView({ block: 'center', behavior: 'instant' })
-      const { left, top, width, height } = element.getBoundingClientRect()
+  /** Brings it to the middle of the window, remembers its place, and gives a point on its first line. */
+  const find = (control: Locator) =>
+    control.evaluate((element) => {
+      element.scrollIntoView({ block: 'center', behavior: 'instant' })
+      window.rest(element)
       const line = element.getClientRects()[0] ?? new DOMRect()
       return {
-        place: [left, top, width, height].map((side) => side.toFixed(1)).join(' '),
         point: { x: line.left + line.width / 2, y: line.top + line.height / 2 },
         name: `"${element.textContent.trim().slice(0, 40)}"`,
       }
-    }, bring)
+    })
+  const hasMoved = (control: Locator) => control.evaluate((element) => window.hasMoved(element))
   const moved: string[] = []
   for (const i of usable) {
     const control = page.locator(`[data-control="${i}"]`)
-    const { place, point, name } = await look(control, true)
+    const { point, name } = await find(control)
     await page.mouse.move(point.x, point.y)
-    if ((await look(control)).place !== place) moved.push(`${name} when pointed at`)
+    if (await hasMoved(control)) moved.push(`${name} when pointed at`)
     await page.mouse.down()
-    if ((await look(control)).place !== place) moved.push(`${name} when pressed`)
+    if (await hasMoved(control)) moved.push(`${name} when pressed`)
     // Letting go elsewhere presses nothing.
     await page.mouse.move(0, 0)
     await page.mouse.up()
@@ -265,17 +324,13 @@ async function restless(page: Page, controls: Locator): Promise<string[]> {
   // After a key, a focus given by a script shows as it does for the Tab key.
   await page.keyboard.press('Shift')
   const focused = await controls.evaluateAll((all, usable) => {
-    const placeOf = (element: Element) => {
-      const { left, top, width, height } = element.getBoundingClientRect()
-      return [left, top, width, height].map((side) => side.toFixed(1)).join(' ')
-    }
     return all.flatMap((element) => {
       if (!(element instanceof HTMLElement) || !usable.includes(Number(element.dataset.control))) return []
-      const before = placeOf(element)
+      window.rest(element)
       element.focus({ preventScroll: true })
-      const after = placeOf(element)
+      const moved = window.hasMoved(element)
       element.blur()
-      return after === before ? [] : [`"${element.textContent.trim().slice(0, 40)}" when focused`]
+      return !moved ? [] : [`"${element.textContent.trim().slice(0, 40)}" when focused`]
     })
   }, usable)
   return moved.concat(focused)
@@ -347,7 +402,12 @@ test.describe('for everyone', () => {
     })
 
     test(`${path} has a pause button for whatever moves for more than five seconds`, async ({ page }) => {
+      test.setTimeout(60_000)
       await visit(page, path)
+      if (ENDLESS.includes(path)) {
+        await expect(pauseButton(page)).toHaveCount(1)
+        expect(await moving(page), 'nothing moves, so there is nothing to pause').not.toEqual([])
+      }
       expect(await unstoppable(page)).toEqual([])
     })
 
@@ -434,6 +494,7 @@ test.describe('with reduced motion', () => {
       expect.soft(await fadedText(page), 'text that is not there yet').toEqual([])
       await useThePage(page, isMobile)
       expect.soft(await movements(page)).toEqual([])
+      expect.soft(await keepsChanging(page), 'drawn by a script').toBe(false)
     })
 
     test(`${path} neither moves nor grows when pointed at, pressed or focused`, async ({
@@ -593,13 +654,18 @@ test.describe('the check itself', () => {
   })
 
   test('names endless movement without a pause button, or with one that does nothing', async ({ page }) => {
+    test.setTimeout(60_000)
     const spin = '@keyframes spin-planted { to { rotate: 1turn } }'
     await plantButtons(page, {
       endless: `${spin} .endless { animation: spin-planted 1s infinite }`,
       long: '.long { animation: spin-planted 1s 600 }',
       short: '.short { animation: spin-planted 1s 2 }',
     })
-    const planted = [expect.stringContaining('planted endless'), expect.stringContaining('planted long')]
+    const planted = [
+      expect.stringContaining('planted endless'),
+      expect.stringContaining('planted long'),
+      expect.stringContaining('keeps changing'),
+    ]
     const sorted = async () => (await unstoppable(page)).toSorted()
     expect(await sorted(), 'without a button').toEqual(planted)
     await page.locator('h1').evaluate((heading) => {
@@ -615,6 +681,36 @@ test.describe('the check itself', () => {
       })
     })
     expect(await sorted(), 'with a button that works').toEqual([])
+  })
+
+  test('names movement that a script draws, until a button stops it', async ({ page }) => {
+    // It is watched for more than five seconds, four times.
+    test.setTimeout(60_000)
+    await visit(page, '/contact')
+    await page.locator('h1').evaluate((heading) => {
+      heading.insertAdjacentHTML('afterend', '<canvas width="60" height="20"></canvas><button>Pause</button>')
+      const canvas = document.querySelector('canvas')!
+      const button = canvas.nextElementSibling as HTMLButtonElement
+      button.hidden = true
+      let paused = false
+      button.addEventListener('click', () => (paused = button.dataset.works === 'yes'))
+      const draw = (now: number) => {
+        const brush = canvas.getContext('2d')!
+        brush.fillStyle = '#0f8'
+        if (!paused) {
+          brush.clearRect(0, 0, 60, 20)
+          brush.fillRect((now / 20) % 50, 5, 10, 10)
+        }
+        requestAnimationFrame(draw)
+      }
+      requestAnimationFrame(draw)
+    })
+    const button = page.locator('canvas + button')
+    expect(await unstoppable(page), 'without a button').not.toEqual([])
+    await button.evaluate((element: HTMLButtonElement) => (element.hidden = false))
+    expect(await unstoppable(page), 'with a dead button').not.toEqual([])
+    await button.evaluate((element) => element.setAttribute('data-works', 'yes'))
+    expect(await unstoppable(page), 'with a button that works').toEqual([])
   })
 
   test('names text that is see-through, but not the halo of a title', async ({ page }) => {
@@ -638,12 +734,23 @@ test.describe('the check itself', () => {
         pressed: '.pressed:active { translate: 0 1px }',
         focused: '.focused:focus-visible { scale: 1.02 }',
         lit: '.lit:hover, .lit:focus-visible { color: red; box-shadow: 0 0 20px red }',
+        // The tile of the logo inside its link; a square looks the same after a quarter turn.
+        logo: '.logo i { display: inline-block; width: 9px; height: 9px } .logo:hover i { scale: 1.5; rotate: 20deg }',
+        turned:
+          '.turned i { display: inline-block; width: 9px; height: 9px } .turned:hover i { rotate: 90deg }',
       })
+      await page
+        .locator('.planted:is(.logo, .turned)')
+        .evaluateAll((all) => all.forEach((one) => one.prepend(document.createElement('i'))))
       expect((await restless(page, page.locator('.planted'))).toSorted()).toEqual([
         '"focused" when focused',
+        '"logo" when pointed at',
+        '"logo" when pressed',
         '"pointed" when pointed at',
         '"pointed" when pressed',
         '"pressed" when pressed',
+        '"turned" when pointed at',
+        '"turned" when pressed',
       ])
     })
   })
