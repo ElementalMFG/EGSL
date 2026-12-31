@@ -116,10 +116,16 @@ const layoutFaults = (root: Locator): Promise<string[]> =>
     const overlap = (a: DOMRect, b: DOMRect, slack: number) =>
       Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 &&
       Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2 + slack
+    /** A halo is a hidden copy of a title: the same words, and exactly under or over them. */
+    const isCopy = (a: Piece, b: Piece) =>
+      [a, b].some(({ element }) => element.closest('[aria-hidden="true"]')) &&
+      a.element.textContent === b.element.textContent &&
+      (['left', 'top', 'right', 'bottom'] as const).every((side) => Math.abs(a.box[side] - b.box[side]) < 1)
     const compare = (pieces: Piece[], slack: (a: Piece, b: Piece) => number) => {
       pieces.forEach((a, i) => {
         for (const b of pieces.slice(i + 1)) {
           if (a.element.contains(b.element) || b.element.contains(a.element)) continue
+          if (isCopy(a, b)) continue
           if (overlap(a.box, b.box, slack(a, b))) faults.add(`${a.name} lies on ${b.name}`)
         }
       })
@@ -133,6 +139,40 @@ async function expectFits(page: Page, how: string) {
   await expectNoSidewaysScroll(page)
   expect.soft(await layoutFaults(page.locator('body')), how).toEqual([])
 }
+
+test('the check itself: only a hidden copy exactly under the same words is no overlap', async ({ page }) => {
+  await visit(page, '/')
+  /** The faults with a second text over the tagline: hidden or not, moved, and with these words or its own. */
+  const planted = (hidden: boolean, moved: number, words?: string) =>
+    page.locator('main').evaluate(
+      (main, { hidden, moved, words }) => {
+        document.querySelector('#planted')?.remove()
+        const tagline = main.querySelector<HTMLElement>(':has(> h1) + p')!
+        const copy = tagline.cloneNode(true) as HTMLElement
+        copy.id = 'planted'
+        if (words) copy.textContent = words
+        if (hidden) copy.setAttribute('aria-hidden', 'true')
+        const hero = tagline.closest('section')!
+        const { left, top, width } = tagline.getBoundingClientRect()
+        const from = hero.getBoundingClientRect()
+        copy.style.cssText = `position: absolute; margin: 0; left: ${left - from.left + moved}px;
+          top: ${top - from.top}px; width: ${width}px`
+        hero.append(copy)
+      },
+      { hidden, moved, words },
+    )
+  const faults = () => layoutFaults(page.locator('body'))
+  const OVERLAP = expect.stringContaining(' lies on ')
+  expect(await faults()).toEqual([])
+  await planted(true, 0)
+  expect(await faults(), 'a halo').toEqual([])
+  await planted(false, 0)
+  expect(await faults(), 'the same words, read out twice').toContainEqual(OVERLAP)
+  await planted(true, 12)
+  expect(await faults(), 'a copy that has slipped').toContainEqual(OVERLAP)
+  await planted(true, 0, 'Sample words over the tagline')
+  expect(await faults(), 'other words').toContainEqual(OVERLAP)
+})
 
 for (const { path } of PAGES) {
   test(`${path} shows everything at every width and at 200% zoom`, async ({ page }) => {
@@ -165,7 +205,6 @@ for (const { path } of PAGES) {
       for (const place of places) place.textContent += ' www.a-very-long-address-that-has-no-spaces.example'
       return places.length
     })
-    // The heading of the home page is a picture, so its tagline counts.
     expect(changed).toBeGreaterThan(0)
     for (const width of [1440, 768, 360, 320]) {
       await page.setViewportSize({ width, height: 900 })
