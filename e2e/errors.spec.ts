@@ -8,7 +8,7 @@ import { expectApproved } from './support/picture'
 import { coloursAt } from './support/pixels'
 import { settled } from './support/visit'
 
-// When something goes wrong there is a way onward: User Story 4 (T031; FR-007, FR-015, FR-026).
+// When something goes wrong there is a way onward: User Story 4 (T031; FR-007, FR-013, FR-015, FR-026).
 //
 // The pages under /design/faults throw an error on the server that holds SECRET, in every request without the
 // cookie FIXED; with it they show WORKS. "Try again" asks for the same address again, so only a cookie can
@@ -145,6 +145,115 @@ test.describe('"Try again"', () => {
     })
   }
 })
+
+/** Holds back what "Try again" asks for until `release`, and counts how often it asks. */
+async function holdAnswers(page: Page, path: string) {
+  const held = { requests: 0, release: () => {} }
+  const released = new Promise<void>((resolve) => (held.release = resolve))
+  await page.route(
+    (url) => url.pathname === path,
+    async (route) => {
+      held.requests++
+      await released
+      await route.continue()
+    },
+  )
+  return held
+}
+
+/** Notes the text of every live region that comes or changes from now on: what a screen reader reads out. */
+const listen = (page: Page) =>
+  page.evaluate(() => {
+    const LIVE = '[role="alert"], [role="status"], [aria-live="polite"], [aria-live="assertive"]'
+    const heard: string[] = []
+    Object.assign(window, { heard })
+    new MutationObserver((changes) => {
+      for (const { target, addedNodes } of changes) {
+        const around = (target instanceof Element ? target : target.parentElement)?.closest(LIVE)
+        const added = [...addedNodes].filter((node) => node instanceof Element)
+        const regions = [
+          around,
+          ...added.flatMap((node) => [node.closest(LIVE), ...node.querySelectorAll(LIVE)]),
+        ]
+        heard.push(...regions.map((region) => region?.textContent ?? ''))
+      }
+    }).observe(document, { subtree: true, childList: true, characterData: true })
+  })
+const heardBy = (page: Page) =>
+  page.evaluate(() => (window as unknown as { heard: string[] }).heard.join('\n'))
+
+// WCAG 2.4.3 and 4.1.3. By keyboard: Safari gives a button no focus when it is clicked.
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test.describe(`"Try again" by keyboard, reduced motion: ${reducedMotion}`, () => {
+    test.use({ contextOptions: { reducedMotion } })
+
+    const waitingOf = (page: Page) => mainOf(page).getByRole('button', { name: 'Trying again' })
+
+    /** Opens the page and presses the button; the answer is held back. */
+    async function press(page: Page, path: string) {
+      await open(page, path)
+      const held = await holdAnswers(page, path)
+      await againOf(page).focus()
+      await page.keyboard.press('Enter')
+      await expect.poll(() => held.requests).toBe(1)
+      return held
+    }
+
+    for (const { path, message, place } of [
+      // The heading of the section, which stands outside the boundary, not the top of the whole page.
+      {
+        path: SECTION,
+        message: 'This section cannot be shown right now',
+        place: (page: Page) => page.getByRole('heading', { name: 'Failing section' }),
+      },
+      // Where "Skip to main content" leads too.
+      { path: PAGE, message: 'Something went wrong', place: mainOf },
+      { path: FRAME, message: 'Something went wrong', place: mainOf },
+    ]) {
+      test(`${path} takes no focus when it opens`, async ({ page }) => {
+        await open(page, path)
+        await expect(page.locator('body')).toBeFocused()
+      })
+
+      test(`${path} says that it is trying, and tries once`, async ({ page }) => {
+        const held = await press(page, path)
+        await expect(waitingOf(page)).toHaveAttribute('aria-busy', 'true')
+        await expect(waitingOf(page)).toBeFocused()
+
+        await page.keyboard.press('Enter')
+        await waitingOf(page).dispatchEvent('click')
+        held.release()
+        await expect(againOf(page)).toBeVisible()
+        await expect(againOf(page)).not.toHaveAttribute('aria-busy', 'true')
+        await settled(page)
+        expect(held.requests).toBe(1)
+      })
+
+      test(`${path} says so when the fault stays, and keeps the focus on the button`, async ({ page }) => {
+        const held = await press(page, path)
+        // Only what comes after the answer counts, not the message from before.
+        await expect(waitingOf(page)).toBeVisible()
+        await listen(page)
+        held.release()
+        await expect(againOf(page)).toBeFocused()
+        await expect(mainOf(page).getByText(message).first()).toBeVisible()
+        await expect.poll(() => heardBy(page), 'what a screen reader reads out').toContain(message)
+        await settled(page)
+        await expect(againOf(page)).toBeFocused()
+      })
+
+      test(`${path} moves the focus to what came back`, async ({ page, context, baseURL }) => {
+        const held = await press(page, path)
+        await context.addCookies([{ ...FIXED, url: baseURL! }])
+        held.release()
+        await expect(page.getByText(WORKS).first()).toBeVisible()
+        await expect(place(page)).toBeFocused()
+        await settled(page)
+        await expect(place(page)).toBeFocused()
+      })
+    }
+  })
+}
 
 test.describe('scenario 5: no technical details', () => {
   /** The last ones are what React and Next.js write in place of a server error's own message. */
