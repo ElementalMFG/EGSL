@@ -48,10 +48,10 @@
 **Goal**: every shared piece in EG's look, on one reference page.
 **Independent test**: `/design` shows each block in each state; contrast, lint and look tests pass.
 
-- [ ] T022 [P] [US2] Write failing Vitest tests in `tests/blocks/blocks.test.tsx` for the blocks in contracts/shell.md: heading levels, names and states announced; the type badge always says the type in words and falls back to neutral; the image stand-in appears when an image fails; the step indicator marks the current step; the table names its cells on small screens; the contact band always links to `/contact`
-- [ ] T023 [P] [US2] Write failing Playwright tests in `e2e/look.spec.ts`: near-black page and light text with a light-theme device; Orbitron headings and Inter body; glow, gradient heading, and cards and main buttons that light up on hover and on keyboard focus (FR-018); no green as a brand colour; text at least 12 px and body 16 px; controls at least 24 px and main controls 44 px on phones (FR-021); every building block of FR-009 present on `/design`
-- [ ] T024 [US2] Implement `lib/design/equipment-type.ts` (data-model.md EquipmentType) and the blocks of contracts/shell.md in `components/blocks/`, except `OwnerTodo` and `SectionBoundary`
-- [ ] T025 [US2] Build `app/design/page.tsx` with every colour, text style, `components/ui` and `components/blocks` piece in its normal, hover, focus, disabled and error states, and the sign-in frame in `components/shell/auth-frame.tsx` with `app/design/sign-in/page.tsx` (FR-010, FR-020)
+- [x] T022 [P] [US2] Write failing Vitest tests in `tests/blocks/blocks.test.tsx` for the blocks in contracts/shell.md: heading levels, names and states announced; the type badge always says the type in words and falls back to neutral; the image stand-in appears when an image fails; the step indicator marks the current step; the table names its cells on small screens; the contact band always links to `/contact`
+- [x] T023 [P] [US2] Write failing Playwright tests in `e2e/look.spec.ts`: near-black page and light text with a light-theme device; Orbitron headings and Inter body; glow, gradient heading, and cards and main buttons that light up on hover and on keyboard focus (FR-018); no green as a brand colour; text at least 12 px and body 16 px; controls at least 24 px and main controls 44 px on phones (FR-021); every building block of FR-009 present on `/design`
+- [x] T024 [US2] Implement `lib/design/equipment-type.ts` (data-model.md EquipmentType) and the blocks of contracts/shell.md in `components/blocks/`, except `OwnerTodo` and `SectionBoundary`
+- [x] T025 [US2] Build `app/design/page.tsx` with every colour, text style, `components/ui` and `components/blocks` piece in its normal, hover, focus, disabled and error states, and the sign-in frame in `components/shell/auth-frame.tsx` with `app/design/sign-in/page.tsx` (FR-010, FR-020)
 
 ## Phase 5: User Story 3 - Everyone can use the site (P1)
 
