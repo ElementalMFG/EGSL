@@ -527,6 +527,100 @@ test.describe('the colours of the home page, as painted', () => {
     })
   }
 
+  /** The words of the hero that a still dot lies on, or within 2 pixels of. */
+  async function wordsWithDots(page: Page) {
+    const words = await heroOf(page).evaluate((hero) => {
+      const found: { text: string; left: number; top: number; right: number; bottom: number }[] = []
+      const walker = document.createTreeWalker(hero, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent!.trim() || node.parentElement!.closest('[aria-hidden="true"], .sr-only'))
+          continue
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        for (const { left, top, right, bottom } of range.getClientRects())
+          found.push({ text: node.textContent!.trim(), left, top, right, bottom })
+      }
+      return found
+    })
+    const { right, bottom } = await boxOf(heroOf(page))
+    const clip = { x: 0, y: 0, width: Math.ceil(right), height: Math.ceil(bottom) }
+    // The hero can be higher than the screen, hence fullPage. The letters go, or they would hide a dot.
+    const shot = async (dots: string) => {
+      const style = await page.addStyleTag({
+        content: `header { visibility: hidden !important }
+          main * { -webkit-text-fill-color: transparent !important; text-shadow: none !important; filter: none !important }
+          main svg { visibility: hidden !important }
+          main h1 *, main [aria-hidden="true"] > span { background-image: none !important }
+          .still-sparkles { visibility: ${dots} !important }`,
+      })
+      const taken = await page.screenshot({ scale: 'css', fullPage: true, clip })
+      await style.evaluate((element: HTMLStyleElement) => element.remove())
+      return taken.toString('base64')
+    }
+    return page.evaluate(
+      async ({ on, off, words }) => {
+        const read = async (data: string) => {
+          const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob())
+          const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')
+          if (!canvas) throw new Error('no canvas')
+          canvas.drawImage(image, 0, 0)
+          return canvas.getImageData(0, 0, image.width, image.height)
+        }
+        const [dotted, bare] = [await read(on), await read(off)]
+        const { width } = dotted
+        const isDot = (x: number, y: number) =>
+          Math.abs(dotted.data[(y * width + x) * 4 + 1]! - bare.data[(y * width + x) * 4 + 1]!) > 8
+        let seen = 0
+        for (let i = 0; i < width * dotted.height; i++) if (isDot(i % width, Math.floor(i / width))) seen++
+        const hit = words.filter(({ left, top, right, bottom }) => {
+          for (let y = Math.floor(top) - 2; y < Math.ceil(bottom) + 2; y++)
+            for (let x = Math.max(0, Math.floor(left) - 2); x < Math.min(width, Math.ceil(right) + 2); x++)
+              if (isDot(x, y)) return true
+          return false
+        })
+        return { seen, hit: hit.map(({ text }) => text) }
+      },
+      { on: await shot('visible'), off: await shot('hidden'), words },
+    )
+  }
+
+  for (const spaced of [false, true]) {
+    test(`the still dots stay off the words${spaced ? ' with wider text spacing' : ''}`, async ({ page }) => {
+      test.setTimeout(90_000)
+      await visit(page, '/')
+      if (spaced) {
+        // The amounts of WCAG 1.4.12.
+        await page.addStyleTag({
+          content: `* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }
+            p { margin-bottom: 2em !important }`,
+        })
+      }
+      for (const size of [
+        { width: 320, height: 640 },
+        { width: 360, height: 740 },
+        { width: 375, height: 667 },
+        PHONE,
+        { width: 412, height: 839 },
+        TABLET,
+        { width: 1024, height: 768 },
+        LAPTOP,
+        DESKTOP,
+        { width: 1920, height: 1080 },
+      ]) {
+        await page.setViewportSize(size)
+        await settled(page)
+        const { seen, hit } = await wordsWithDots(page)
+        const at = `${size.width} by ${size.height}`
+        expect(seen, `there are dots at ${at}`).toBeGreaterThan(0)
+        expect.soft(hit, at).toEqual([])
+      }
+      // The check itself: without the mask, dots do lie on words.
+      await page.addStyleTag({ content: '.still-sparkles { mask-image: none !important }' })
+      await page.setViewportSize({ width: 320, height: 640 })
+      expect((await wordsWithDots(page)).hit).not.toEqual([])
+    })
+  }
+
   test('each tile has the gradient of its equipment type, with black text', async ({ page }) => {
     await visit(page, '/', DESKTOP)
     await expect(tileName(page, 'Audio')).toBeVisible()

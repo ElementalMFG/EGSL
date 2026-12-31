@@ -54,7 +54,7 @@ const after = (ms: number) => ({ '--delay': `${ms}ms` }) as CSSProperties
 function TitleLines({ first, second }: { first: string; second: string }) {
   return (
     <>
-      <span className={cn(TONES.neon.text, 'mx-auto block w-fit')}>{first}</span>{' '}
+      <span className={cn(TONES.neon.text, 'mx-auto block w-fit max-w-full')}>{first}</span>{' '}
       {second && <span className="block">{second}</span>}
     </>
   )
@@ -76,7 +76,7 @@ function Title({ name }: { name: string }) {
       </div>
       {/* Under the gradient line only: white letters are readable on the full halo. */}
       <div aria-hidden="true" className={cn(copy, 'title-shade')}>
-        <span className="mx-auto block w-fit">{lines.first}</span>
+        <span className="mx-auto block w-fit max-w-full">{lines.first}</span>
       </div>
       <h1 className="hero-title">
         <TitleLines {...lines} />
@@ -116,7 +116,7 @@ function Hero() {
       {/* Around the words and not behind them, where a dot would disturb the letters. */}
       <div
         aria-hidden="true"
-        className="still-sparkles mask-radial-to-background pointer-events-none absolute inset-0 -z-10 mask-radial-[min(52vw,30rem)_24rem] mask-radial-from-transparent mask-radial-from-92% mask-radial-to-100% mask-radial-at-center"
+        className="still-sparkles mask-radial-to-background pointer-events-none absolute inset-0 -z-10 mask-radial-[min(52vw,30rem)_56%] mask-radial-from-transparent mask-radial-from-92% mask-radial-to-100% mask-radial-at-center"
       />
 
       <div className="my-auto flex w-full flex-col items-center gap-6 md:gap-7">

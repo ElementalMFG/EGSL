@@ -199,13 +199,16 @@ for (const { path } of PAGES) {
   test(`${path} wraps long words`, async ({ page }) => {
     await visit(page, path)
     const changed = await page.locator('main').evaluate((main) => {
-      const places = [...main.querySelectorAll('h1, h2, h3, p, label, legend, li > span')].filter(
-        (element) => element.childElementCount === 0 && element.textContent.trim() !== '',
-      )
+      const places = [
+        ...main.querySelectorAll('h1, h1 > span, h2, h3, p, label, legend, li > span'),
+        // The copies behind a title change with it.
+        ...main.querySelectorAll(':has(> h1) > [aria-hidden="true"] > span'),
+      ].filter((element) => element.childElementCount === 0 && element.textContent.trim() !== '')
       for (const place of places) place.textContent += ' www.a-very-long-address-that-has-no-spaces.example'
-      return places.length
+      return { all: places.length, titles: places.filter((place) => place.closest('h1')).length }
     })
-    expect(changed).toBeGreaterThan(0)
+    expect(changed.all).toBeGreaterThan(0)
+    expect(changed.titles, 'the title is one of them').toBeGreaterThan(0)
     for (const width of [1440, 768, 360, 320]) {
       await page.setViewportSize({ width, height: 900 })
       await expectFits(page, `${width} pixels wide`)
