@@ -6,7 +6,8 @@ import { CONFIRMED_NAME, CONFIRMED_TAGLINE } from '@/lib/settings/confirmed'
 import { readPublicSettings } from '@/lib/settings/public-settings'
 import { Stage } from './stage'
 
-const LOGO_SIZES = '(min-width: 992px) 928px, 94vw'
+// At most 800 pixels wide: the logo's real size on a screen with two dots to a pixel.
+const LOGO_SIZES = '(min-width: 864px) 800px, 94vw'
 
 function Title({ name = CONFIRMED_NAME, tagline = CONFIRMED_TAGLINE }: { name?: string; tagline?: string }) {
   return (
@@ -37,7 +38,7 @@ export default function HomePage() {
     // The light starts behind the header, which is clear at the top of the page.
     <section className="relative isolate -mt-(--header-height) flex min-h-svh flex-1 flex-col items-center justify-center overflow-hidden px-3 pt-28 pb-16 text-center md:px-8">
       <Stage />
-      <div className="flex w-full max-w-[58rem] flex-col items-center">
+      <div className="flex w-full max-w-[50rem] flex-col items-center">
         <Suspense fallback={<Title />}>
           <CurrentTitle />
         </Suspense>
