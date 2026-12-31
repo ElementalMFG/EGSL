@@ -18,7 +18,9 @@ import { PhoneLink } from '@/components/blocks/contact-links'
 import { OwnerTodo } from '@/components/blocks/owner-todo'
 import { SectionHeading } from '@/components/blocks/section-heading'
 import { TrussIcon } from '@/components/blocks/truss-icon'
+import { PauseEffects } from '@/components/effects/pause-effects'
 import { Reveal } from '@/components/effects/reveal'
+import { SparkleScene } from '@/components/effects/sparkle-scene'
 import { buttonVariants } from '@/components/ui/button'
 import { homeContent } from '@/lib/content/home'
 import { EQUIPMENT_TYPES, type EquipmentType } from '@/lib/design/equipment-type'
@@ -113,15 +115,12 @@ function Hero() {
     <section className="relative isolate -mt-(--header-height) flex min-h-svh flex-col items-center px-4 pt-[calc(var(--header-height)+1.5rem)] pb-5 text-center">
       {/* The haze a second time, on this section only; it fades out where the next one starts. */}
       <div aria-hidden="true" className="haze pointer-events-none absolute inset-0 -z-20 mask-b-from-85%" />
-      {/* Around the words and not behind them, where a dot would disturb the letters. */}
-      <div
-        aria-hidden="true"
-        className="still-sparkles mask-radial-to-background pointer-events-none absolute inset-0 -z-10 mask-radial-[min(52vw,30rem)_56%] mask-radial-from-transparent mask-radial-from-92% mask-radial-to-100% mask-radial-at-center"
-      />
+      <SparkleScene />
 
       <div className="my-auto flex w-full flex-col items-center gap-6 md:gap-7">
+        {/* Its limits leave room for the pause button beside it on a phone. */}
         <p
-          className="arrive border-neon-green text-neon-green inline-flex items-center gap-2 rounded-full border-2 px-5 py-1.5 text-base font-semibold"
+          className="arrive border-neon-green text-neon-green inline-flex max-w-[calc(100%-6.5rem)] items-center gap-2 rounded-full border-2 px-5 py-1.5 text-base font-semibold max-[22.5rem]:px-2 max-[22.5rem]:text-sm"
           style={after(100)}
         >
           <ZapIcon aria-hidden="true" className="size-4.5" />
@@ -186,13 +185,21 @@ function Hero() {
       </div>
 
       <div className="arrive mt-5" style={after(400)}>
-        <a
-          href="#equipment"
-          className="cue tile-glow border-neon-green/60 text-neon-green hover:border-neon-green flex size-11 items-center justify-center rounded-full border-2 before:-inset-px"
-        >
-          <ChevronDownIcon aria-hidden="true" className="size-6" />
+        {/* The link stands still and only its circle moves, so it is easy to press. The circle rests in the focus ring. */}
+        <a href="#equipment" className="group relative block rounded-full">
+          <span
+            aria-hidden="true"
+            className="cue tile-glow border-neon-green/60 text-neon-green hover:border-neon-green group-focus-visible:border-neon-green flex size-11 items-center justify-center rounded-full border-2 group-focus-visible:animate-none! before:-inset-px group-focus-visible:before:opacity-100"
+          >
+            <ChevronDownIcon className="size-6" />
+          </span>
           <span className="sr-only">Scroll to the equipment</span>
         </a>
+      </div>
+
+      {/* Below the header: the foot of the hero can lie below the first screen. */}
+      <div className="absolute top-0 right-0 h-[calc(var(--header-height)+5.125rem)]">
+        <PauseEffects />
       </div>
     </section>
   )

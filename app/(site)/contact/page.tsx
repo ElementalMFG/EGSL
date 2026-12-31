@@ -1,11 +1,13 @@
-import { Suspense, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { Metadata } from 'next'
 import { MailIcon, PhoneIcon, type LucideIcon } from 'lucide-react'
 import { EmailLink, PhoneLink, ProfileLink, socialProfiles } from '@/components/blocks/contact-links'
-import { Skeleton } from '@/components/ui/skeleton'
 import { readPublicSettings } from '@/lib/settings/public-settings'
 
 export const metadata: Metadata = { title: 'Contact' }
+
+// The details are read with the frame and are there without scripts, so the page waits for the settings too.
+export const instant = false
 
 const GRID = 'grid gap-6 md:grid-cols-2'
 const LINK = 'inline-flex min-h-11 items-center text-xl'
@@ -60,16 +62,7 @@ export default function ContactPage() {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-4 py-20 md:px-8 md:py-28">
       <h1 className="heading-gradient text-center">Contact us</h1>
-      <Suspense
-        fallback={
-          <div className={GRID}>
-            <Skeleton className="h-48 rounded-md" />
-            <Skeleton className="h-48 rounded-md" />
-          </div>
-        }
-      >
-        <Details />
-      </Suspense>
+      <Details />
     </div>
   )
 }
