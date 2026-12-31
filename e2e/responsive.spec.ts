@@ -1,0 +1,317 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expectNoSidewaysScroll } from './support/layout'
+import { openOverlay, OVERLAYS } from './support/overlays'
+import { PAGES } from './support/pages'
+import { visit } from './support/visit'
+
+// Nothing is cut off, overlaps or scrolls sideways: at every width, at 200% zoom, with wider text spacing,
+// with long words and in forced colours (T028; FR-014, SC-004, User Story 3 scenario 4, edge cases).
+// The rows of the header are in shell.spec.ts.
+
+test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
+const WIDTHS = [1440, 1024, 768, 360, 320].map((width) => ({ width, height: 900 }))
+
+/** Zooming to 200% halves the window: these are 2560, 1440, 1280 and 640 pixels wide. */
+const ZOOMED = [
+  { width: 1280, height: 720 },
+  { width: 720, height: 450 },
+  { width: 640, height: 360 },
+  { width: 320, height: 256 },
+]
+const at = ({ width, height }: { width: number; height: number }) => `${width} by ${height}`
+
+/** Every piece of text and every control that is cut off or lies on another one, inside `root`. */
+const layoutFaults = (root: Locator): Promise<string[]> =>
+  root.evaluate((area) => {
+    interface Piece {
+      name: string
+      element: Element
+      box: DOMRect
+    }
+    const faults = new Set<string>()
+    const SCROLLS = /auto|scroll/
+    const CUTS = /hidden|clip/
+
+    /** Shown to the eye: not left out, not clipped away for screen readers only. */
+    const shown = (element: Element) => {
+      if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false
+      for (let part: Element | null = element; part; part = part.parentElement) {
+        const { clipPath, position, overflow } = getComputedStyle(part)
+        const { width, height } = part.getBoundingClientRect()
+        if (position === 'absolute' && overflow !== 'visible') {
+          if (clipPath !== 'none' || (width <= 1 && height <= 1)) return false
+        }
+      }
+      return true
+    }
+    const nameOf = (element: Element) =>
+      `"${(element.getAttribute('aria-label') ?? element.textContent).trim().slice(0, 40) || element.id}"`
+
+    /** Nothing that a visitor cannot scroll to hides a part of it. */
+    const checkCut = ({ name, box }: Piece, from: Element | null, slack: number) => {
+      let [seenX, seenY] = [false, false]
+      for (let part = from; part && part !== document.body; part = part.parentElement) {
+        const { overflowX, overflowY } = getComputedStyle(part)
+        const outer = part.getBoundingClientRect()
+        const left = outer.left + part.clientLeft
+        const top = outer.top + part.clientTop
+        const sideways = box.left < left - 1 || box.right > left + part.clientWidth + 1
+        const upright = box.top + slack < top - 1 || box.bottom - slack > top + part.clientHeight + 1
+        if (SCROLLS.test(overflowX)) seenX = true
+        if (SCROLLS.test(overflowY)) seenY = true
+        if ((!seenX && CUTS.test(overflowX) && sideways) || (!seenY && CUTS.test(overflowY) && upright)) {
+          faults.add(
+            `${name} is cut off by <${part.tagName.toLowerCase()} class="${part.className.slice(0, 40)}">`,
+          )
+          return
+        }
+      }
+      if (!seenX && (box.left < -1 || box.right > window.innerWidth + 1)) {
+        faults.add(`${name} sticks out of the window`)
+      }
+    }
+
+    const texts: Piece[] = []
+    const walker = document.createTreeWalker(area, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const node = walker.currentNode
+      const element = node.parentElement
+      if (!element || !node.nodeValue?.trim() || element.closest('script, style, noscript')) continue
+      if (!shown(element)) continue
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      for (const box of range.getClientRects()) {
+        if (box.width > 1) texts.push({ name: `"${node.nodeValue.trim().slice(0, 40)}"`, element, box })
+      }
+    }
+    for (const text of texts) {
+      // The box of a line is higher than its letters.
+      checkCut(text, text.element, text.box.height / 4)
+      const frame = text.element.closest('button, a, [data-slot="badge"], [role="tab"]')
+      if (!frame || Number.parseFloat(getComputedStyle(frame).borderTopWidth) === 0) continue
+      const { left, right, top, bottom } = frame.getBoundingClientRect()
+      const { box } = text
+      const slack = box.height / 4
+      if (
+        box.left < left - 1 ||
+        box.right > right + 1 ||
+        box.top + slack < top ||
+        box.bottom - slack > bottom
+      ) {
+        faults.add(`${text.name} sticks out of its button`)
+      }
+    }
+
+    const controls = [
+      ...area.querySelectorAll(
+        'a, button, input, textarea, [role="checkbox"], [role="radio"], [role="combobox"]',
+      ),
+    ]
+      .filter((element) => shown(element) && !element.closest('[aria-hidden="true"]'))
+      .map((element) => ({ name: nameOf(element), element, box: element.getBoundingClientRect() }))
+    for (const control of controls) checkCut(control, control.element.parentElement, 0)
+
+    /** Whether two boxes share more than a hairline. */
+    const overlap = (a: DOMRect, b: DOMRect, slack: number) =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2 + slack
+    const compare = (pieces: Piece[], slack: (a: Piece, b: Piece) => number) => {
+      pieces.forEach((a, i) => {
+        for (const b of pieces.slice(i + 1)) {
+          if (a.element.contains(b.element) || b.element.contains(a.element)) continue
+          if (overlap(a.box, b.box, slack(a, b))) faults.add(`${a.name} lies on ${b.name}`)
+        }
+      })
+    }
+    compare(texts, (a, b) => (a.box.height + b.box.height) / 4)
+    compare(controls, () => 0)
+    return [...faults]
+  })
+
+async function expectFits(page: Page, how: string) {
+  await expectNoSidewaysScroll(page)
+  expect.soft(await layoutFaults(page.locator('body')), how).toEqual([])
+}
+
+for (const { path } of PAGES) {
+  test(`${path} shows everything at every width and at 200% zoom`, async ({ page }) => {
+    await visit(page, path)
+    for (const size of [...WIDTHS, ...ZOOMED]) {
+      await page.setViewportSize(size)
+      await expectFits(page, at(size))
+    }
+  })
+
+  test(`${path} shows everything with wider text spacing`, async ({ page }) => {
+    await visit(page, path)
+    // The amounts of WCAG 1.4.12.
+    await page.addStyleTag({
+      content: `* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }
+        p { margin-bottom: 2em !important }`,
+    })
+    for (const width of [1440, 768, 360, 320]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expectFits(page, `${width} pixels wide`)
+    }
+  })
+
+  test(`${path} wraps long words`, async ({ page }) => {
+    await visit(page, path)
+    const changed = await page.locator('main').evaluate((main) => {
+      const places = [...main.querySelectorAll('h1, h2, h3, p, label, legend, li > span')].filter(
+        (element) => element.childElementCount === 0 && element.textContent.trim() !== '',
+      )
+      for (const place of places) place.textContent += ' www.a-very-long-address-that-has-no-spaces.example'
+      return places.length
+    })
+    // The heading of the home page is a picture, so its tagline counts.
+    expect(changed).toBeGreaterThan(0)
+    for (const width of [1440, 768, 360, 320]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expectFits(page, `${width} pixels wide`)
+    }
+  })
+}
+
+for (const overlay of OVERLAYS) {
+  test(`${overlay.name} shows everything and can be reached at 200% zoom`, async ({ page }) => {
+    // The wide menu is there only from 1280 pixels up.
+    const wide = overlay.name === 'the header drop-down'
+    for (const size of ZOOMED.filter(({ width }) => width >= 1280 === wide)) {
+      await openOverlay(page, overlay, size)
+      const open = overlay.find(page)
+      await expectNoSidewaysScroll(page)
+      expect.soft(await layoutFaults(open), at(size)).toEqual([])
+      const box = await open.boundingBox()
+      if (!box) throw new Error(`${overlay.name} is not shown`)
+      expect.soft(box.x, `${at(size)}: left edge`).toBeGreaterThanOrEqual(0)
+      // A drop-down moves with the page, so what sticks out above can be scrolled to.
+      if (overlay.kind !== 'drop-down') expect.soft(box.y, `${at(size)}: top edge`).toBeGreaterThanOrEqual(0)
+      expect.soft(box.x + box.width, `${at(size)}: right edge`).toBeLessThanOrEqual(size.width)
+      const inside = open.locator('a, button, input, [role="option"]:not([data-disabled])')
+      for (const control of await inside.all()) {
+        await control.scrollIntoViewIfNeeded()
+        await expect.soft(control, `${at(size)}: ${control}`).toBeInViewport({ ratio: 0.99 })
+      }
+    }
+  })
+}
+
+test.describe('in forced colours', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce', forcedColors: 'active' } })
+
+  for (const { path } of PAGES) {
+    test(`${path} shows everything, and headings keep a colour`, async ({ page }) => {
+      await visit(page, path)
+      await expectFits(page, 'forced colours')
+
+      const unreadable = await page.evaluate(() =>
+        [...document.querySelectorAll('body *')]
+          .filter(
+            (element) =>
+              element.checkVisibility() && [...element.childNodes].some((node) => node.nodeValue?.trim()),
+          )
+          .filter((element) => /^rgba.*, 0\)$/.test(getComputedStyle(element).webkitTextFillColor))
+          .map((element) => element.textContent.trim().slice(0, 40)),
+      )
+      // Heading letters are a cut-out of a gradient, which this mode takes away.
+      expect(unreadable, 'text that would be invisible').toEqual([])
+    })
+  }
+
+  /** What marks a control apart from its words, its own layers and the drawing inside it included. */
+  const look = (element: Locator) =>
+    element.evaluate((node) =>
+      [node, ...node.querySelectorAll('span:not(.sr-only), svg')].flatMap((part) =>
+        [undefined, '::before', '::after'].map((layer) => {
+          const style = getComputedStyle(part, layer)
+          if (layer && style.content === 'none') return ''
+          if (style.display === 'none' || style.visibility === 'hidden') return ''
+          return [
+            part.tagName,
+            style.color,
+            style.backgroundColor,
+            style.borderTopStyle,
+            style.borderTopWidth,
+            style.borderTopColor,
+            style.borderBottomWidth,
+            style.borderBottomColor,
+            style.textDecorationLine,
+            style.fontWeight,
+            style.opacity,
+          ].join(' ')
+        }),
+      ),
+    )
+
+  const PAIRS: { what: string; on: (page: Page) => Locator; off: (page: Page) => Locator }[] = [
+    {
+      what: 'a toggle',
+      on: (page) => page.getByRole('group', { name: 'Sample view' }).getByRole('button', { name: 'Grid' }),
+      off: (page) => page.getByRole('group', { name: 'Sample view' }).getByRole('button', { name: 'List' }),
+    },
+    ...['Sample tabs, default', 'Sample tabs, line'].map((name) => ({
+      what: `a tab of "${name}"`,
+      on: (page: Page) => page.getByRole('tablist', { name }).getByRole('tab', { name: 'First' }),
+      off: (page: Page) => page.getByRole('tablist', { name }).getByRole('tab', { name: 'Second' }),
+    })),
+    {
+      what: 'a checkbox',
+      on: (page) => page.getByRole('checkbox', { name: 'Chosen', exact: true }),
+      off: (page) => page.getByRole('checkbox', { name: 'Not chosen' }),
+    },
+    {
+      what: 'a radio button',
+      on: (page) =>
+        page.getByRole('radiogroup', { name: 'Radio buttons' }).first().getByRole('radio').first(),
+      off: (page) =>
+        page.getByRole('radiogroup', { name: 'Radio buttons' }).first().getByRole('radio').nth(1),
+    },
+  ]
+  for (const { what, on, off } of PAIRS) {
+    test(`${what} still shows whether it is chosen`, async ({ page }) => {
+      await visit(page, '/design')
+      expect(await look(on(page))).not.toEqual(await look(off(page)))
+    })
+  }
+
+  test('the menu still shows the current section', async ({ page }) => {
+    const contact = page.getByRole('banner').getByRole('navigation').getByRole('link', { name: 'Contact' })
+    const size = { width: 1440, height: 900 }
+    await visit(page, '/', size)
+    const plain = await look(contact)
+    await visit(page, '/contact', size)
+    expect(await look(contact)).not.toEqual(plain)
+  })
+
+  test('buttons and fields still have an edge, and the focus still shows', async ({ page }) => {
+    await visit(page, '/design')
+    const edgeless = await page
+      .getByRole('region', { name: 'Buttons', exact: true })
+      .getByRole('button')
+      .or(page.getByRole('region', { name: 'Form fields' }).locator('input:not([aria-hidden]), textarea'))
+      .or(page.getByRole('region', { name: 'Form fields' }).getByRole('combobox'))
+      .evaluateAll((elements) =>
+        elements
+          .filter((element) => {
+            const { borderTopStyle, borderTopWidth, borderTopColor, textDecorationLine } =
+              getComputedStyle(element)
+            const drawn =
+              borderTopStyle !== 'none' &&
+              Number.parseFloat(borderTopWidth) >= 1 &&
+              !/^rgba.*, 0\)$/.test(borderTopColor)
+            return !drawn && textDecorationLine === 'none'
+          })
+          .map((element) => element.outerHTML.slice(0, 80)),
+      )
+    expect(edgeless).toEqual([])
+
+    await page.keyboard.press('Tab')
+    const ring = await page.evaluate(() => {
+      const { outlineStyle, outlineWidth } = getComputedStyle(document.activeElement ?? document.body)
+      return { outlineStyle, outlineWidth }
+    })
+    expect(ring).toEqual({ outlineStyle: 'solid', outlineWidth: '2px' })
+  })
+})

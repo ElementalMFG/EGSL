@@ -1,6 +1,8 @@
+import { globSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
-import { build, type Declaration, declarations, read } from './css'
+import { build, type Declaration, declarations, read, ROOT } from './css'
 
 // 002 T004 (FR-007, FR-011 to FR-013, FR-018, FR-019, SC-007, SC-008): the named set.
 // The contract is the source of truth: values are parsed from it, ratios are calculated.
@@ -252,6 +254,103 @@ describe('utilities', () => {
       }
     },
   )
+})
+
+// axe cannot judge text on a gradient. e2e/accessibility.spec.ts accepts that only for the gradients
+// calculated here and above, and compares the shown text colour with the brightest point stated here.
+describe('the weakest point of every gradient behind text (FR-013)', () => {
+  /** Each quoted run of classes in the product that paints a gradient, with its colour stops. */
+  const gradients = globSync('{app,components}/**/*.tsx', { cwd: ROOT }).flatMap((file) =>
+    [...read(file).matchAll(/(['"`])((?:(?!\1)[^\n])*\bbg-(?:linear|radial|conic)-(?:(?!\1)[^\n])*)\1/g)].map(
+      (match) => {
+        const classes = match[2]!.split(/\s+/)
+        return {
+          file,
+          classes,
+          stops: classes
+            // Not a position (to-60%) or a direction (to-b).
+            .filter((name) => /^(from|via|to)-/.test(name) && !/^\w+-(\d+%|[trbl]{1,2})$/.test(name))
+            .map((name) => name.replace(/^\w+-/, '')),
+        }
+      },
+    ),
+  )
+
+  it('finds the gradients that are built from classes', () => {
+    expect(gradients.length).toBeGreaterThan(5)
+    // None is written in a way that the search above misses.
+    const all = globSync('{app,components}/**/*.tsx', { cwd: ROOT }).flatMap((file) => [
+      ...read(file).matchAll(/\bbg-(?:linear|radial|conic)-|gradient\(/g),
+    ])
+    expect(gradients).toHaveLength(all.length)
+  })
+
+  it.each(gradients)('text is at least 4.5:1 on every stop in $file ($stops)', ({ classes, stops }) => {
+    expect(stops.length).toBeGreaterThanOrEqual(2)
+    const main = classes.includes('text-primary-foreground')
+    for (const stop of stops) {
+      for (const text of main ? ['primary-foreground'] : textTokens) {
+        expect(ratio(css(text), css(stop)), `${text} on ${stop}`).toBeGreaterThanOrEqual(4.5)
+      }
+      const brightest = main ? 'primary-to' : 'glow'
+      expect(luminance(css(stop)), `${stop} is brighter than ${brightest}`).toBeLessThanOrEqual(
+        luminance(css(brightest)),
+      )
+    }
+  })
+
+  const utility = (name: string, property: string, part?: string) =>
+    source.find(
+      (d) =>
+        d.property === property && d.path.join(' ') === [`@utility ${name}`, part].filter(Boolean).join(' '),
+    )?.value ?? ''
+  const used = (value: string) => [...value.matchAll(/var\(--([\w-]+)\)/g)].map((match) => match[1]!)
+
+  it('footer-light is never brighter than the glow, except for its line of one pixel', () => {
+    expect(used(utility('footer-light', 'background-color'))).toEqual(['card'])
+    const [line = '', ...rest] = utility('footer-light', 'background-image', '&::before').split(
+      /,\s*(?=radial-)/,
+    )
+    const [lineSize] = utility('footer-light', 'background-size', '&::before').split(/,\s*/)
+    expect(line).toMatch(/^linear-gradient\(/)
+    expect(lineSize).toBe('100% 1px')
+    expect(utility('footer-light', 'background-repeat', '&::before')).toBe('no-repeat')
+    const behind = ['card', ...rest.flatMap(used)]
+    expect(behind.length).toBeGreaterThan(1)
+    for (const name of behind) {
+      expect(luminance(css(name)), name).toBeLessThanOrEqual(luminance(css('glow')))
+    }
+  })
+
+  it('card-glow is never brighter than the glow, except for its edge', () => {
+    const behind = [
+      ...used(utility('card-glow', 'background-image')),
+      ...used(utility('card-glow', 'background-image', '&::before')),
+    ]
+    expect(behind).toContain('glow')
+    for (const name of behind) {
+      expect(luminance(css(name)), name).toBeLessThanOrEqual(luminance(css('glow')))
+    }
+  })
+
+  it("the stage's light stays out of all but the lowest 8 pixels of the header", () => {
+    // Every lamp hangs 1rem below the header, and its halo reaches 1.5rem.
+    expect(utility('stage-lamp', '--y')).toBe('calc(var(--header-height) + 1rem)')
+    const [halo = '', beam = ''] = utility('stage-lamp', 'background-image').split(/,\s*(?=conic-)/)
+    expect(halo).toMatch(/^radial-gradient\(circle at var\(--x\) var\(--y\), .* transparent 1\.5rem\)$/)
+    // A beam is 18 degrees wide, and 180 degrees is straight down: no lamp may lean up to the header.
+    const start = /^conic-gradient\(\s*from calc\((\d+)deg \+ var\(--turn\)\)/.exec(beam)
+    expect(start).not.toBeNull()
+    expect(beam).toMatch(/transparent 18deg\s*\)$/)
+    const leans = [...read('app/(site)/stage.tsx').matchAll(/lean: (-?\d+)/g)].map((match) =>
+      Number(match[1]),
+    )
+    expect(leans.length).toBeGreaterThan(0)
+    for (const lean of leans) {
+      expect(Number(start![1]) - Math.abs(lean)).toBeGreaterThan(90)
+      expect(Number(start![1]) + 18 + Math.abs(lean)).toBeLessThan(270)
+    }
+  })
 })
 
 describe('motion (research R9)', () => {
