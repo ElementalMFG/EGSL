@@ -1,12 +1,13 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import type { NodeResult } from 'axe-core'
-import { declarations, read } from '../tests/design/css'
+import { unreadable } from './support/contrast'
 import { openOverlay, OVERLAYS } from './support/overlays'
 import { PAGES } from './support/pages'
-import { visit } from './support/visit'
+import { plant } from './support/pixels'
+import { settled, visit } from './support/visit'
 
-// WCAG 2.2 AA on every page at phone and desktop size, closed and with everything open (T026; FR-013,
+// WCAG 2.2 AA on every page at phone and desktop size, closed and with everything open (T026, T054; FR-013,
 // SC-001, User Story 3 scenarios 1 and 3).
 
 // Nothing is measured halfway through a fade. motion.spec.ts looks at the movement itself.
@@ -14,104 +15,6 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
 /** Base UI stands an empty, tabbable, hidden element on each side of what is open, to pass focus on. */
 const FOCUS_GUARD = 'span[data-base-ui-focus-guard][aria-hidden="true"]:empty'
-
-/**
- * axe cannot judge text on a gradient or glow. contrast.test.ts calculates the weakest point of each of
- * these, and of every gradient that is built from classes; stage-contrast.spec.ts does it for the text on
- * the stage. Extend the calculation before this list.
- */
-const CALCULATED = '.section-glow, .card-glow, .heading-gradient, .footer-light, [class*="bg-linear-"]'
-
-const colour = (name: string) => {
-  const found = declarations(read('app/globals.css')).find(
-    ({ path, property }) => path.join() === ':root' && property === `--${name}`,
-  )
-  if (!found) throw new Error(`app/globals.css has no --${name}`)
-  return found.value
-}
-
-/** The text that axe left open and that no calculation covers. `inside` leaves out what lies behind. */
-async function uncovered(page: Page, nodes: NodeResult[], inside?: string): Promise<string[]> {
-  const doubts = nodes.map((node) => ({
-    target: node.target.join(' '),
-    why: node.any[0]?.data?.messageKey ?? 'no reason given',
-    causes: node.any[0]?.relatedNodes?.map((related) => related.target.join(' ')) ?? [],
-  }))
-  return page.evaluate(
-    ({ doubts, calculated, glow, mainButton, inside }) => {
-      const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
-      if (!canvas) throw new Error('no canvas')
-      const luminance = (colour: string) => {
-        canvas.clearRect(0, 0, 1, 1)
-        canvas.fillStyle = colour
-        canvas.fillRect(0, 0, 1, 1)
-        const [r = 0, g = 0, b = 0, alpha] = canvas.getImageData(0, 0, 1, 1).data
-        if (alpha !== 255) return null
-        const [red = 0, green = 0, blue = 0] = [r, g, b].map((channel) => {
-          const share = channel / 255
-          return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4
-        })
-        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
-      }
-      /** The calculations are for the readable colours at full strength: the shown one must be that. */
-      const readableOn = (element: Element, brightest: string) => {
-        for (let part: Element | null = element; part; part = part.parentElement) {
-          if (getComputedStyle(part).opacity !== '1') return false
-        }
-        const text = luminance(getComputedStyle(element).color)
-        return text !== null && (text + 0.05) / ((luminance(brightest) ?? 1) + 0.05) >= 4.5
-      }
-      /** What the text stands on. axe may name a glow and miss a nearer gradient on top of it. */
-      const nearestPicture = (element: Element) => {
-        for (let part: Element | null = element; part; part = part.parentElement) {
-          for (const layer of [undefined, '::before', '::after']) {
-            const { backgroundImage, content } = getComputedStyle(part, layer)
-            if (backgroundImage !== 'none' && !(layer && content === 'none')) return part
-          }
-        }
-        return null
-      }
-      /** The stage shines behind the clear header, but only into its lowest 8 pixels. */
-      const aboveTheStage = (element: Element, cause: Element | null) => {
-        const header = element.closest('header')
-        return (
-          header !== null &&
-          cause?.matches('.stage-lamp') === true &&
-          element.getBoundingClientRect().bottom <= header.getBoundingClientRect().bottom - 8
-        )
-      }
-
-      return doubts.flatMap(({ target, why, causes }) => {
-        const element = document.querySelector(target)
-        if (!element) return [`${target}: it is gone`]
-        // What lies behind was judged when nothing was open.
-        if (inside && !element.closest(inside)) return []
-        if (element.closest('.stage-text')) return []
-        const picture = nearestPicture(element)
-        const reasons = causes.map((cause) => document.querySelector(cause))
-        if (picture) reasons.push(picture)
-        const culprit = reasons.find(
-          (reason) => !reason?.matches(calculated) && !aboveTheStage(element, reason),
-        )
-        const readable =
-          picture?.matches('.heading-gradient') ||
-          readableOn(element, picture?.matches('.from-primary-to') ? mainButton : glow)
-        if (causes.length > 0 && culprit === undefined && readable) return []
-        const text = element.textContent.trim().slice(0, 40)
-        const on = culprit ?? picture
-        const place = on ? `<${on.tagName.toLowerCase()} class="${on.className}">`.slice(0, 90) : 'nothing'
-        return [`"${text}" on ${place}: ${why}`]
-      })
-    },
-    {
-      doubts,
-      calculated: CALCULATED,
-      glow: colour('glow'),
-      mainButton: colour('primary-to'),
-      inside,
-    },
-  )
-}
 
 async function check(page: Page, inside?: string) {
   const { violations, incomplete } = await new AxeBuilder({ page })
@@ -130,19 +33,25 @@ async function check(page: Page, inside?: string) {
         .filter(crashed)
         .map((node) => `${id}, at ${node.target.join(' ')}: ${crashed(node)?.data?.message}`),
     ),
-    undecided: await uncovered(
+    // Text on a gradient, the haze or beside a glow: axe cannot judge it, so it is measured.
+    faint: await unreadable(
       page,
-      contrast.filter((node) => !crashed(node)),
+      contrast
+        .filter((node) => !crashed(node))
+        .map((node) => ({
+          target: node.target.join(' '),
+          why: node.any[0]?.data?.messageKey ?? 'no reason given',
+        })),
       inside,
     ),
   }
 }
 
 async function expectAccessible(page: Page, inside?: string) {
-  const { violations, skipped, undecided } = await check(page, inside)
+  const { violations, skipped, faint } = await check(page, inside)
   expect.soft(violations, 'WCAG violations').toEqual([])
   expect.soft(skipped, 'rules that axe gave up on for the whole page').toEqual([])
-  expect.soft(undecided, 'text whose contrast nothing has checked').toEqual([])
+  expect.soft(faint, 'text that is too faint on what is painted behind it').toEqual([])
 }
 
 for (const { path } of PAGES) {
@@ -176,26 +85,114 @@ test.describe('the check itself', () => {
     expect(violations).toEqual([expect.stringMatching(/^aria-hidden-focus: .*planted/)])
   })
 
-  test('names faint text on a glow, and text on a gradient of another kind', async ({ page }) => {
-    await visit(page, '/contact')
-    await page.locator('.section-glow').evaluate((glow) => {
-      const plant = (text: string, style: string) => {
+  /** Adds lines of text to the page, in a box when it has two styles, and says which are reported, and why. */
+  async function faults(page: Page, lines: Record<string, string | [box: string, line: string]>) {
+    await page.locator('h1').evaluate((heading, lines) => {
+      for (const [text, style] of Object.entries(lines)) {
+        const [around, own] = typeof style === 'string' ? ['', style] : style
+        const box = document.createElement('div')
         const line = document.createElement('p')
+        box.setAttribute('style', `padding: 4px; ${around}`)
+        line.setAttribute('style', own)
         line.textContent = text
-        line.setAttribute('style', style)
-        glow.append(line)
+        box.append(line)
+        heading.after(box)
       }
-      plant('Planted faint text', 'color: var(--brand-deep)')
-      plant('Planted see-through text', 'opacity: 0.4')
-      plant('Planted gradient', 'background: linear-gradient(white, black)')
-      plant('Planted readable text', 'color: var(--foreground)')
+    }, lines)
+    const { violations, faint } = await check(page)
+    const named = [...violations, ...faint].filter((line) => line.includes('Planted'))
+    return Object.fromEntries(
+      Object.keys(lines).flatMap((text) => {
+        const found = named.find((line) => line.includes(text))
+        return found ? [[text, found]] : []
+      }),
+    )
+  }
+  const LETTERS = 'width: fit-content; background-clip: text; -webkit-text-fill-color: transparent;'
+  const NEON = 'background-image: linear-gradient(135deg, var(--neon-green), var(--neon-cyan));'
+  const LARGE = 'font-size: 24px;'
+
+  test('names faint and see-through text on the haze and on a gradient, and no other', async ({ page }) => {
+    await visit(page, '/design/frame')
+    const found = await faults(page, {
+      'Planted faint text': 'color: var(--border)',
+      'Planted see-through text': 'opacity: 0.4',
+      'Planted text on an unknown gradient': ['background-image: linear-gradient(white, black)', ''],
+      'Planted white text on neon': [NEON, ''],
+      'Planted black text on neon': [NEON, 'color: var(--primary-foreground)'],
+      'Planted quiet text': 'color: var(--muted-foreground)',
     })
-    const planted = (await check(page)).undecided.filter((line) => line.startsWith('"Planted'))
-    expect(planted.map((line) => line.split('"')[1])).toEqual([
+    expect(Object.keys(found)).toEqual([
       'Planted faint text',
       'Planted see-through text',
-      'Planted gradient',
+      'Planted text on an unknown gradient',
+      'Planted white text on neon',
     ])
+  })
+
+  test('lets gradient letters pass only when large, at full strength, in one of the three and on a dark ground', async ({
+    page,
+  }) => {
+    await visit(page, '/design/frame')
+    const audio = 'background-image: linear-gradient(135deg, var(--neon-purple), var(--neon-cyan));'
+    const found = await faults(page, {
+      'Planted good neon letters': LARGE + NEON + LETTERS,
+      'Planted good audio letters': LARGE + audio + LETTERS,
+      'Planted bold letters': `font-size: 19px; font-weight: 700; ${NEON}${LETTERS}`,
+      'Planted small letters': `font-size: 23px; font-weight: 400; ${NEON}${LETTERS}`,
+      'Planted see-through letters': `opacity: 0.9; ${LARGE}${NEON}${LETTERS}`,
+      'Planted letters in an unknown gradient': `${LARGE} background-image: linear-gradient(135deg, var(--neon-green), var(--neon-pink)); ${LETTERS}`,
+      'Planted letters in a turned gradient': `${LARGE} background-image: linear-gradient(90deg, var(--neon-green), var(--neon-cyan)); ${LETTERS}`,
+      'Planted letters on a bright ground': ['background-color: #777', LARGE + NEON + LETTERS],
+    })
+    expect(found).toEqual({
+      'Planted small letters': expect.stringContaining('too small'),
+      'Planted see-through letters': expect.stringContaining('opacity of 0.9'),
+      'Planted letters in an unknown gradient': expect.stringContaining('letters show linear-gradient'),
+      'Planted letters in a turned gradient': expect.stringContaining('letters show linear-gradient'),
+      'Planted letters on a bright ground': expect.stringMatching(/instead of 3:1/),
+    })
+  })
+
+  test('measures the ground that is painted: the haze twice and the halo of the home title', async ({
+    page,
+  }) => {
+    const title = (dark: string) => {
+      const lines = (look: string) =>
+        `<span style="display:block" class="${look}">Sample</span><span style="display:block">& Name</span>`
+      const copy = (look: string, first: string, depth: number) =>
+        `<div aria-hidden="true" class="hero-title ${look}" style="position:absolute;inset:0;z-index:${depth}">${lines(first)}</div>`
+      return `<main class="haze" style="position:relative;min-height:100vh"><div class="haze" style="padding:60px 30px">
+        <div style="position:relative;isolation:isolate">
+          ${copy('title-breath', 'gradient-neon gradient-text', -2)}${copy(dark, '', -1)}
+          <h1 class="hero-title">${lines('gradient-neon gradient-text')}</h1>
+        </div>
+        <p style="color:var(--muted-foreground)">Quiet text</p></div></main>`
+    }
+    const classes = 'haze hero-title title-breath title-shade gradient-neon gradient-text'
+    await plant(page, classes, title('title-shade'))
+    expect(await check(page)).toEqual({ violations: [], skipped: [], faint: [] })
+
+    // The same halo at full strength, with nothing dark between it and the letters.
+    await page.addStyleTag({
+      content: `.title-shade { visibility: hidden }
+        .title-breath { opacity: 1 !important; filter: drop-shadow(0 0 20px #00ff88) drop-shadow(0 0 20px #00ff88) !important }`,
+    })
+    expect((await check(page)).faint).toEqual([expect.stringMatching(/^"Sample".*instead of 3:1/)])
+  })
+
+  test('has a toast before it for as long as it takes', async ({ page }) => {
+    const toast = OVERLAYS.find(({ kind }) => kind === 'toast')
+    if (!toast) throw new Error('there is no toast')
+    await page.clock.install()
+    await openOverlay(page, toast)
+    await page.clock.fastForward(60_000)
+    await settled(page)
+    await expect(toast.find(page)).toBeVisible()
+    // Without the pointer on it, it does close by itself.
+    await page.mouse.move(0, 0)
+    await page.clock.fastForward(60_000)
+    await expect(toast.find(page)).toBeHidden()
   })
 })
 

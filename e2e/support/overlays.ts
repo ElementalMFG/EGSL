@@ -75,10 +75,16 @@ export const OVERLAYS: readonly Overlay[] = [
   })),
 ]
 
-/** Opens it from a freshly loaded page and waits until it stands still. */
-export async function openOverlay(page: Page, { path, size, trigger, find }: Overlay, at = size) {
-  await visit(page, path, at)
-  await trigger(page).click()
-  await expect(find(page)).toBeVisible()
+/** A toast closes by itself after five seconds, but never while the pointer rests on it. */
+export async function hold(page: Page, { kind, find }: Overlay) {
+  if (kind === 'toast') await find(page).hover()
+}
+
+/** Opens it from a freshly loaded page and waits until it stands still. It stays open. */
+export async function openOverlay(page: Page, overlay: Overlay, at = overlay.size) {
+  await visit(page, overlay.path, at)
+  await overlay.trigger(page).click()
+  await expect(overlay.find(page)).toBeVisible()
+  await hold(page, overlay)
   await settled(page)
 }
