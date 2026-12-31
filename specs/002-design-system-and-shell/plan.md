@@ -20,11 +20,11 @@ Define EG's look once as Tailwind 4 tokens (black, the original neon colours and
 
 **Project Type**: web application (single Next.js project)
 
-**Performance Goals**: on a slowed phone profile, largest contentful paint under 2.5 s, layout shift under 0.1, response to a tap under 200 ms; movement at 60 frames a second (only `transform` and `opacity` move; colours may fade), the sparkle included
+**Performance Goals**: on a slowed phone profile, largest contentful paint under 2.5 s, layout shift under 0.1, response to a tap under 200 ms; movement at 60 frames a second (only `transform` and `opacity` move; colours may fade); the sparkle draws at most 30 pictures a second and causes no long tasks
 
 **Constraints**: WCAG 2.2 AA; no invented facts; no colour outside the tokens; content readable without JavaScript; CI workflow files unchanged
 
-**Scale/Scope**: 2 public pages, 8 reference pages, about 22 shadcn components, 12 blocks, 1 effect, 3 frames
+**Scale/Scope**: 2 public pages, 9 reference pages, about 22 shadcn components, 12 blocks, 3 effects, 3 frames
 
 ## Constitution Check
 
@@ -69,7 +69,7 @@ app/
 components/
 ├── ui/                        # shadcn
 ├── blocks/                    # our shared pieces
-├── effects/                   # sparkle-scene.tsx, sparkles.ts
+├── effects/                   # sparkle-scene.tsx, sparkles.ts, pause-effects.tsx, reveal.tsx
 └── shell/                     # site-frame, site-header, desktop-nav, mobile-nav, site-footer, auth-frame, admin-frame
 lib/
 ├── content/home.ts            # home page facts and tiles
@@ -81,7 +81,7 @@ public/brand/eg-wordmark.png   # from docs/brand
 e2e/
 ├── support/pages.ts, settings-server.mjs
 └── accessibility, shell, responsive, keyboard, motion, errors, links, performance, settings-change, look, components, early-press, home, sparkle, pictures (.spec.ts)
-tests/design/, tests/settings/, tests/shell/, tests/blocks/, tests/home/, tests/repo/
+tests/design/, tests/settings/, tests/shell/, tests/blocks/, tests/home/, tests/effects/, tests/repo/
 .vscode/settings.json, extensions.json
 ```
 

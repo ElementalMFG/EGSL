@@ -42,8 +42,14 @@ An entry is current when the path equals its `href` or sits below it. `/` is cur
 
 ## EquipmentType (`lib/design/equipment-type.ts`)
 
-`audio`, `video` (tone `audio`); `lighting`, `rigging` (tone `lighting`); `staging`, `effects` (tone `neon`); `other`
-(neutral, no tone). Each has a label, an accent text class and a tone. 004 maps categories to types.
+| Field    | Rule                                                                                                                 |
+| -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `type`   | `audio`, `video`, `lighting`, `rigging`, `staging`, `effects` or `other`                                             |
+| `label`  | the name in words, always shown                                                                                      |
+| `accent` | a whole text colour class; quiet text for `other`                                                                    |
+| `tone`   | `audio` for audio and video, `lighting` for lighting and rigging, `neon` for staging and effects, `null` for `other` |
+
+004 maps categories to types.
 
 ## Tone (`lib/design/tones.ts`)
 

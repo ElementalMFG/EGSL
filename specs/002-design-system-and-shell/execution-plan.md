@@ -17,7 +17,7 @@
 - "Every task goes red, then green, then refactor." "Tests must fail without the change they prove."
 - "Never invent business facts: phone numbers, addresses, prices, policies, certifications, team members, testimonials, partner brands or client lists." "A missing fact renders as a visible `TODO(owner): …`". Sample content on reference pages is plainly labelled as a sample.
 - "WCAG 2.2 AA, axe-clean." "Motion for animation, respecting `prefers-reduced-motion`": 002 uses CSS and one small canvas (research R9, R13); only `transform` and `opacity` move, and colours may fade for 0.3 seconds.
-- Colours, fonts and utilities are those of contracts/design-tokens.md. It wins over `.claude/agents/ui-builder.md` and `business-facts.md`, which still call the brand blue (T037 corrects the first). No raw colour values outside `app/globals.css`.
+- Colours, fonts and utilities are those of contracts/design-tokens.md. No raw colour values outside `app/globals.css`.
 - TypeScript strict, "no `any` and no `@ts-ignore`". No new npm dependencies.
 - "LCP < 2.5 s, CLS < 0.1, INP < 200 ms on mobile".
 - The secret key is never used here. No admin page becomes reachable.
@@ -219,7 +219,7 @@
 - Create: `e2e/performance.spec.ts`
 - Modify: `docs/rebuild/backlog.md`, `.claude/agents/ui-builder.md` (text below the header only), `README.md`
 
-- [ ] **Step 1:** write the speed test (research R12): `PerformanceObserver` for `largest-contentful-paint` and `layout-shift`, event timing for opening the phone menu, median of 3 runs. On `/` it also counts frames for 2 seconds with the sparkle running: at least 55 a second on average on a machine that reaches 60 without it. A second case blocks the typeface files: the page stays readable and its layout shift stays under 0.1.
+- [ ] **Step 1:** write the speed test (research R12): `PerformanceObserver` for `largest-contentful-paint` and `layout-shift`, event timing for opening the phone menu, median of 3 runs. On `/` it also measures with the sparkle running: the same limits, and no more long tasks in 3 seconds than with it paused. A second case blocks the typeface files: the page stays readable and its layout shift stays under 0.1.
 - [ ] **Step 2:** meet the limits by changing the product, never the limits.
 - [ ] **Step 3:** documents as in tasks.md T037. `npm run check` passes. Commit.
 
@@ -247,23 +247,23 @@ The prototype is a scratch copy at
 It is our own code and may be used, but it can disappear: the contracts here are enough without it. It passes
 lint, formatting and types; it was not run against the tests, and it lacks `tests/shell/`.
 
-| File                                                           | As it is                                                               | Work first                                                                                                                                                                                         | Never                                                                                             |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `app/globals.css`                                              | gradients, `gradient-text`, `hero-title`, `divider-glow`, `title-glow` | tokens to the contract; one haze; glows as fading pseudo-elements; growing only without reduced motion; breathing 4 s; endless movement only while `playing`; reveal with fade and stagger; spring | `section-glow`, `footer-light`, `halo`                                                            |
-| `app/layout.tsx`                                               | all                                                                    |                                                                                                                                                                                                    |                                                                                                   |
-| `app/(site)/page.tsx`                                          | order, sizes, tiles, section layout, hidden copy of the title          | name and tagline from the settings; tiles without links; data in `lib/content/home.ts`                                                                                                             | the four facts, the four numbers, unconfirmed descriptions, `#` links, "Watch Demo", sample marks |
-| `app/(site)/sparkles.ts`                                       | shader, resizing, lost-context handling                                | fixed seed, every frame instead of 30 a second, pointer and scroll response                                                                                                                        |                                                                                                   |
-| `app/(site)/hero-effects.tsx`                                  | late loading, cleaning up                                              | move to `components/effects/`; button only with scripts; `playing` instead of `paused`                                                                                                             |                                                                                                   |
-| `components/blocks/logo.tsx`                                   | tile                                                                   | name from the settings; turn only without reduced motion                                                                                                                                           | "Professional A/V Solutions"                                                                      |
-| `components/blocks/truss-icon.tsx`                             | all                                                                    |                                                                                                                                                                                                    |                                                                                                   |
-| `components/blocks/sample-mark.tsx`                            |                                                                        |                                                                                                                                                                                                    | all: `TODO(owner)` is the rule                                                                    |
-| `lib/design/tones.ts`                                          | idea and class names                                                   | type `Tone` lives here, not in the menu; glow through `--edge`                                                                                                                                     |                                                                                                   |
-| `lib/navigation/site-nav.ts`                                   | structure of the three equipment menus                                 | own addresses, "Sample:" texts, own page first                                                                                                                                                     | `NO_PAGE_YET`, "New" badge, everything in `siteNav`                                               |
-| `components/shell/site-header.tsx`                             | proportions, glass                                                     | keep phone number, contact button, `settings`, `accountSlot`                                                                                                                                       | cart, "Sign In", "Get Started" without pages                                                      |
-| `components/shell/desktop-nav.tsx`                             | gradient panel layout                                                  | panel from the first entry; keys by address                                                                                                                                                        |                                                                                                   |
-| `components/shell/mobile-nav.tsx`                              | gradient section names                                                 | keep the own page as an entry; two columns only where they fit                                                                                                                                     | account and cart links                                                                            |
-| `components/shell/site-footer.tsx`                             | four columns, social marks                                             | links from `siteNav`, name from the settings, logo picture                                                                                                                                         | Support links, Privacy and Terms links, strapline, address line                                   |
-| `components/ui/button.tsx`, `navigation-menu.tsx`, `sheet.tsx` | colours                                                                | glow by opacity, growing only without reduced motion, spring, corners                                                                                                                              |                                                                                                   |
+| File                                                           | As it is                                                              | Work first                                                                                                                                                                                                                                      | Never                                                                                             |
+| -------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `app/globals.css`                                              | gradients, `gradient-text`, `hero-title`, `divider-glow`              | tokens to the contract; one haze; glows as fading pseudo-elements; growing only without reduced motion; breathing 4 s, with a dark separation between glow and letters; endless movement only while `playing`; reveal once, by `Reveal`; spring | `section-glow`, `footer-light`, `halo`                                                            |
+| `app/layout.tsx`                                               | all                                                                   |                                                                                                                                                                                                                                                 |                                                                                                   |
+| `app/(site)/page.tsx`                                          | order, sizes, tiles, section layout, hidden copy of the title         | name and tagline from the settings; tiles without links; data in `lib/content/home.ts`                                                                                                                                                          | the four facts, the four numbers, unconfirmed descriptions, `#` links, "Watch Demo", sample marks |
+| `app/(site)/sparkles.ts`                                       | shader, resizing, lost-context handling, at most 30 pictures a second | pointer and scroll response; never loaded under reduced motion                                                                                                                                                                                  |                                                                                                   |
+| `app/(site)/hero-effects.tsx`                                  | late loading, cleaning up                                             | split into `sparkle-scene.tsx` and `pause-effects.tsx` in `components/effects/`; button only with scripts; `playing` instead of `paused`                                                                                                        |                                                                                                   |
+| `components/blocks/logo.tsx`                                   | tile                                                                  | name from the settings; turn only without reduced motion                                                                                                                                                                                        | "Professional A/V Solutions"                                                                      |
+| `components/blocks/truss-icon.tsx`                             | all                                                                   |                                                                                                                                                                                                                                                 |                                                                                                   |
+| `components/blocks/sample-mark.tsx`                            |                                                                       |                                                                                                                                                                                                                                                 | all: `TODO(owner)` is the rule                                                                    |
+| `lib/design/tones.ts`                                          | idea and class names                                                  | type `Tone` lives here, not in the menu; glow through `--edge`                                                                                                                                                                                  |                                                                                                   |
+| `lib/navigation/site-nav.ts`                                   | structure of the three equipment menus                                | own addresses, "Sample:" texts, own page first                                                                                                                                                                                                  | `NO_PAGE_YET`, "New" badge, everything in `siteNav`                                               |
+| `components/shell/site-header.tsx`                             | proportions, glass                                                    | keep phone number, contact button, `settings`, `accountSlot`                                                                                                                                                                                    | cart, "Sign In", "Get Started" without pages                                                      |
+| `components/shell/desktop-nav.tsx`                             | gradient panel layout                                                 | panel from the first entry; keys by address                                                                                                                                                                                                     |                                                                                                   |
+| `components/shell/mobile-nav.tsx`                              | gradient section names                                                | keep the own page as an entry; two columns only where they fit                                                                                                                                                                                  | account and cart links                                                                            |
+| `components/shell/site-footer.tsx`                             | four columns, social marks                                            | links from `siteNav`, name from the settings, logo picture                                                                                                                                                                                      | Support links, Privacy and Terms links, strapline, address line                                   |
+| `components/ui/button.tsx`, `navigation-menu.tsx`, `sheet.tsx` | colours                                                               | glow by opacity, growing only without reduced motion, spring, corners                                                                                                                                                                           |                                                                                                   |
 
 ### Task 12: Theme
 
@@ -272,18 +272,18 @@ lint, formatting and types; it was not run against the tests, and it lacks `test
 
 **Files:**
 
-- Create: `lib/design/tones.ts`, `tests/design/tones.test.ts`, `e2e/home.spec.ts`, `tests/home/home-page.test.tsx`, `app/design/sparkle/page.tsx`
+- Create: `lib/design/tones.ts`, `tests/design/tones.test.ts`, `e2e/home.spec.ts`, `tests/home/home-page.test.tsx`, `app/design/sparkle/page.tsx`, `components/effects/reveal.tsx`, `tests/effects/reveal.test.tsx`
 - Modify: `app/globals.css`, `app/layout.tsx`, `app/(site)/page.tsx`, `app/(site)/contact/page.tsx`, `app/design/`, every file in `components/` that uses a removed token or class, `lib/design/equipment-type.ts`, `e2e/support/pages.ts`, `playwright.config.ts`
 - Delete: `app/(site)/stage.tsx`, `e2e/stage-contrast.spec.ts`
-- Test: `tests/design/{contrast,layout,colour-lint,tones}.test.ts`, `e2e/look.spec.ts`, `e2e/shell.spec.ts` and `tests/shell/contact-details.test.tsx` (home tests moved out)
+- Test: `tests/design/{contrast,layout,colour-lint,tones}.test.ts`, `tests/blocks/blocks.test.tsx` (equipment types), `e2e/look.spec.ts`, `e2e/shell.spec.ts` and `tests/shell/contact-details.test.tsx` (home tests moved out)
 
 **Interfaces:**
 
-- Produces: every class of contracts/design-tokens.md; `type Tone = 'neon' | 'audio' | 'lighting'`; `TONES: Record<Tone, { fill: string; text: string; edge: string }>`; `EQUIPMENT_TYPES` with `tone: Tone | null` and `rigging`; `<SectionHeading tone?: Tone>`; the attribute `data-effects="playing"` on `<html>`.
+- Produces: every class of contracts/design-tokens.md; `type Tone = 'neon' | 'audio' | 'lighting'`; `TONES: Record<Tone, { fill: string; text: string; edge: string }>`; `EQUIPMENT_TYPES` with `tone: Tone | null` and `rigging`; `<SectionHeading tone?: Tone>`; `<Reveal as?: 'ul' | 'ol' | 'div'>`; the attribute `data-effects="playing"` on `<html>`.
 
 - [ ] **Step 1: Failing tests**, committed on their own, as in T039 and T040 and the `tones` test of T044. The haze peak is calculated in the test from the three colours and 10%. The tests of the stage go with the stage in step 3.
 - [ ] **Step 2:** general-purpose: `lib/design/`. Every tone and accent class is written out whole, so that Tailwind finds it.
-- [ ] **Step 3:** ui-builder: tokens and all utilities, also those that only Tasks 13 to 16 use; Inter; removal of the stage; every user of an old token. The uncommitted edits in `stage.tsx` and `globals.css` go with the stage; the one in `label.tsx` is kept and committed.
+- [ ] **Step 3:** ui-builder: tokens and all utilities, also those that only Tasks 13 to 16 use; Inter; removal of the stage; every user of an old token. For the title's dark separation try the softest solution first (contracts/design-tokens.md), and deliver a picture of the title beside the original at 1440 and 390 pixels, at the halo's strongest, for the controller to judge.
 - [ ] **Step 4:** `npm run check` passes; `look`, `home`, `shell`, `responsive`, `keyboard` pass. `accessibility` and `motion` may fail only on what T054 names. Screenshots of `/design` at 1440 and 390 pixels. Commit.
 
 ### Task 13: Header, menus and footer
@@ -294,9 +294,9 @@ lint, formatting and types; it was not run against the tests, and it lacks `test
 
 **Files:**
 
-- Create: `components/blocks/logo.tsx`
-- Modify: `lib/navigation/site-nav.ts`, `components/shell/{site-header,desktop-nav,mobile-nav,site-footer}.tsx`, `app/icon.png`, `app/apple-icon.png`
-- Test: `tests/shell/site-nav.test.ts`, `tests/shell/contact-details.test.tsx`, `e2e/{shell,keyboard,links}.spec.ts`
+- Create: `components/blocks/logo.tsx`, `app/design/frame/filled/page.tsx`
+- Modify: `lib/navigation/site-nav.ts`, `components/shell/{site-header,desktop-nav,mobile-nav,site-footer}.tsx`, `app/icon.png`, `app/apple-icon.png`, `e2e/support/pages.ts`
+- Test: `tests/shell/site-nav.test.ts`, `tests/shell/contact-details.test.tsx`, `e2e/{shell,keyboard,links,settings-change,responsive,early-press}.spec.ts`
 
 **Interfaces:**
 
@@ -305,8 +305,8 @@ lint, formatting and types; it was not run against the tests, and it lacks `test
 
 - [ ] **Step 1: Failing tests**, committed on their own, as in T045. Measure the row with a phone number of 14 characters and with `TODO(owner)`.
 - [ ] **Step 2:** `site-nav.ts`. `siteNav` stays Contact only.
-- [ ] **Step 3:** build. Choose the one width at which the wide menu starts by measuring; it is 1440 or less, and the classes and the script in `mobile-nav.tsx` agree. Early presses, closing, focus return and the `<noscript>` link keep working.
-- [ ] **Step 4:** the listed suites pass in every project; screenshots of `/design/frame` with an open panel at 1440, 768 and 390 pixels. `npm run check` passes. Commit.
+- [ ] **Step 3:** build. One fold width, 1280 pixels, with filled and with empty places; the classes and the script in `mobile-nav.tsx` keep it. Make room with tighter spacing and the compact call button; measure from which width the full number fits beside filled places, and write it out from there. The sample contents are labelled buttons, not links. Early presses, closing, focus return and the `<noscript>` link keep working.
+- [ ] **Step 4:** the listed suites pass in every project; screenshots of `/design/frame` with an open panel and of `/design/frame/filled` at 1440, 768 and 390 pixels. `npm run check` passes. Commit.
 
 ### Task 14: Home page
 
@@ -322,8 +322,8 @@ lint, formatting and types; it was not run against the tests, and it lacks `test
 
 **Interfaces:**
 
-- Consumes: `TONES`, `SectionHeading`, `readPublicSettings()`, the hero utilities.
-- Produces: `homeContent` (data-model.md HomeContent); a hero `<section>` that is positioned and isolated, ready for `<SparkleScene />`.
+- Consumes: `TONES`, `SectionHeading`, `Reveal`, `readPublicSettings()`, the hero utilities.
+- Produces: `homeContent` (data-model.md HomeContent); a hero `<section>` that is positioned and isolated, ready for `<SparkleScene />` and `<PauseEffects />`.
 
 - [ ] **Step 1: Failing tests**, committed on their own, as in T048. The list of old claims comes from `legacy-parity.md` and the prototype's `page.tsx`.
 - [ ] **Step 2:** content. Facts and service names only as `business-facts.md` words them; a service without confirmed text has none.
@@ -338,17 +338,17 @@ lint, formatting and types; it was not run against the tests, and it lacks `test
 
 **Files:**
 
-- Create: `components/effects/sparkle-scene.tsx`, `components/effects/sparkles.ts`
+- Create: `components/effects/pause-effects.tsx`, `components/effects/sparkle-scene.tsx`, `components/effects/sparkles.ts`
 - Modify: `app/design/sparkle/page.tsx`
 - Test: `e2e/sparkle.spec.ts`
 
 **Interfaces:**
 
 - Consumes: `still-sparkles`, `data-effects`, the `--neon-*` values read from the page.
-- Produces: `<SparkleScene />`; `startSparkles(canvas, colours, playing): { play(); pause(); stop() } | null`.
+- Produces: `<SparkleScene />`; `<PauseEffects />`; `startSparkles(canvas, colours, playing): { play(); pause(); stop() } | null`.
 
 - [ ] **Step 1: Failing tests**, committed on their own, as in T050. Count draw calls by wrapping `drawArrays` before the page loads. The engine's software drawing does run WebGL2 in Chromium here.
-- [ ] **Step 2:** build after the prototype. `data-effects` is set when the button is ready, removed on pause and when the page is left. Pointer and scroll shift the cloud only.
+- [ ] **Step 2:** build after the prototype. `PauseEffects` alone sets and removes `data-effects`; the scene follows the attribute and works without knowing the button. Pointer and scroll shift the cloud only.
 - [ ] **Step 3:** no console error in development or production. `npm run check` passes. Commit.
 
 ### Task 16: Blocks, motion set and style guide
@@ -364,11 +364,11 @@ lint, formatting and types; it was not run against the tests, and it lacks `test
 
 **Interfaces:**
 
-- Consumes: `TONES`, `EQUIPMENT_TYPES`, `card-glow`, `tile-glow`, `reveal`, `--ease-spring`.
-- Produces: the blocks with their present properties, in the original look.
+- Consumes: `TONES`, `EQUIPMENT_TYPES`, `card-glow`, `tile-glow`, `Reveal`, `--ease-spring`.
+- Produces: the blocks with their present properties, in the original look; `<StatTile accent?: 'green' | 'cyan' | 'purple' | 'orange'>`.
 
 - [ ] **Step 1: Failing tests**, committed on their own, as in T052.
-- [ ] **Step 2:** restyle, then complete `/design`: a section for each kind in FR-025, linked tiles in the three gradients, and a list that rises in turn. Samples are labelled as samples.
+- [ ] **Step 2:** restyle, then complete `/design`: a section for each kind in FR-025, linked tiles in the three gradients, four stat tiles in four colours, and a list that rises in turn. Endless presets are on `/design/sparkle` (Task 15). Samples are labelled as samples.
 - [ ] **Step 3:** screenshots at 1440 and 390 pixels. `npm run check` passes. Commit.
 
 ### Task 17: Accessibility and motion checks repaired
@@ -413,8 +413,8 @@ lint, formatting and types; it was not run against the tests, and it lacks `test
 
 - Consumes: the results of Tasks 13 to 18, merged into the feature branch one after the other.
 
-- [ ] **Step 1: Failing tests**, committed on their own, as in T057. Pictures run in `desktop` and `mobile` only, under reduced motion, after the typeface has loaded, with the canvas masked.
-- [ ] **Step 2:** put the sparkle into the hero; fix what Task 17 listed and what any suite finds, in the product. Every suite passes in every project, except `pictures`, which has no approved pictures yet. `npm run check` passes. Commit.
+- [ ] **Step 1: Failing tests**, committed on their own, as in T057. Pictures run in `desktop` and `mobile` only, under reduced motion, after the typeface has loaded; the still dots are part of the picture.
+- [ ] **Step 2:** put the sparkle and the pause button into the hero; fix what Task 17 listed and what any suite finds, in the product. Every suite passes in every project, except `pictures`, which has no approved pictures yet. Retake the screenshots of Task 14 at 1440, 768 and 390 pixels: the sparkle was missing from them. `npm run check` passes. Commit.
 
 ### Task 20: The owner's look and the approved pictures
 
@@ -425,6 +425,6 @@ lint, formatting and types; it was not run against the tests, and it lacks `test
 
 - Create: `e2e/pictures.spec.ts-snapshots/`
 
-- [ ] **Step 1:** set the home page beside the old one at 1440, 768 and 390 pixels and show the owner. **Stop until the owner answers.** Changes go back to the task that owns the file.
+- [ ] **Step 1:** set beside the old app, at 1440, 768 and 390 pixels, the home page, `/design/frame` with an open gradient panel, and the open phone menu, and show the owner. **Stop until the owner answers.** Changes go back to the task that owns the file.
 - [ ] **Step 2:** make the pictures, look at each one, change `--neon-green` for one run to prove that the test fails, undo it, and commit the pictures.
 - [ ] **Step 3:** after the first CI run, set the allowed difference as in research R14. Tasks 8 and 9 add the pictures of their pages.

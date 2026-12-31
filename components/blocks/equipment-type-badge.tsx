@@ -1,5 +1,6 @@
 import { cn } from 'cn'
 import {
+  CableIcon,
   LampCeilingIcon,
   MonitorPlayIcon,
   PackageIcon,
@@ -14,6 +15,7 @@ import { EQUIPMENT_TYPES, type EquipmentType } from '@/lib/design/equipment-type
 const ICONS: Record<EquipmentType, LucideIcon> = {
   audio: SpeakerIcon,
   lighting: LampCeilingIcon,
+  rigging: CableIcon,
   staging: TentIcon,
   video: MonitorPlayIcon,
   effects: SparklesIcon,

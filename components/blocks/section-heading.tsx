@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from 'cn'
+import { TONES, type Tone } from '@/lib/design/tones'
 
 /**
  * The heading of a section, with an optional line below it. Pass `id` to name the section through
@@ -8,12 +9,14 @@ import { cn } from 'cn'
 export function SectionHeading({
   title,
   level = 2,
+  tone = 'neon',
   description,
   id,
   className,
 }: {
   title: string
   level?: 2 | 3
+  tone?: Tone
   description?: ReactNode
   id?: string
   className?: string
@@ -22,7 +25,7 @@ export function SectionHeading({
 
   return (
     <div className={cn('flex flex-col gap-3', className)}>
-      <Heading id={id} className="heading-gradient">
+      <Heading id={id} className={TONES[tone].text}>
         {title}
       </Heading>
       {description && <p className="text-muted-foreground max-w-prose text-pretty">{description}</p>}

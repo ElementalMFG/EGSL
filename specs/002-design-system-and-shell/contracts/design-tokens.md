@@ -34,24 +34,93 @@ raw values (lint enforces it).
 
 Removed: `brand-deep`, `primary-from`, `primary-to`, `heading-from`, `heading-to`.
 
-| Gradient, 135deg | From, to | What it does | Class |
-| --- | --- |
-| Haze on the public frame only: purple at 20% 50%, green at 80% 20%, cyan at 40% 80%, each 10%, fading out at 50% | `haze` |
-| The three gradients as a fill | `gradient-neon`, `gradient-audio`, `gradient-lighting` |
-| Shows the element's gradient through its letters | `gradient-text` |
-| The neon gradient as text | `heading-gradient` |
-| Dark glass with a 2px edge at 30%, 60% on hover; grows 2% and glows in `--edge` (green when not set) | `card-glow` |
-| Gradient tiles and buttons: grow 5%, glow `0 0 20px` in `--edge` | `tile-glow` |
-| The home title, its still glow, and the copy behind it whose opacity breathes, 4 seconds each way | `hero-title`, `title-glow`, `title-breath` |
-| Hero parts arriving one after the other, by `--delay` | `arrive` |
-| Rises into place on scroll, once; items in a list follow each other by `--i` | `reveal` |
-| Still dots, until the canvas draws and in its place where it cannot | `still-sparkles` |
-| The scroll cue | `cue` |
-| The thin green line between sections; the header's glass after scrolling | `divider-glow`, `header-surface` |
+| Gradient, 135deg | From                    | To                      | Class               | Use                                                          |
+| ---------------- | ----------------------- | ----------------------- | ------------------- | ------------------------------------------------------------ |
+| neon             | `neon-green` `#00ff88`  | `neon-cyan` `#06b6d4`   | `gradient-neon`     | brand tile, titles, main button; staging, effects, DJ, power |
+| audio            | `neon-purple` `#8b5cf6` | `neon-cyan` `#06b6d4`   | `gradient-audio`    | audio, video                                                 |
+| lighting         | `neon-orange` `#ff8500` | `neon-yellow` `#ffff00` | `gradient-lighting` | lighting, rigging                                            |
 
-- Glows are the shadow of a pseudo-element that fades by opacity; no shadow or filter is ever animated.
-- Growing and pressing happen only under `prefers-reduced-motion: no-preference`; the glow and colours stay.
-- Endless movement (`title-breath`, `cue`, the sparkle) runs only while `<html data-effects="playing">` is set. The
-  pause button's component sets it, so nothing moves endlessly without a working button.
-- In forced-colours mode, gradients, haze and glows fall back to system colours or disappear.
-- Removed: `section-glow`, `footer-light` and every `stage-*` utility.
+## Rules proven by `tests/design/contrast.test.ts`
+
+- **Text:** every text colour is at least 4.5:1 on `background`, `card`, `muted` and `glow`. Text colours are all
+  tokens except the surfaces, `border`, `input`, `ring`, `primary`, `primary-foreground`, `neon-purple`,
+  `neon-pink` and `neon-yellow`.
+- **Controls:** `input`, `ring` and `neon-pink` are at least 3:1 on the same four.
+- **Text on a gradient:** `primary-foreground` is at least 4.5:1 on both ends of all three (lowest: 4.96:1 on purple).
+- **Gradient as text:** both ends are at least 3:1 on the four surfaces (lowest: purple on `glow`, 3.35:1). Allowed
+  only on headings of 24 pixels or more.
+- **Haze:** `glow` is at least as bright as the three glows added at full strength (calculated from the colours and
+  10%). So the haze is painted once per page, and a tinted panel stands on `card`, not on the haze.
+- **Glow behind gradient letters:** green light directly behind a letter leaves the cyan end at 3:1 only up to 39%
+  strength on black and 24% on `glow`. Therefore:
+  - with no gap, a glow behind gradient text has at most **20%** strength, all its shadows added together;
+  - a stronger one needs a dark separation between glow and letters, the softest that meets the rule. First choice is
+    `title-shade`: a soft shadow in `background` close to the letters, under them and over the green halo. The rule for
+    it: up to 2 pixels outside a letter, at the halo's strongest, at most 20% green is left, so that the letter keeps 3:1.
+    `e2e/home.spec.ts` measures this in the browser, because a blur cannot be calculated from the style sheet;
+  - `title-gap`, an opaque `background` outline at least 2 pixels wide outside the letter, is only the fallback, because
+    a hard outline can look drawn. With it the letters border on black: cyan 8.65:1, purple 4.96:1. If it is used, the
+    unit test checks its colour, strength and width. Nothing animates either layer.
+
+## Type
+
+Everything is Inter: `font-sans` and `font-heading` are the same. The root size is never changed. No size grows past
+2.5 times its smallest, so zoom still enlarges it.
+
+| Text                      | Class                | Size                                                                                                                           | Line height | Weight |
+| ------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------- | ------ |
+| Home title                | `hero-title`         | `clamp(3rem, 1.25rem + 7.2vw, 7rem)`: 48px at 390, 112px from 1280; 6rem on a window wider than 1024 and lower than 816 pixels | 1           | 900    |
+| Inner page title, `h1`    | `text-6xl`           | `clamp(2rem, 1.5rem + 3.6vw, 4.5rem)`: 38px at 390, 72px from 1333                                                             | 1.1         | 800    |
+| Home section title        | `text-5xl`           | `clamp(1.75rem, 1.375rem + 1.9vw, 3rem)`: 29px at 390, 48px from 1368                                                          | 1.15        | 700    |
+| Inner section title, `h2` | `text-4xl`           | `clamp(1.5rem, 1.15rem + 1.4vw, 2.375rem)`: 24px at 390, 38px from 1400                                                        | 1.2         | 700    |
+| Card title, `h3`          | `text-2xl`           | `clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem)`                                                                                      | 1.3         | 700    |
+| Lead                      | `text-lg md:text-xl` | 18px, 20px from 768                                                                                                            | 1.5         | 400    |
+| Body                      | `text-base`          | 1rem                                                                                                                           | 1.5         | 400    |
+| Labels, menu              | `text-sm` or larger  | 0.875rem or more                                                                                                               | 1.4         | 500    |
+| Badges only               | `text-xs`            | 0.75rem                                                                                                                        | 1.3         | 600    |
+
+The home title is in capitals on two lines, broken before "&": the first line is `gradient-neon` with `gradient-text`,
+the second `foreground`. Other titles are not in capitals.
+
+## Shape, depth and motion values
+
+- **Corners:** `--radius-sm` 0.25rem for buttons and fields; `--radius-md` 0.375rem for cards, menus and dialogs; `--radius-lg` 0.625rem for large tiles. Badges are round.
+- **Space:** container 1400px with 16px at the sides, 32px from 768; sections 77px above and below.
+- **Shadows:** `--shadow-card` is `0 8px 32px rgb(0 0 0 / 0.3)`. The glow is `0 0 20px` in the full colour of `--edge`.
+- **Times:** `--duration-fast` 150ms, `--duration-base` 300ms, `--duration-reveal` 500ms, `--duration-spring` 450ms, `--duration-breathe` 4000ms.
+- **Curves:** `--ease-out` is `cubic-bezier(0.16, 1, 0.3, 1)`. `--ease-spring` is `linear(0, 0.183 8%, 0.505 16%, 0.778 24%, 0.947 32%, 1.025 40%, 1.046 50%, 1.032 60%, 1.014 70%, 1.003 80%, 1)`: a spring that passes its end by less than 5% and settles.
+
+## Utilities
+
+| What it does                                                                                                                                                                                                                                       | Class                                                  |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Haze: `radial-gradient(circle at 20% 50%, purple 10%, transparent 50%)`, the same with green at 80% 20% and cyan at 40% 80%. On the public frame (public, sign-in and error pages) and the page for a failed frame; the admin frame is plain black | `haze`                                                 |
+| The gradients as a fill                                                                                                                                                                                                                            | `gradient-neon`, `gradient-audio`, `gradient-lighting` |
+| Shows the element's gradient through its letters                                                                                                                                                                                                   | `gradient-text`                                        |
+| Both together, in neon                                                                                                                                                                                                                             | `heading-gradient`                                     |
+| Card: `card` colour, 2px edge in `--edge` (default green) at 30%, 60% on hover and focus, `--shadow-card`; grows by `--grow` (default 1.02; home cards 1.05) and glows                                                                             | `card-glow`                                            |
+| Gradient tiles and buttons: grow to 1.05 and glow in `--edge`                                                                                                                                                                                      | `tile-glow`                                            |
+| Tinted panel: `card`, over it 10% of `--edge` to nothing at 135deg, 2px edge at 30%                                                                                                                                                                | `tint-panel`                                           |
+| Size, weight and capitals of the home title                                                                                                                                                                                                        | `hero-title`                                           |
+| Hindmost copy of a title: `drop-shadow(0 0 20px` green at 70%`)`, opacity 0.4 to 1 and back, `--duration-breathe` each way, ease-in-out; still at 0.7 when not playing                                                                             | `title-breath`                                         |
+| Middle copy, first choice: soft shadow in `background` around the letters, still, full opacity; the builder sets blur and layers by the rule above                                                                                                 | `title-shade`                                          |
+| Middle copy, fallback only: `-webkit-text-stroke: max(0.07em, 4px)` in `background`, half of it outside the letter; still, full opacity                                                                                                            | `title-gap`                                            |
+| Hero parts: from 1.25rem lower and see-through, 600ms, `--ease-out`, after `--delay` (at most 400ms). The title only moves; it is never see-through                                                                                                | `arrive`                                               |
+| Children of a waiting list, see below                                                                                                                                                                                                              | `reveal`                                               |
+| Still dots in `neon-green`, 3 pixels wide, at fixed places                                                                                                                                                                                         | `still-sparkles`                                       |
+| Scroll cue: 10 pixels down and back in 1.5s                                                                                                                                                                                                        | `cue`                                                  |
+| Line of 1 pixel, green at 20%                                                                                                                                                                                                                      | `divider-glow`                                         |
+| Header: clear at the top; after scrolling black at 80%, 12px blur, green line at 20%                                                                                                                                                               | `header-surface`                                       |
+
+- **Titles with a halo** are three layers: `title-breath` at the back, `title-shade` (or `title-gap`), then the real text. The two copies are
+  hidden from screen readers and cannot be selected. No filter stands on the real text.
+- **Glows** are the shadow of a pseudo-element that fades by opacity, over `--duration-base`; no shadow or filter is ever animated.
+- **Reveal, once:** `<Reveal>` (contracts/shell.md) marks a list below the screen as `data-reveal="waiting"`, and as
+  `"shown"` when it is first seen; it never goes back. Only `waiting` children are see-through and 1.5rem lower; they
+  arrive over `--duration-reveal`, each 80ms after the one before by `--i`, at most 400ms. Without scripts, in print
+  and under reduced motion nothing is ever marked or hidden. No scroll timeline.
+- **Growing and pressing** happen only under `prefers-reduced-motion: no-preference`; glow and colours stay.
+- **Endless movement** (`title-breath`, `cue`, the sparkle) runs only while `<html data-effects="playing">` is set, which
+  only a ready pause button does.
+- **Forced colours:** gradients, haze, glows, `title-breath`, `title-shade` and `title-gap` disappear; text and edges take system colours.
+- **Removed:** `section-glow`, `footer-light`, `title-glow` and every `stage-*` utility.

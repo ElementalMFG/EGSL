@@ -51,9 +51,9 @@ Sources: the installed Next.js guides (`node_modules/next/dist/docs`), the insta
 
 ## R9: Motion (changed 2026-12-31)
 
-- **Decision**: CSS for everything but the sparkle (R13). Scroll-driven reveals (`animation-timeline: view()`) inside `@supports` and `@media (prefers-reduced-motion: no-preference)`. Only transform and opacity move; a glow is the shadow of a pseudo-element that fades by opacity. Colours of text, edges and fills may fade for up to 0.3 seconds. A `linear()` curve gives the spring of dialogs and drawers. Browsers without scroll timelines show the content at once.
+- **Decision**: CSS for everything but the sparkle (R13). Lists rise once: a small client part, `Reveal`, watches with `IntersectionObserver`, hides only lists still below the screen and shows each one for good. Only transform and opacity move; a glow is the shadow of a pseudo-element that fades by opacity. Colours of text, edges and fills may fade for up to 0.3 seconds. A `linear()` curve gives the spring of dialogs and drawers.
 - **Endless movement** runs only while `<html data-effects="playing">` is set by the pause button's component. So without scripts nothing moves for ever, and one attribute stops it all (WCAG 2.2.2).
-- **Rationale**: no script can leave content hidden. Animating a shadow or filter repaints in every frame. No library is needed: Motion waits for a gesture or layout animation.
+- **Rationale**: scroll-linked CSS (`animation-timeline: view()`) plays backwards when the visitor scrolls up, so it cannot rise once. The server sends every list visible, so without scripts nothing is hidden. Animating a shadow or filter repaints in every frame. No library is needed: Motion waits for a gesture or layout animation.
 - **Replaced**: the rule that allowed short reveals only (2026-12-30).
 
 ## R10: Testing in three browser engines
@@ -73,21 +73,27 @@ Sources: the installed Next.js guides (`node_modules/next/dist/docs`), the insta
 
 ## R13: The sparkle (2026-12-31)
 
-- **Decision**: one small WebGL2 canvas of our own, loaded with `import()` after the page's `load` event. It joins the original's rising dots and its turning cloud of sparkles. Starting positions come from a fixed seed, so the still picture is the same each time. Pointer and scroll shift the cloud slightly by depth.
+- **Decision**: one small WebGL2 canvas of our own, loaded with `import()` after the page's `load` event. It joins the original's rising dots and its turning cloud of sparkles, and draws at most 30 pictures a second. Under reduced motion it is never loaded; the still CSS dots stay. Pointer and scroll shift the cloud slightly by depth.
 - **Rationale**: `docs/rebuild/legacy-review/technology.md` measured 1.6 kB for a small canvas against 257 kB more for React Three Fiber, for the same picture. The prototype proves the shader.
 - **Without WebGL2** still dots in CSS stay in place.
 - **Alternatives considered**: three.js or React Three Fiber (kept for the 3D tools of 052); a 2D canvas (more work for the processor per dot).
 
 ## R14: Picture tests (2026-12-31)
 
-- **Decision**: Playwright's own `toHaveScreenshot`, in the `desktop` and `mobile` projects (Chromium), under reduced motion, with the sparkle canvas masked and the pictures kept in git beside the test.
+- **Decision**: Playwright's own `toHaveScreenshot`, in the `desktop` and `mobile` projects (Chromium), under reduced motion, where the sparkle is still dots at fixed places, and with the pictures kept in git beside the test.
 - **Rationale**: no new tool or service, and the required E2E job already runs it and keeps the pictures of a failure. No workflow change.
 - **Open**: the workstation and CI may draw text slightly differently. A small allowed difference is set after the first CI run; it must still catch a changed colour token, which a planted change proves. If they differ more, the approved pictures are taken from CI's report.
+
+## R16: Halo behind gradient letters (2026-12-31)
+
+- **Decision**: three layers: glowing copy, a dark separation, then the text. A soft dark shadow (`title-shade`) comes first; an opaque outline (`title-gap`) is the fallback, because a hard edge can make the title look drawn. The rule is in contracts/design-tokens.md; the controller judges a picture beside the original.
+- **Rationale**: calculated with the WCAG formula, mixing `#00ff88` over the background. The cyan end `#06b6d4` keeps 3:1 up to 39.3% green on black and 24.8% on `#0f2f37`. The prototype adds 75% and 45%, together up to 86%, where cyan has only 1.33:1. With an opaque outline the letter borders on black: 8.65:1. A soft shadow is measured in the browser. The halo keeps the original's strength, 70%.
+- **Alternatives considered**: a glow of at most 20% (too weak for the original look, but the limit where there is no outline).
 
 ## R15: The prototype (2026-12-31)
 
 A scratch copy of the project showed the approved direction. Its look, order and shader are the model; its files
 are not merged as a whole. Measured on it: no axe violations and no sideways scrolling on `/` and `/contact`; 22 of
-34 links on `/` lead nowhere (`#`); cards and buttons still grow under reduced motion; the sparkle draws 30
-pictures a second, not 60; it does not respond to pointer or scroll; without scripts the pause button is there but
+34 links on `/` lead nowhere (`#`); cards and buttons still grow under reduced motion; the sparkle
+loads its canvas under reduced motion too; it does not respond to pointer or scroll; without scripts the pause button is there but
 dead while CSS effects run on. `execution-plan.md` says for each file what is taken over.
