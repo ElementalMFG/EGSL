@@ -70,6 +70,39 @@ Each stage ends with something the owner can use and judge. A feature starts onl
 **Up to launch, `core-flows.md` section 4 sets the order:** finding equipment, free dates, booking, contact and quotes
 come first (owner, 2026-12-31). A feature may move to an earlier stage when the owner asks. Each move into A to D delays the launch.
 
+### What must be right at launch
+
+The owner, 2026-12-31: the fundamental and critical parts come first, complete and ready for real use; optional
+parts, such as AI video, wait. So:
+
+- **Launch is stages A to D and nothing else.** Every part of them is finished, or it is not launched.
+- **Stages E to H stay on the list.** No spec, table, package or screen is made for them before launch. After it, each
+  one must show that real use needs it.
+- **A launch feature gets smaller only by removing options,** never by leaving out error handling, access rules, tests,
+  phone use or accessibility.
+
+| Critical part      | Launch needs all of this                                                                                                              | Features           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| Stock and dates    | no double booking, also when many people book at once; accessories come along; warnings for late or broken gear                       | 007, 008, 016      |
+| Booking            | dates, basket, exact price, agreement, approval where needed; gear stays held while a customer is paying                              | 009, 010, 011      |
+| Money              | card payment, deposit, balance, refund, slow, late and refused payments, cash and transfers recorded; compared with Stripe every hour | 012                |
+| Contact and quotes | short contact form, full request, quote accepted online, new acceptance after a change                                                | 005, 013           |
+| Accounts           | easy sign-in, booking without an account, protected admin with a tested way back                                                      | 006, 033, 014      |
+| Running it alone   | Today, scan out and in, damage and missing items, borrowed gear, closed days, website editing, daily summary                          | 016, 056           |
+| Messages           | every message stored, retried and visible when it fails                                                                               | 015                |
+| Safety net         | access rules on every table, backup restored in a test, outside alarm, health page, error reports, data export                        | 015, 018           |
+| Public site        | the original look, true facts only, fast on phones, accessible, found by search engines, old addresses redirected                     | 002, 003, 004, 017 |
+
+**Launch is decided by proof, not opinion:**
+
+1. Every launch requirement has a passing test, and the backlog check finds none without a feature.
+2. A full test week is run on phones: inquiry, quote, booking, payment, hand-out, late return, damage, refund.
+3. People who have never seen the site complete the main flows within the step limits of `core-flows.md`.
+4. Failures are caused on purpose: Stripe message lost, email down, two people after the last item, backup restored.
+5. No `TODO(owner)` is left on a public page.
+6. Outside checks are done: lawyer for the agreement and privacy text, accountant for tax, a security check.
+7. The owner says yes.
+
 ## 5. What happens to the work already done
 
 | Work                                                                                         | Result                        |
