@@ -121,7 +121,7 @@ execution-plan.md says for each file what is taken over.
 ### Sparkle
 
 - [x] T050 [P] [US2] Write failing Playwright tests in `e2e/sparkle.spec.ts` on `/design/sparkle` (FR-023, SC-010): it loads after the `load` event; while it runs it draws at least once and at most 31 times in each second, on any machine; a picture costs under 12.5 milliseconds of the processor (long tasks are counted by T035), and a press is answered within 200 milliseconds; stops when paused, off screen and in a hidden tab, and goes on afterwards; the button is named, 44 pixels and works by keyboard; pointer and scroll shift it, not while paused; under reduced motion the still dots, no button, and the canvas script is never requested; still dots without WebGL2; no endless movement and no dead button without scripts; the button also stops and resumes the breathing title and the cue, and works on a page without the sparkle; a lost drawing context comes back; no console errors
-- [ ] T051 [US2] Implement `components/effects/pause-effects.tsx`, `components/effects/sparkle-scene.tsx` and `components/effects/sparkles.ts`, shown with the other endless presets on `app/design/sparkle/page.tsx` (research R13)
+- [x] T051 [US2] Implement `components/effects/pause-effects.tsx`, `components/effects/sparkle-scene.tsx` and `components/effects/sparkles.ts`, shown with the other endless presets on `app/design/sparkle/page.tsx` (research R13)
 
 ### Blocks, motion set and style guide
 
