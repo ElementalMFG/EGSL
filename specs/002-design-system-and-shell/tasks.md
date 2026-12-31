@@ -22,9 +22,9 @@
 - [x] T005 [P] Write a failing Vitest test in `tests/design/colour-lint.test.ts` that runs the project's ESLint configuration on samples: hex, `rgb()`, `hsl()`, `oklch()`, palette classes and arbitrary colour classes are refused in `app/` and `components/`; token classes pass
 - [x] T006 Define the tokens and utilities of contracts/design-tokens.md in `app/globals.css` (research R2, R9), including reduced motion and forced colours; load Orbitron and Inter and set the title template and dark `color-scheme` in `app/layout.tsx` (research R1)
 - [x] T007 Add the colour rule to `eslint.config.mjs` (research R3)
-- [ ] T008 Add the shadcn components listed in contracts/shell.md to `components/ui/` with the shadcn CLI, then raise text and control sizes to FR-021, use the three button levels and the gradient main button, and remove any raw colour
-- [ ] T009 [P] Write failing Vitest tests in `tests/design/reference-page.test.ts`: with the switch unset every page under `app/design/` ends in `notFound()`, and all of them are marked `noindex`
-- [ ] T010 Implement the switch in `lib/design/reference-page.ts` and the reference layout in `app/design/layout.tsx` (research R8)
+- [x] T008 Add the shadcn components listed in contracts/shell.md to `components/ui/` with the shadcn CLI, then raise text and control sizes to FR-021, use the three button levels and the gradient main button, and remove any raw colour
+- [x] T009 [P] Write failing Vitest tests in `tests/design/reference-page.test.ts`: with the switch unset every page under `app/design/` ends in `notFound()`, and all of them are marked `noindex`
+- [x] T010 Implement the switch in `lib/design/reference-page.ts` and the reference layout in `app/design/layout.tsx` (research R8)
 
 ## Phase 3: User Story 1 - A visitor finds their way and can always get in touch (P1)
 
