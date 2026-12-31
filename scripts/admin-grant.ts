@@ -1,4 +1,4 @@
-// Grants admin rights to an existing account: `npm run admin:grant -- <email>`.
+// Grants admin rights to an existing account: `npm run --silent admin:grant -- <email>`.
 // Plain Node runs this file, so: erasable TypeScript only, relative `.ts` imports, no `server-only`.
 import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
@@ -17,7 +17,7 @@ const emailArgs = z.tuple([z.email()])
 export async function runAdminGrant(argv: string[], deps: Deps): Promise<number> {
   const args = emailArgs.safeParse(argv)
   if (!args.success) {
-    deps.logError('Usage: npm run admin:grant -- <email>')
+    deps.logError('Usage: npm run --silent admin:grant -- <email>')
     return 1
   }
 

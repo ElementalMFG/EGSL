@@ -96,6 +96,18 @@ describe('runAdminGrant: bad arguments', () => {
   })
 })
 
+// Without `--silent`, npm prints the command it runs, with the full address.
+describe('the command it teaches', () => {
+  it('prints the silent command as usage', async () => {
+    const { err } = await run([])
+    expect(err).toBe('Usage: npm run --silent admin:grant -- <email>')
+  })
+
+  it('never shows the command without --silent', () => {
+    expect(readFileSync(SCRIPT, 'utf8')).not.toContain('npm run admin:grant')
+  })
+})
+
 describe('runAdminGrant: rpc returns an error', () => {
   const failWith = (message: string) => async () => ({ error: { message } })
 
