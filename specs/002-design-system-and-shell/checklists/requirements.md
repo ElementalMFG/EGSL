@@ -48,3 +48,4 @@
 ## Notes
 
 - R-025's neon accents are replaced by the logo's blue: the backlog row and business-facts.md record the owner's real brand.
+- 2026-12-30: FR-018 to FR-022 added after running the old app and comparing it screen by screen (legacy-parity.md).

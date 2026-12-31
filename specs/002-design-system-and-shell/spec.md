@@ -10,7 +10,7 @@
 
 **Plan reference**: docs/PLAN.md section 5.6 (3D deferred to v2); constitution budgets and principles VIII and X
 
-**Legacy reference**: assessment `.specify/assessments/002-design-system-and-shell/`; read-only legacy paths `docs/UI_UX Specification.md`, `apps/web/app/globals.css` and the navigation, footer, error and admin sidebar components (intent only: the neon-green theme, the store links, and the LinkedIn and YouTube profiles are not carried over)
+**Legacy reference**: assessment `.specify/assessments/002-design-system-and-shell/`; read-only legacy paths `docs/UI_UX Specification.md`, `apps/web/app/globals.css` and the navigation, footer, error and admin sidebar components (screen-by-screen comparison: [legacy-parity.md](legacy-parity.md); the neon-green theme, the store links, and the LinkedIn and YouTube profiles are not carried over)
 
 ## Owner Inputs Needed
 
@@ -51,11 +51,13 @@ As the owner, I want every page in EG's own dark style with the blue from our lo
 
 **Acceptance Scenarios**:
 
-1. **Given** any page, **When** it is displayed, **Then** it has a near-black background, light text, and accents from the logo's blue. No neon green appears.
+1. **Given** any page, **When** it is displayed, **Then** it has a near-black background, light text, and accents from the logo's blue. Green is not used as a brand colour.
 2. **Given** headings and body text, **When** they are displayed, **Then** headings use a squared display typeface close to the logo's, and body text uses a plain, readable one.
 3. **Given** the logo's dark blue, which is hard to read as text on black, **When** blue is used for text, links or icons, **Then** a lighter blue from the same family is used and meets the contrast rule.
 4. **Given** a visitor whose device prefers a light theme, **When** they open the site, **Then** it is still EG's dark design, fully readable.
-5. **Given** a later feature needs a colour, text size, spacing or control, **When** it is built, **Then** it uses the named set, and an automated check rejects colours typed in by hand.
+5. **Given** any main page section, **When** it is compared with the old app, **Then** it has at least the same depth: soft glows behind sections, bold gradient headings, and cards and main buttons that light up on hover and keyboard focus.
+6. **Given** equipment of a type (audio, lighting, staging, video, effects), **When** its card or badge is shown, **Then** it carries that type's accent colour, and its name in words.
+7. **Given** a later feature needs a colour, text size, spacing or control, **When** it is built, **Then** it uses the named set, and an automated check rejects colours typed in by hand.
 
 ---
 
@@ -124,22 +126,27 @@ As an EG staff member, I want a clear admin layout on a desktop or tablet, so ev
 ### Functional Requirements
 
 - **FR-001**: Every page MUST display and work in the current versions of Chrome, Safari, Firefox and Edge, on desktop and on phones from 360 pixels wide. (R-001)
-- **FR-002**: Every public page MUST have a header that stays on screen, with the EG logo linking home, the main sections, the phone number and a contact button. On small screens the sections MUST move into a menu, and the phone number and contact button MUST stay visible. (R-002, F-02)
-- **FR-003**: The menu MUST be able to hold Equipment, Services (Events, Structures, Domes), Projects, Brands, About and Contact. A section MUST appear only when its page exists, and an automated check MUST fail on any header or footer link that leads nowhere. (R-002)
+- **FR-002**: Every public page MUST have a header that stays on screen, with the EG logo linking home, the main sections, the phone number and a contact button. On small screens the sections MUST move into a menu, and the phone number and contact button MUST stay visible. It MUST be clear over the top of a page and solid once the visitor scrolls. (R-002, F-02)
+- **FR-003**: The menu MUST be able to hold Equipment, Services (Events, Structures, Domes), Projects, Brands, About and Contact. Sections with sub-pages MUST open a drop-down with a short description of each, and each entry MUST open what it names. A section MUST appear only when its page exists, and an automated check MUST fail on any header or footer link that leads nowhere. (R-002)
 - **FR-004**: Every page MUST show the phone number, and MUST offer a contact page one step away. This feature MUST provide a simple contact page with the contact details and social links; 005 adds the inquiry form to it. (R-003)
 - **FR-005**: The phone number, email address and social links MUST come from the business settings. A change MUST show on the site within 5 minutes, without a new release. A missing fact MUST show as `TODO(owner)`, never an invented value. (R-003, constitution VIII)
 - **FR-006**: The footer MUST show the business name, section links, contact details and the confirmed social profiles only. (F-02)
 - **FR-007**: The look MUST be defined once, as a named set of colours, text styles, spacing, corners and motion, with a near-black base, light text and accents taken from the logo's blue. This replaces the green, purple and cyan accents written in R-025, which the owner's real brand supersedes. (R-025)
 - **FR-008**: Headings MUST use a display typeface close to the logo's lettering, and body text a readable sans-serif. Both MUST be free to use commercially and be served from the site itself. (R-025)
-- **FR-009**: The site MUST offer shared building blocks for later features: buttons, links, form fields, cards, badges, notices, section headings, loading placeholders, and a "get in touch" band for the end of a page. Each MUST have its normal, hover, focus, disabled and error states where they apply. (R-025, R-003)
+- **FR-009**: The site MUST offer shared building blocks for later features: buttons in three levels, links, form fields, cards, stat tiles, badges and chips, tabs, accordions, step indicator, filter panel, tables, dialogs, inline and pop-up notices, empty states, section headings, one icon set, an image stand-in, loading placeholders, and a "get in touch" band for the end of a page. Each MUST have its normal, hover, focus, disabled and error states where they apply. (R-025, R-003)
 - **FR-010**: A reference page MUST show every building block and both frames, and the automated checks MUST run on it. It MUST NOT be available on the live site. (R-235)
 - **FR-011**: Motion MUST be limited to short section reveals and responses to hover, focus and press, with at most a light pointer or parallax effect that later service pages may switch on. Content MUST never depend on motion to be visible. (R-026, R-246)
 - **FR-012**: When a visitor's device asks for reduced motion, all movement MUST stop, and content MUST appear at once. (R-246)
 - **FR-013**: Public and admin pages MUST meet WCAG 2.2 AA, work with a keyboard and a screen reader, and stay usable at 200% zoom. An automated check MUST fail when any page breaks a rule it can detect. (R-235)
 - **FR-014**: Layouts MUST be designed for phones first and adapt to tablets and desktops, including the admin frame. (R-247)
-- **FR-015**: An unknown address, a failed page and a failed site frame MUST each show a branded page with a next step, and MUST NOT show technical details. (F-97)
-- **FR-016**: The admin area MUST have its own frame with a side menu that folds away on small screens. This feature MUST NOT make any admin page reachable. (F-60 shell, R-247)
+- **FR-015**: An unknown address, a failed page and a failed site frame MUST each show a branded page with a next step, and MUST NOT show technical details. No page may show debug or system-status information. (F-97)
+- **FR-016**: The admin area MUST have its own frame with a side menu that folds away on small screens. It MUST show only one side menu, and tables MUST fit small screens. This feature MUST NOT make any admin page reachable. (F-60 shell, R-247)
 - **FR-017**: The framework's starter page, icons and page titles MUST be gone. The home page MUST be a simple branded page with the logo, the tagline and the way to get in touch, until 003 replaces it. (R-001, constitution VIII)
+- **FR-018**: The look MUST keep the old app's depth in the brand's blues: soft glows behind sections, gradient headings, a gradient main button, and cards that light up on hover and keyboard focus. (R-025)
+- **FR-019**: Each equipment type MUST have a small accent colour, continuing the old app's purple for audio and orange for lighting. Blue stays the leading colour, and colour MUST never be the only signal. Success, warning, error and information MUST have their own colours. (R-025, R-235)
+- **FR-020**: The header MUST have places for sign-in, account and the rental basket, empty until 006 and 011 fill them. A simple centred frame for sign-in pages MUST be ready for 006. (F-02)
+- **FR-021**: Body text MUST be at least 16 pixels and no text smaller than 12, and buttons and links MUST be easy to tap, at least 24 by 24 pixels and 44 high for main controls on phones. (R-235, R-247)
+- **FR-022**: Every row in the "Keep" and "Faults" tables of legacy-parity.md MUST be met, and before the feature is finished the new screens MUST be compared side by side with the old ones. (constitution IX)
 
 ### Key Entities
 
@@ -158,11 +165,12 @@ As an EG staff member, I want a clear admin layout on a desktop or tablet, so ev
 - **SC-006**: The whole header, mobile menu and footer can be used with only a keyboard, with focus always visible.
 - **SC-007**: With reduced motion on, 0 elements move.
 - **SC-008**: Every text and control colour pairing in the named set meets the AA contrast ratio (4.5:1 for text, 3:1 for large text and controls).
+- **SC-009**: Every row of the "Keep" and "Faults" tables in legacy-parity.md is met, checked side by side against the old screens.
 
 ## Assumptions
 
 - One dark theme only; there is no light theme or switch.
-- The store cart, wishlist and account menu of the legacy header are left out: 006 adds sign-in, 011 adds the rental basket.
+- The store cart is replaced by the rental basket (011), and the account menu arrives with sign-in (006). The wishlist stays parked in the backlog.
 - The logo image itself may use its own dark blue; its white glow keeps it readable on black.
 - The legacy footer's LinkedIn and YouTube links are left out, because neither the owner nor the live site confirms those profiles.
 - R-026 is optional polish in the requirements register, so 002 provides light motion only. 3D scenes stay deferred to v2 (PLAN section 5.6).
