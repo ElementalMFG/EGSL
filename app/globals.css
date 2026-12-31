@@ -171,7 +171,8 @@
   }
   html {
     @apply font-sans;
-    scroll-padding-top: calc(var(--header-height) + 1rem);
+    /* Firefox leaves up to 28px more of a link behind the header when the focus moves up. */
+    scroll-padding-top: calc(var(--header-height) + 2.75rem);
   }
   body {
     @apply bg-background text-foreground text-base;
