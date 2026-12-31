@@ -4,12 +4,11 @@ import { cacheLife } from 'next/cache'
 import { z } from 'zod'
 import { clientEnv } from '@/lib/env/client'
 import type { Database } from '@/types/database'
+import { CONFIRMED_NAME, CONFIRMED_TAGLINE } from './confirmed'
 
 // The public business settings: specs/002 data-model.md PublicSettings, research.md R6.
 
-// Confirmed facts (docs/rebuild/business-facts.md), shown when the database gives none.
-export const CONFIRMED_NAME = 'E.G. Sound & Lighting'
-export const CONFIRMED_TAGLINE = 'Creating Experiences for People to Experience Creation'
+export { CONFIRMED_NAME, CONFIRMED_TAGLINE }
 
 const phone = z
   .string()
@@ -26,8 +25,8 @@ const profile = (hostname: RegExp) =>
 
 // A value that fails its schema counts as missing.
 const schemas = {
-  name: z.string().min(1).max(100).catch(CONFIRMED_NAME),
-  tagline: z.string().min(1).max(200).catch(CONFIRMED_TAGLINE),
+  name: z.string().trim().min(1).max(100).catch(CONFIRMED_NAME),
+  tagline: z.string().trim().min(1).max(200).catch(CONFIRMED_TAGLINE),
   phone: phone.nullable().catch(null),
   email: z.email().nullable().catch(null),
   facebook: profile(/(^|\.)facebook\.com$/),
@@ -74,6 +73,7 @@ export async function readPublicSettings(): Promise<PublicSettingsResult> {
     { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } },
   )
 
+  let cause = ''
   for (let attempt = 0; attempt < TRIES; attempt++) {
     // Not the client's `db.timeout`, which stops counting once the headers arrive.
     const { data, error } = await supabase
@@ -81,6 +81,10 @@ export async function readPublicSettings(): Promise<PublicSettingsResult> {
       .abortSignal(AbortSignal.timeout(TIME_LIMIT_MS))
     // Anything but a list is not an answer from `public_settings()`.
     if (!error && Array.isArray(data)) return { ok: true, settings: parsePublicSettings(data) }
+    // Text only: the whole error object can carry request details.
+    // A reply that is not JSON has no code, and its whole body as the message.
+    cause = error ? [error.code, error.message].filter(Boolean).join(' ').slice(0, 200) : 'not a list'
   }
+  console.error(`Reading the public settings failed: ${cause}`)
   return { ok: false }
 }

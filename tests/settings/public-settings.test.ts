@@ -2,7 +2,17 @@ import { readFileSync } from 'node:fs'
 import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import * as fc from 'fast-check'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest'
 
 // specs/002-design-system-and-shell: data-model.md PublicSettings, research.md R6 (T011, FR-005).
 // The database client is real and talks to a local server that plays PostgREST. Only `next/cache` is
@@ -48,6 +58,7 @@ let replies: Reply[] = []
 let requests: { route: string; headers: IncomingHttpHeaders }[] = []
 /** Finishes the oldest reply that was left hanging. */
 let held: ServerResponse[] = []
+let logged: MockInstance<typeof console.error>
 
 const server = createServer((request, response) => {
   requests.push({ route: `${request.method} ${request.url}`, headers: request.headers })
@@ -86,6 +97,7 @@ beforeEach(() => {
   replies = []
   requests = []
   held = []
+  logged = vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', `http://127.0.0.1:${(server.address() as AddressInfo).port}`)
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', PUBLISHABLE)
   vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'http://localhost:3000')
@@ -111,6 +123,13 @@ describe('the confirmed name and tagline', () => {
     expect(CONFIRMED_NAME).toBe(seeded('business.name'))
     expect(CONFIRMED_TAGLINE).toBe(facts.match(/\*\*Tagline:\*\* "(.+?)"/)?.[1])
     expect(CONFIRMED_TAGLINE).toBe(seeded('business.tagline'))
+  })
+
+  it('come from a module that client components can import', async () => {
+    const confirmed = await import('@/lib/settings/confirmed')
+    const { CONFIRMED_NAME, CONFIRMED_TAGLINE } = await load()
+    expect({ ...confirmed }).toEqual({ CONFIRMED_NAME, CONFIRMED_TAGLINE })
+    expect(read('lib/settings/confirmed.ts')).not.toMatch(/^import /m)
   })
 })
 
@@ -164,10 +183,12 @@ describe('parsePublicSettings', () => {
 
   const refused: [Field, unknown][] = [
     ['name', ''],
+    ['name', '   '],
     ['name', 'N'.repeat(101)],
     ['name', 42],
     ['name', null],
     ['tagline', ''],
+    ['tagline', ' \t\n\u00a0'],
     ['tagline', 'T'.repeat(201)],
     ['tagline', ['Sample']],
     ['phone', 5551234567],
@@ -328,15 +349,31 @@ describe('readPublicSettings', () => {
   it('tries once more after a failure', async () => {
     expect(await readWith(down, ok(validRows))).toEqual({ ok: true, settings: VALID })
     expect(requests).toHaveLength(2)
+    expect(logged).not.toHaveBeenCalled()
   })
 
-  it.each<[string, Reply]>([
-    ['answers with an error', down],
-    ['closes the connection', 'drop'],
-    ['answers with something other than JSON', { status: 200, body: '<html>' }],
-  ])('returns { ok: false } after two tries when the database %s', async (_case, reply) => {
+  it.each<[string, Reply, RegExp]>([
+    ['answers with an error', down, /the database is down/],
+    [
+      'answers with an error code',
+      { status: 404, body: '{"code":"PGRST202","message":"gone"}' },
+      /PGRST202.*gone/,
+    ],
+    ['closes the connection', 'drop', /fetch failed/],
+    ['answers with something other than JSON', { status: 200, body: `<html>${'x'.repeat(5000)}` }, /<html>x/],
+    ['answers with something other than a list', { status: 200, body: '{}' }, /not a list/],
+  ])('returns { ok: false } after two tries when the database %s', async (_case, reply, cause) => {
     expect(await readWith(reply, reply)).toEqual({ ok: false })
     expect(requests).toHaveLength(2)
+    expect(logged).toHaveBeenCalledTimes(1)
+    const [args = []] = logged.mock.calls
+    // Text only: never the error object, the headers or the key.
+    expect(args.every((arg) => typeof arg === 'string')).toBe(true)
+    expect(args.join(' ')).toMatch(cause)
+    expect(args.join(' ')).not.toContain(PUBLISHABLE)
+    // A missing code is left out, and a whole error page is cut short.
+    expect(args.join(' ')).not.toContain('undefined')
+    expect(args.join(' ').length).toBeLessThan(300)
   })
 
   describe('when the database is slow', () => {
@@ -396,6 +433,7 @@ describe('readPublicSettings', () => {
       await vi.advanceTimersByTimeAsync(100)
       expect(await result).toEqual({ ok: false })
       expect(requests).toHaveLength(2)
+      expect(logged).toHaveBeenCalledTimes(1)
     })
   })
 })
