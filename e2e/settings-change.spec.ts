@@ -21,7 +21,7 @@ test('a new phone number and email appear on every page as links, without a new 
   page,
   request,
 }, testInfo) => {
-  test.setTimeout(REFRESH_LIMIT + 60_000)
+  test.setTimeout(2 * REFRESH_LIMIT + 60_000)
 
   // A number of its own for each retry: the site may still show the last one.
   const phone = `+1 (555) 010-010${testInfo.retry}`
@@ -84,5 +84,29 @@ test('a new phone number and email appear on every page as links, without a new 
         await expectNoSidewaysScroll(page)
       })
     }
+  }
+
+  // The filled menu, just above and below the width where it folds: 1280 is its tightest fit.
+  const frame = '/design/frame'
+  await expect
+    .poll(async () => (await request.get(frame)).text(), { timeout: REFRESH_LIMIT, intervals: [2_000] })
+    .toContain(call)
+  for (const width of [1280, 1024]) {
+    await test.step(`${frame} at ${width} pixels`, async () => {
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto(frame)
+      const header = page.getByRole('banner')
+      const menu =
+        width >= 1280
+          ? header.getByRole('navigation', { name: 'Main' })
+          : header.getByRole('button', { name: 'Menu' })
+      const link = header.getByRole('link', { name: phone })
+      const contact = header.getByRole('link', { name: 'Contact us' })
+      const logo = header.getByRole('link', { name: /home$/ })
+      await expect(menu).toBeVisible()
+      await expect(link).toContainText(phone)
+      await expectOneRow(page, width >= 1280 ? [logo, menu, link, contact] : [logo, link, contact, menu])
+      await expectNoSidewaysScroll(page)
+    })
   }
 })

@@ -498,7 +498,7 @@ test.describe('scenario 8: a section with sub-pages', () => {
 })
 
 test.describe('edge cases', () => {
-  for (const width of [1440, 768, ...PHONE_WIDTHS]) {
+  for (const width of [1440, 1280, 1024, 768, ...PHONE_WIDTHS]) {
     test(`nothing scrolls sideways and every section is within reach at ${width} pixels`, async ({
       page,
     }) => {

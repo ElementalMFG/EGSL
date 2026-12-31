@@ -22,7 +22,7 @@ function Title({ name = CONFIRMED_NAME, tagline = CONFIRMED_TAGLINE }: { name?: 
         loading="eager"
         className="stage-reflection -mt-[2.5%] h-auto w-full"
       />
-      <p className="max-w-xl text-xl text-balance md:text-2xl">{tagline}</p>
+      <p className="stage-text max-w-xl text-xl text-balance md:text-2xl">{tagline}</p>
     </>
   )
 }

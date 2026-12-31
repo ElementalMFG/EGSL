@@ -420,6 +420,16 @@
   }
 }
 
+/*
+ * Behind the text on the stage: a soft shadow in the haze. It is dark enough for 4.5:1 even where every
+ * beam overlaps (e2e/stage-contrast.spec.ts), and it moves and grows with the text.
+ */
+@utility stage-text {
+  background-color: color-mix(in srgb, var(--background) 60%, transparent);
+  border-radius: 2rem;
+  box-shadow: 0 0 2rem 2rem color-mix(in srgb, var(--background) 60%, transparent);
+}
+
 /* Two rails with cross-bracing between them. */
 @utility stage-truss {
   border-block: 1px solid var(--border);
