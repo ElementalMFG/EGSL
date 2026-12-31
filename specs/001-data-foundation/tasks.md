@@ -95,7 +95,7 @@
   - `data/inventory/approved.csv`, if present, isn't identical to the test fixture
   - the seed files contain only approved inventory, the static categories, business-facts.md values or `TODO(owner)`
   - there are no `(555)` phone numbers or "lorem" text
-- [ ] T033 [US4] Replace the placeholder with the generated `types/database.ts` (from the CI artifact while the local DB is unavailable), and update the comments in `.env.example` to match contracts/env.md
+- [x] T033 [US4] Replace the placeholder with the generated `types/database.ts` (from the CI artifact while the local DB is unavailable), and update the comments in `.env.example` to match contracts/env.md
 
 ## Phase 7: User Story 5 - Private files only via short-lived links (P3)
 
@@ -112,7 +112,7 @@
 
 ## Phase 8: Polish & cross-cutting
 
-- [ ] T038 [P] Document the inventory workflow (review → owner corrections → approved → seed) and the admin bootstrap (no emails in git; MFA arrives in 006) in `docs/rebuild/inventory-import.md`
+- [x] T038 [P] Document the inventory workflow (review → owner corrections → approved → seed) and the admin bootstrap (no emails in git; MFA arrives in 006) in `docs/rebuild/inventory-import.md`
 - [ ] T039 Run `npm run check`, `node scripts/check-migrations.mjs` and the quickstart scenarios (FR-001: only `supabase/migrations` holds schema); push and confirm the CI database job passes (FR-018, SC-007)
 
 ## Dependencies & execution order
