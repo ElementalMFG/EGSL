@@ -34,7 +34,7 @@ is at least 4.5:1 on `primary` and both gradient ends.
 
 ## Type, shape and motion
 
-- **Fonts**: `font-heading` (Orbitron), `font-sans` (Inter).
+- **Fonts**: `font-heading` (Orbitron), `font-sans` (Inter). The main heading (`h1`) is in capitals. Prices, phone numbers, quantities and statistics always use `font-sans`; a number that is just part of a heading keeps the heading typeface.
 - **Sizes**: body 1rem (16px); small 0.875rem; smallest 0.75rem (12px), for badges only. Headings scale with the screen through `clamp()`. The root size is never changed.
 - **Corners**: `--radius` 0.625rem and its steps.
 - **Motion**: `--duration-fast` 150ms, `--duration-base` 250ms, `--duration-reveal` 500ms; `--ease-out`.
