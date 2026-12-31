@@ -86,7 +86,7 @@
 
 ## Phase 8: Polish and cross-cutting
 
-- [ ] T035 [P] Write `e2e/performance.spec.ts` (research R12) and meet its limits on `/`, `/contact` and `/design/frame` (SC-005), also when the typeface is slow or fails to load, and on `/` while the sparkle runs; with it running, `/` has no more long tasks in 3 seconds than with it paused (SC-010)
+- [ ] T035 [P] Write `e2e/performance.spec.ts` (research R12) and meet its limits on `/`, `/contact` and `/design/frame` (SC-005), also when the typeface is slow or fails to load, and on `/` while the sparkle runs; with it running, `/` has no more long tasks in 3 seconds than with it paused, its start-up included (SC-010)
 - [ ] T036 Compare the new screens with the old ones at 1440, 768 and 390 pixels wide, and record a result and place for every row in the "Keep" and "Faults" tables of `specs/002-design-system-and-shell/legacy-parity.md`; fix every row not met (FR-022, SC-009)
 - [ ] T037 [P] Update `docs/rebuild/backlog.md` (what 002 leaves for 003 to 007, 011, 017 and 018), `.claude/agents/ui-builder.md` (the token and shell contracts, and `e2e/support/pages.ts` instead of `PUBLIC_PAGES`), and `README.md` (the reference page)
 - [ ] T038 Run quickstart.md from start to finish, including the real-settings check against the local stack and `/design` being off without the switch
@@ -120,7 +120,7 @@ execution-plan.md says for each file what is taken over.
 
 ### Sparkle
 
-- [x] T050 [P] [US2] Write failing Playwright tests in `e2e/sparkle.spec.ts` on `/design/sparkle` (FR-023, SC-010): it loads after the `load` event; while it runs it draws at least once and at most 31 times in each second, on any machine; it adds no long task, compared with the same page paused, and a press is answered within 200 milliseconds; stops when paused, off screen and in a hidden tab, and goes on afterwards; the button is named, 44 pixels and works by keyboard; pointer and scroll shift it, not while paused; under reduced motion the still dots, no button, and the canvas script is never requested; still dots without WebGL2; no endless movement and no dead button without scripts; the button also stops and resumes the breathing title and the cue, and works on a page without the sparkle; a lost drawing context comes back; no console errors
+- [x] T050 [P] [US2] Write failing Playwright tests in `e2e/sparkle.spec.ts` on `/design/sparkle` (FR-023, SC-010): it loads after the `load` event; while it runs it draws at least once and at most 31 times in each second, on any machine; a picture costs under 12.5 milliseconds of the processor (long tasks are counted by T035), and a press is answered within 200 milliseconds; stops when paused, off screen and in a hidden tab, and goes on afterwards; the button is named, 44 pixels and works by keyboard; pointer and scroll shift it, not while paused; under reduced motion the still dots, no button, and the canvas script is never requested; still dots without WebGL2; no endless movement and no dead button without scripts; the button also stops and resumes the breathing title and the cue, and works on a page without the sparkle; a lost drawing context comes back; no console errors
 - [ ] T051 [US2] Implement `components/effects/pause-effects.tsx`, `components/effects/sparkle-scene.tsx` and `components/effects/sparkles.ts`, shown with the other endless presets on `app/design/sparkle/page.tsx` (research R13)
 
 ### Blocks, motion set and style guide
@@ -131,8 +131,8 @@ execution-plan.md says for each file what is taken over.
 ### Checks
 
 - [ ] T054 [P] [US3] Repair the suites of Phase 5: in `e2e/accessibility.spec.ts` the exceptions for gradient text also check full opacity and an allowed gradient, know the new utilities and no longer the stage; in `e2e/support/overlays.ts` a toast cannot close by itself while it is checked; in `e2e/motion.spec.ts` the new rule (position, size and opacity; colours of text, edges and fills up to 0.3 seconds; endless movement only with a pause button) nothing growing under reduced motion, and the cases for scroll-linked reveals replaced by `Reveal`. Show for each change that it can fail
-- [ ] T055 [P] Write a failing Vitest test in `tests/repo/editor-settings.test.ts` (FR-027): `.vscode/settings.json` and `.vscode/extensions.json` parse, git ignores neither, and both name the Prettier formatter
-- [ ] T056 Add `.vscode/settings.json` and `.vscode/extensions.json`, and allow the first in `.gitignore`
+- [x] T055 [P] Write a failing Vitest test in `tests/repo/editor-settings.test.ts` (FR-027): `.vscode/settings.json` and `.vscode/extensions.json` parse, git ignores neither, and both name the Prettier formatter
+- [x] T056 Add `.vscode/settings.json` and `.vscode/extensions.json`, and allow the first in `.gitignore`
 
 ### Joining
 
