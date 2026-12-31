@@ -51,6 +51,10 @@ Removed: `brand-deep`, `primary-from`, `primary-to`, `heading-from`, `heading-to
   only on large text by the WCAG meaning: 24 pixels or more, or bold (700 or more) from 18.66 pixels.
 - **Haze:** `glow` is at least as bright as the three glows added at full strength (calculated from the colours and
   10%). So the haze is painted once per page, and a tinted panel stands on `card`, not on the haze.
+- **Second haze, home hero only,** as in the original: the hero carries `haze` once more. The three centres lie far apart,
+  so the brightest real spot of both layers is about `#00301a`, not two times `glow`: `muted-foreground` keeps 5.8:1 and
+  the purple end 3.4:1. `e2e/home.spec.ts` measures the brightest painted spot of the hero at 390 and 1440 pixels and
+  requires 4.5:1 for `muted-foreground` and 3:1 for the gradient ends on it.
 - **Glow behind gradient letters:** green light directly behind a letter leaves the cyan end at 3:1 only up to 39%
   strength on black and 24% on `glow`. Therefore:
   - with no gap, a glow behind gradient text has at most **20%** strength, all its shadows added together;
