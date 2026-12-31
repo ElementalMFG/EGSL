@@ -1,6 +1,6 @@
 # EG Sound & Lighting — AI Development System & Rebuild Plan
 
-_Revision 3 · 2026-12-24 · Status: D1, D2, D4 accepted; D3 and D5 superseded by ADR 0002; deps tool superseded by ADR 0003 (Dependabot). Owner inputs in §10: O3 (logo/photos) and O11 (social) answered by `docs/rebuild/business-facts.md`; the rest open and tracked in the backlog's Owner decisions table_
+_Revision 3 · 2026-12-24 · Status: D1, D2, D4 accepted; D3 and D5 superseded by ADR 0002; deps tool superseded by ADR 0003 (Dependabot). Owner inputs in §10: O3 (logo/photos) and O11 (social) answered by `docs/rebuild/business-facts.md`; O10 (prices in git) answered 2026-12-24: yes; the rest open and tracked in the backlog's Owner decisions table_
 
 > **Revision 3 (2026-12-23, owner direction).** The rebuild covers **all** legacy functionality, uses the
 > latest stack at every layer, and runs on **Spec Kit (what) + Superpowers (how)**. Where this document
@@ -617,6 +617,6 @@ The "Needed by" phases are from revision 2; the backlog's **Owner decisions need
 | O7  | Rental agreement, terms and privacy text (lawyer-reviewed recommended)                                                  | Phase 4                             |
 | O8  | Sales tax on rentals in your state; any tax-exempt customers                                                            | Phase 3.6                           |
 | O9  | Which admins exist (emails), and who gets lead/booking alerts                                                           | Phase 3.4                           |
-| O10 | Is pricing OK to publish in a public repo, or kept out of git?                                                          | Phase 2                             |
+| O10 | ~~Is pricing OK to publish in a public repo, or kept out of git?~~ **Answered 2026-12-24: yes, prices may be public**   | Phase 2                             |
 | O11 | Merch store URL; social links; Void/partner wording you're allowed to use                                               | Phase 3.1                           |
 | O12 | Claims you can substantiate (e.g. the "TÜV certified" text on today's structures page)                                  | Phase 3.1                           |
