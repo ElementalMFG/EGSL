@@ -74,7 +74,7 @@
 **Independent test**: a wrong address and the three pages under `/design/faults/` behave as US4 describes, in all three engines.
 
 - [x] T031 [P] [US4] Write failing Playwright tests in `e2e/errors.spec.ts` for US4 scenarios 1 to 5: status 404 inside the frame with links home and to contact; a failed section leaves the rest working; "Try again" works; a failed page keeps the header and footer; a failed frame shows a branded page that reloads; no technical details, only a reference code; the haze on every error page, and their pictures (FR-007, FR-026); no debug or status information on any page
-- [ ] T032 [US4] Implement `components/blocks/section-boundary.tsx`, `app/(site)/error.tsx`, `app/not-found.tsx` and `app/global-error.tsx` (research R7), and the fault pages `app/design/faults/{section,page,frame}/page.tsx`
+- [x] T032 [US4] Implement `components/blocks/section-boundary.tsx`, `app/(site)/error.tsx`, `app/not-found.tsx` and `app/global-error.tsx` (research R7), and the fault pages `app/design/faults/{section,page,frame}/page.tsx`
 
 ## Phase 7: User Story 5 - The admin area has its own frame (P3)
 
