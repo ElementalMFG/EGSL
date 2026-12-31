@@ -1,8 +1,11 @@
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { buildSeed, EMPTY_SEED } from '@/scripts/inventory/build-seed'
+import { buildSeed, CATEGORIES, EMPTY_SEED } from '@/scripts/inventory/build-seed'
 import { COLUMNS, formatCsv, parseCsv } from '@/scripts/inventory/csv'
 
 // 001 Task 9 (T020, T021, T022): the approved file becomes the inventory seed
@@ -211,5 +214,96 @@ describe('060_seed_idempotency.test.sql', () => {
     const inlined = /^-- >>> approved\.sample\.sql\n([\s\S]*?)^-- <<< approved\.sample\.sql$/m.exec(test)
 
     expect(inlined?.[1]).toBe(SQL)
+  })
+})
+
+/** The slugs that supabase/seed/15-categories.sql inserts. */
+function seededSlugs(sql: string): string[] {
+  const rows = sql.replace(/^\s*--.*$/gm, '').matchAll(/\(\s*'([^']+)',\s*'[^']*',\s*[0-9]+\s*\)/g)
+  const slugs = [...rows].map(([, slug = '']) => slug)
+  if (slugs.length === 0) throw new Error('found no category slugs')
+  return slugs
+}
+
+describe('buildSeed item rules', () => {
+  it('rejects a repair flag on a pooled item, naming the column and the row', () => {
+    const message = errorFor(withCells(SPEAKER, { flags: 'repair' }))
+
+    expect(message).toContain('flags')
+    expect(message).toContain(SPEAKER)
+  })
+
+  it('trims a name', () => {
+    expect(buildSeed(withCells(CONSOLE, { name: '  Sample console \t' }))).toBe(SQL)
+  })
+
+  it('rejects a name that is empty after trimming', () => {
+    const message = errorFor(withCells(CONSOLE, { name: '   ' }))
+
+    expect(message).toContain('name')
+    expect(message).toContain(CONSOLE)
+  })
+
+  it('accepts 999 units of a serialized item and rejects 1000', () => {
+    expect(buildSeed(withCells(CONSOLE, { quantity: '999' }))).toContain("'SAMPLE-MIXERS-CONSOLE-999'")
+    const message = errorFor(withCells(CONSOLE, { quantity: '1000' }))
+
+    expect(message).toContain('quantity')
+    expect(message).toContain(CONSOLE)
+  })
+
+  it('does not cap the quantity of a pooled item', () => {
+    expect(buildSeed(withCells(SPEAKER, { quantity: '1000' }))).toContain("'pooled', 1000,")
+  })
+})
+
+describe('category list', () => {
+  it('matches the slugs of 15-categories.sql', () => {
+    expect([...CATEGORIES]).toEqual(seededSlugs(read('supabase/seed/15-categories.sql')))
+  })
+
+  it('cannot match a file the slugs are not found in', () => {
+    expect(() => seededSlugs('-- nothing here\n')).toThrow('no category slugs')
+  })
+})
+
+describe('build-seed.ts command', () => {
+  const OLD = '-- an earlier seed\n'
+
+  /** Runs the script on a temporary folder whose output file already exists. */
+  function run(input: string | null) {
+    const folder = mkdtempSync(join(tmpdir(), 'eg-build-seed-'))
+    try {
+      const from = join(folder, 'approved.csv')
+      const output = join(folder, 'seed.sql')
+      if (input !== null) writeFileSync(from, input)
+      writeFileSync(output, OLD)
+      const { status, stderr } = spawnSync(
+        process.execPath,
+        [`${ROOT}scripts/inventory/build-seed.ts`, '--input', from, '--output', output],
+        { encoding: 'utf8' },
+      )
+      return { status, stderr, output: readFileSync(output, 'utf8') }
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
+  }
+
+  it('writes the fixture SQL for the sample', () => {
+    expect(run(CSV)).toMatchObject({ status: 0, output: SQL })
+  })
+
+  it('fails and leaves the output unchanged when the given input is missing', () => {
+    const result = run(null)
+
+    expect(result).toMatchObject({ status: 1, output: OLD })
+    expect(result.stderr).toContain('ENOENT')
+  })
+
+  it('fails and leaves the output unchanged when the file is invalid', () => {
+    const result = run(withCells(CONSOLE, { quantity: 'two' }))
+
+    expect(result).toMatchObject({ status: 1, output: OLD })
+    expect(result.stderr).toContain('quantity')
   })
 })

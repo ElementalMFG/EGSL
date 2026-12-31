@@ -16,8 +16,8 @@ export const EMPTY_SEED = `${HEADER}
 `
 
 // The slugs of supabase/seed/15-categories.sql. The upsert joins on them, so an unknown one would
-// drop its row without an error.
-const CATEGORIES = [
+// drop its row without an error. A test keeps the two lists equal.
+export const CATEGORIES = [
   'audio',
   'mixers',
   'microphones',
@@ -48,6 +48,9 @@ const FLAGS = [
 
 /** The largest `int`, the type of `pool_quantity`. */
 const MAX_QUANTITY = 2_147_483_647
+
+/** Each unit of a serialized item is one row of the seed. */
+const MAX_UNITS = 999
 
 type Item = {
   importKey: string
@@ -89,12 +92,20 @@ function readItem(cells: Record<(typeof COLUMNS)[number], string>, line: number)
   if (flags.includes('split-mismatch')) fail('flags', 'still has split-mismatch')
 
   // Control characters include line breaks; U+FFFD marks a file that was not saved as UTF-8.
-  const { name } = cells
-  if (name.trim() === '' || /[\p{Cc}\uFFFD]/u.test(name)) invalid('name')
+  const name = cells.name.trim()
+  if (name === '' || /[\p{Cc}\uFFFD]/u.test(name)) invalid('name')
 
   const isPackage = flags.includes('package')
   const quantity = optional('quantity', MAX_QUANTITY)
   if (quantity === null && !isPackage) fail('quantity', 'is empty on a row that is not a package')
+
+  const tracking = oneOf('tracking', ['serialized', 'pooled'])
+  if (tracking === 'serialized' && quantity !== null && quantity > MAX_UNITS) {
+    fail('quantity', `is over ${MAX_UNITS} on a serialized item`)
+  }
+  // Only units have a repair status, so a pooled item would be seeded as bookable.
+  const repair = flags.includes('repair')
+  if (repair && tracking === 'pooled') fail('flags', 'has repair on a pooled item')
 
   const priceCents = optional('price_cents', Number.MAX_SAFE_INTEGER)
   const pricePeriod = cells.price_period === '' ? null : oneOf('price_period', ['day'])
@@ -115,10 +126,10 @@ function readItem(cells: Record<(typeof COLUMNS)[number], string>, line: number)
     quantity,
     priceCents,
     pricePeriod,
-    tracking: oneOf('tracking', ['serialized', 'pooled']),
+    tracking,
     bookingMode: oneOf('booking_mode', ['self_serve', 'quote_only']),
     needsPhoto: needsPhoto === 'true',
-    repair: flags.includes('repair'),
+    repair,
     isPackage,
   }
 }
