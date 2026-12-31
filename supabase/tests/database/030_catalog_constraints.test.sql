@@ -291,14 +291,12 @@ select ok(
   from unnest(array['anon', 'authenticated', 'service_role']) as r,
        unnest(array['equipment_categories', 'equipment', 'equipment_units', 'kits', 'kit_items']) as t;
 
--- anon select on equipment_units may or may not be granted: RLS returns it no rows either way.
+-- anon has no privilege at all on equipment_units.
 select results_eq(
   format($$ select a.grantee::regrole::text collate "default", a.privilege_type::text collate "default"
               from pg_class c, aclexplode(c.relacl) a
              where c.oid = 'public.%1$I'::regclass
                and a.grantee in (0, 'anon'::regrole, 'authenticated'::regrole, 'service_role'::regrole)
-               and not (%1$L = 'equipment_units' and a.grantee = 'anon'::regrole
-                        and a.privilege_type = 'SELECT')
              order by a.grantee::regrole::text collate "C", a.privilege_type::text collate "C" $$, t),
   format($$ select g collate "default", p collate "default" from (values
               ('anon', 'SELECT'),

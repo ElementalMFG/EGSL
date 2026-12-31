@@ -1,0 +1,60 @@
+-- What the API roles may do in the public schema, beyond row-level security. Supabase's default
+-- privileges grant them everything on each new object, so a migration that forgets to revoke fails
+-- here. A function meant for an API role must be added to the allowlist below.
+begin;
+select plan(4);
+
+create temp table allowed_functions (api_role text, func text);
+insert into allowed_functions values
+  ('anon', 'is_admin()'),
+  ('authenticated', 'is_admin()'),
+  ('authenticated', 'launch_readiness()'),
+  ('service_role', 'grant_admin(text)');
+
+-- Privileges reached through PUBLIC count too. Functions that belong to an extension are ignored.
+create function pg_temp.unlisted_functions() returns table (api_role text, func text)
+language sql as $f$
+  select r.name, f.signature
+    from unnest(array['anon', 'authenticated', 'service_role']) as r(name),
+         (select p.oid, format('%s(%s)', p.proname, oidvectortypes(p.proargtypes)) as signature
+            from pg_proc p
+           where p.pronamespace = 'public'::regnamespace
+             and not exists (select 1 from pg_depend d
+                              where d.classid = 'pg_proc'::regclass and d.objid = p.oid
+                                and d.deptype = 'e')) as f
+   where has_function_privilege(r.name, f.oid, 'execute')
+     and not exists (select 1 from allowed_functions a
+                      where a.api_role = r.name and a.func = f.signature)
+$f$;
+
+create function pg_temp.truncatable_tables() returns table (api_role text, tbl text)
+language sql as $f$
+  select r.name, c.relname::text
+    from unnest(array['anon', 'authenticated', 'service_role']) as r(name), pg_class c
+   where c.relnamespace = 'public'::regnamespace
+     and c.relkind in ('r', 'p', 'f')
+     and has_table_privilege(r.name, c.oid, 'truncate')
+$f$;
+
+select is_empty('select * from pg_temp.unlisted_functions()',
+  'API roles can execute only the allowlisted public functions');
+select is_empty('select * from pg_temp.truncatable_tables()',
+  'API roles cannot truncate any public table');
+
+-- The two checks above do catch objects left with the default privileges.
+create function public.zz001_probe(n int) returns int language sql as 'select n';
+create table public.zz001_probe (id int);
+
+select results_eq(
+  'select * from pg_temp.unlisted_functions() order by 1',
+  $$ values ('anon', 'zz001_probe(integer)'), ('authenticated', 'zz001_probe(integer)'),
+            ('service_role', 'zz001_probe(integer)') $$,
+  'a new function with default privileges is caught for every API role');
+select results_eq(
+  'select * from pg_temp.truncatable_tables() order by 1',
+  $$ values ('anon', 'zz001_probe'), ('authenticated', 'zz001_probe'),
+            ('service_role', 'zz001_probe') $$,
+  'a new table with default privileges is caught for every API role');
+
+select * from finish();
+rollback;
