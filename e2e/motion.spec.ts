@@ -128,7 +128,7 @@ const controlsOf = (page: Page) =>
   )
 
 /** Everything a visitor does without leaving the page: scrolling, pointing and moving the focus. */
-async function useThePage(page: Page, isMobile: boolean) {
+async function tryThePage(page: Page, isMobile: boolean) {
   const height = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
   for (const share of [0, 0.02, 0.25, 0.5, 0.75, 1, 0]) {
     await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), height * share)
@@ -212,8 +212,9 @@ async function keepsChanging(page: Page): Promise<boolean> {
   const first = await look()
   const end = Date.now() + WATCH
   // Only a difference that was seen counts, so a slow machine takes longer but does not judge otherwise.
-  for (let more = 0; more < 2 || Date.now() < end; more++) {
-    await page.waitForTimeout(300)
+  for (let more = 0; more < 3 || Date.now() < end; more++) {
+    // Uneven rests, or what flips to and fro could be in the same place in every picture.
+    await page.waitForTimeout(200 + ((more * 170) % 500))
     if (!(await look()).equals(first)) return true
   }
   return false
@@ -234,6 +235,12 @@ async function unstoppable(page: Page, mustMove = false): Promise<string[]> {
   if ((await pauseButton(page).count()) !== 1) return before
   await pauseButton(page).click()
   return moving(page)
+}
+
+/** The same after everything a visitor does: a script may wait for the first scroll, focus or pointer. */
+async function changesAfterUse(page: Page, isMobile: boolean): Promise<boolean> {
+  await tryThePage(page, isMobile)
+  return keepsChanging(page)
 }
 
 /** Text that is on the page but see-through. The halo of a title is a copy, hidden from screen readers. */
@@ -405,7 +412,7 @@ test.describe('for everyone', () => {
       test.setTimeout(60_000)
       await watchMotion(page)
       await visit(page, path)
-      await useThePage(page, isMobile)
+      await tryThePage(page, isMobile)
       await expectOnlyAllowed(page)
     })
 
@@ -498,13 +505,14 @@ test.describe('with reduced motion', () => {
       await watchMotion(page)
       await visit(page, path)
       expect.soft(await fadedText(page), 'text that is not there yet').toEqual([])
-      await useThePage(page, isMobile)
+      await tryThePage(page, isMobile)
       expect.soft(await movements(page)).toEqual([])
     })
 
-    test(`${path} has nothing that a script moves`, async ({ page }) => {
+    test(`${path} has nothing that a script moves, also after it is used`, async ({ page, isMobile }) => {
+      test.setTimeout(60_000)
       await visit(page, path)
-      expect(await keepsChanging(page)).toBe(false)
+      expect(await changesAfterUse(page, isMobile)).toBe(false)
     })
 
     test(`${path} neither moves nor grows when pointed at, pressed or focused`, async ({
@@ -728,7 +736,7 @@ test.describe('the check itself', () => {
   test('names a picture that steps on now and then, and has time for a still one on a slow machine', async ({
     page,
   }) => {
-    // Its slow pictures alone take 15 seconds.
+    // Its slow pictures alone take about 15 seconds.
     test.setTimeout(60_000)
     await visit(page, '/contact')
     const quick = page.screenshot.bind(page)
@@ -744,9 +752,36 @@ test.describe('the check itself', () => {
         '<div id="box" style="width:9px;height:9px;background:red"></div>',
       )
       const box = document.querySelector<HTMLElement>('#box')!
-      setInterval(() => (box.style.marginLeft = box.style.marginLeft ? '' : '40px'), 2_000)
+      let steps = 0
+      setInterval(() => (box.style.marginLeft = `${++steps * 10}px`), 2_000)
     })
     expect(await keepsChanging(page), 'a box that steps every 2 seconds').toBe(true)
+  })
+
+  test('names a picture that flips to and fro in step with the pictures taken of it', async ({ page }) => {
+    await visit(page, '/contact')
+    await page.locator('h1').evaluate((heading) => {
+      heading.insertAdjacentHTML(
+        'afterend',
+        '<div id="box" style="width:9px;height:9px;background:red"></div>',
+      )
+    })
+    // The time is counted, not taken from the clock, so a loaded machine cannot bring the two out of step. A
+    // picture takes 700 ms and the box flips every 500, so with steady rests of 300 ms all would look alike.
+    let time = 0
+    const [quick, rest] = [page.screenshot.bind(page), page.waitForTimeout.bind(page)]
+    page.waitForTimeout = async (span) => {
+      time += span
+      await rest(span / 10)
+    }
+    page.screenshot = async (options) => {
+      time += 700
+      await page
+        .locator('#box')
+        .evaluate((box, left) => (box.style.marginLeft = left), time % 1_000 < 500 ? '40px' : '0px')
+      return quick(options)
+    }
+    expect(await keepsChanging(page)).toBe(true)
   })
 
   test('names text that is see-through, but not the halo of a title', async ({ page }) => {
@@ -762,6 +797,22 @@ test.describe('the check itself', () => {
 
   test.describe('with reduced motion', () => {
     test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
+    test('names movement that a script starts at the first scroll', async ({ page, isMobile }) => {
+      test.setTimeout(60_000)
+      await visit(page, '/contact')
+      await page.locator('h1').evaluate((heading) => {
+        heading.insertAdjacentHTML(
+          'afterend',
+          '<div id="box" style="width:9px;height:9px;background:red"></div>',
+        )
+        const box = document.querySelector<HTMLElement>('#box')!
+        let steps = 0
+        const move = () => setInterval(() => (box.style.marginLeft = `${++steps * 5}px`), 500)
+        window.addEventListener('scroll', move, { once: true })
+      })
+      expect(await changesAfterUse(page, isMobile)).toBe(true)
+    })
 
     test('names what still grows, moves or is pushed down', async ({ page, isMobile }) => {
       test.skip(isMobile, 'a phone has no pointer')
