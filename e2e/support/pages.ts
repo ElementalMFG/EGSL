@@ -8,4 +8,7 @@ export const PAGES: readonly { path: string; reference: boolean }[] = [
   { path: '/design/frame/filled', reference: true },
   { path: '/design/sign-in', reference: true },
   { path: '/design/sparkle', reference: true },
+  // The third, /design/faults/frame, has no header or footer: e2e/errors.spec.ts checks it.
+  { path: '/design/faults/section', reference: true },
+  { path: '/design/faults/page', reference: true },
 ]

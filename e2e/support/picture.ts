@@ -5,8 +5,8 @@ import { expect, test, type Page } from '@playwright/test'
 const LOOK = { animations: 'disabled', caret: 'hide', scale: 'css' } as const
 
 /**
- * Compares the page with its approved picture, as pictures.spec.ts does, which can use this once the error
- * pages are in PAGES: it also evens out the reference code, a hash that changes with the build.
+ * Compares the page with its approved picture. It evens out the year in the footer and the reference code of
+ * an error, a hash that changes with the build.
  */
 export async function expectApproved(page: Page, name: string, fullPage: boolean) {
   const fonts = await page.evaluate(async () => {

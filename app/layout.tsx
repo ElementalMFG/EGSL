@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter } from 'next/font/google'
+import { inter } from './fonts'
 import './globals.css'
-
-const inter = Inter({ variable: '--font-inter', subsets: ['latin'] })
 
 export const metadata: Metadata = {
   title: { template: '%s | E.G. Sound & Lighting', default: 'E.G. Sound & Lighting' },
