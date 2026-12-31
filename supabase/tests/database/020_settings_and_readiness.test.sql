@@ -2,7 +2,7 @@
 -- The seed assertions need `supabase db reset` (supabase/seed/10-settings.sql); every other row is
 -- created here (zz020 keys). Users: ...2001 is an admin member, ...2002 is not.
 begin;
-select plan(92);
+select plan(106);
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-000000002001', 'member-020@example.com'),
@@ -26,6 +26,15 @@ select is(
   pg_get_function_result(to_regprocedure('public.launch_readiness()')),
   'TABLE(item text, reason text)',
   'launch_readiness returns table(item text, reason text)');
+
+select results_eq(
+  $$ select pg_get_function_result(p.oid), l.lanname::text collate "default", p.prosecdef,
+            p.provolatile::text collate "default",
+            array_to_string(p.proconfig, ',') collate "default"
+       from pg_proc p join pg_language l on l.oid = p.prolang
+      where p.oid = to_regprocedure('public.public_settings()') $$,
+  $$ values ('TABLE(key text, value jsonb)', 'sql', true, 's', 'search_path=""') $$,
+  'public_settings returns only key and value, as a stable definer function with no search path');
 
 -- Seed -------------------------------------------------------------------------------------------
 -- Checked before this file adds any row of its own.
@@ -201,6 +210,21 @@ select throws_ok(
   $$ update public.business_settings set value = '"TODO(owner)"' where key = 'zz020.flip' $$,
   '23514', null, 'putting the placeholder back into a set setting is refused');
 
+-- Nor any text that starts with the placeholder, or an empty list or object.
+select throws_ok(
+  format($$ insert into public.business_settings (key, value, status)
+            values (%L, %L, 'set') $$, 'zz020.unfilled_' || n, v),
+  '23514', null, format('a set setting with value %s is refused as not filled in', v))
+  from unnest(array['"TODO(owner): ask about this"', '" \n\u00a0TODO(owner)"', '"todo(Owner) later"',
+                    '[]', '{}']) with ordinality as b(v, n);
+select throws_ok(
+  $$ update public.business_settings set value = '"TODO(owner): later"' where key = 'zz020.flip' $$,
+  '23514', null, 'changing a set setting to a placeholder with a note is refused');
+select lives_ok(
+  $$ insert into public.business_settings (key, value, status) values
+       ('zz020.todo_word', '"Todo lists for owners"', 'set'), ('zz020.list', '["a"]', 'set') $$,
+  'other text that starts with "todo" and a filled list are accepted');
+
 -- Blank text is not a value.
 select throws_ok(
   format($$ insert into public.business_settings (key, value, status)
@@ -224,8 +248,7 @@ select results_eq(
       where c.oid = 'public.business_settings'::regclass
         and a.grantee in (0, 'anon'::regrole, 'authenticated'::regrole, 'service_role'::regrole)
       order by a.grantee::regrole::text collate "C", a.privilege_type::text collate "C" $$,
-  $$ values ('anon', 'SELECT'),
-            ('authenticated', 'DELETE'), ('authenticated', 'INSERT'),
+  $$ values ('authenticated', 'DELETE'), ('authenticated', 'INSERT'),
             ('authenticated', 'SELECT'), ('authenticated', 'UPDATE'),
             ('service_role', 'SELECT') $$,
   'API-role grants on business_settings are exactly those listed (no truncate)');
@@ -270,6 +293,12 @@ select
   (select array_agg(key order by key collate "C") from public.business_settings) as all_keys;
 grant select on expected to anon, authenticated;
 
+-- What public_settings() must return.
+create temp table public_rows as
+select key, value from public.business_settings
+ where key = any((select public_keys from expected)::text[]);
+grant select on public_rows to anon, authenticated;
+
 -- 'refused' means 42501 or zero rows affected.
 create function pg_temp.outcome(statement text) returns text
 language plpgsql as $f$
@@ -310,8 +339,12 @@ create temp table before_writes as select pg_temp.snapshot() as state;
 -- anon
 set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
-select is(pg_temp.seen(), (select public_keys from expected),
-  'anon reads only public settings that are set');
+select throws_ok('select key from public.business_settings', '42501', null,
+  'anon cannot read the settings table');
+select results_eq(
+  'select key, value from public.public_settings() order by key collate "C"',
+  'select key, value from public_rows order by key collate "C"',
+  'anon gets exactly the public set keys and values from public_settings');
 select is(pg_temp.outcome(statement), 'refused', 'anon cannot ' || what)
   from writes order by n;
 select throws_ok('select * from public.launch_readiness()', '42501', null,
@@ -323,8 +356,12 @@ select is(pg_temp.snapshot(), (select state from before_writes), 'anon changed n
 set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-4000-8000-000000002002","role":"authenticated","aal":"aal2"}', true);
-select is(pg_temp.seen(), (select public_keys from expected),
-  'a non-admin reads only public settings that are set');
+select is_empty('select key from public.business_settings',
+  'a non-admin sees no row of the settings table');
+select results_eq(
+  'select key, value from public.public_settings() order by key collate "C"',
+  'select key, value from public_rows order by key collate "C"',
+  'a non-admin gets exactly the public set keys and values from public_settings');
 select is(pg_temp.outcome(statement), 'refused', 'a non-admin cannot ' || what)
   from writes order by n;
 select throws_ok('select * from public.launch_readiness()', '42501',
@@ -337,8 +374,8 @@ select is(pg_temp.snapshot(), (select state from before_writes), 'the non-admin 
 set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-4000-8000-000000002001","role":"authenticated","aal":"aal1"}', true);
-select is(pg_temp.seen(), (select public_keys from expected),
-  'an aal1 admin reads only public settings that are set');
+select is_empty('select key from public.business_settings',
+  'an aal1 admin sees no row of the settings table');
 select is(pg_temp.outcome(statement), 'refused', 'an aal1 admin cannot ' || what)
   from writes order by n;
 select throws_ok('select * from public.launch_readiness()', '42501',
@@ -403,6 +440,33 @@ select is(
   pg_temp.outcome($$ update public.business_settings set value = '"zz020 name"'
                       where key = 'business.name' $$),
   'wrote 1', 'an aal2 admin can edit a seeded value');
+reset role;
+
+-- The edited rows now hold the admin's id, which the public must not reach. The admin writes above
+-- also published zz020.hidden, added zz020.written and deleted zz020.public_set.
+update public_rows set value = '"zz020 name"' where key = 'business.name';
+delete from public_rows where key = 'zz020.public_set';
+insert into public_rows values ('zz020.hidden', '"b"'), ('zz020.written', '"w"');
+
+set local role anon;
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+select results_eq(
+  'select key, value from public.public_settings() order by key collate "C"',
+  'select key, value from public_rows order by key collate "C"',
+  'after an admin edit, anon gets the new public values');
+select throws_ok('select updated_by from public.business_settings', '42501', null,
+  'after an admin edit, anon cannot read who made it');
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000002002","role":"authenticated","aal":"aal2"}', true);
+select results_eq(
+  'select key, value from public.public_settings() order by key collate "C"',
+  'select key, value from public_rows order by key collate "C"',
+  'after an admin edit, a non-admin gets the new public values');
+select is_empty('select updated_by from public.business_settings',
+  'after an admin edit, a non-admin cannot read who made it');
 reset role;
 select set_config('request.jwt.claims', '', true);
 

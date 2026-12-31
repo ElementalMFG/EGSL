@@ -4,7 +4,10 @@
 | ------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `public.is_admin()`                   | anyone (`anon`, `authenticated`) | boolean: true only if the JWT has `aal = aal2` and `auth.uid()` is in `admin_users` | none                                                                                                                                            |
 | `public.grant_admin(user_email text)` | `service_role` only              | the user's id; idempotent                                                           | `no auth user with that email`; `more than one auth user with that email` (an SSO account can share one); `that email address is not confirmed` |
+| `public.public_settings()`            | anyone (`anon`, `authenticated`) | rows `(key, value)`: the settings that are public and set                           | none                                                                                                                                            |
 | `public.launch_readiness()`           | admins, signed in with MFA       | rows `(item, reason)`; no rows means ready                                          | `42501` for anyone else                                                                                                                         |
+
+`public_settings()` is the only public read path for settings. `business_settings` itself is for admins, because `updated_by` holds an admin's user id.
 
 `launch_readiness()` reasons:
 

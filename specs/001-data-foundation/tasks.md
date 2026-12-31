@@ -70,7 +70,7 @@
 
 - [x] T024 [P] [US3] Write failing pgTAP in `supabase/tests/database/020_settings_and_readiness.test.sql`:
   - the key format check rejects bad keys
-  - anon sees only public `set` rows; non-admins can't write; admins (aal2) can
+  - anon and non-admins get only public `set` keys and values, through `public_settings()`, and cannot read the table; non-admins can't write; admins (aal2) can
   - changes are audited and `updated_by` is set
   - every seeded key in data-model.md exists with its status and `is_public`
   - `launch_readiness()` lists the `todo_owner` keys and `inventory / not approved`, reports required keys with no row as `missing`, and refuses non-admins with `42501`

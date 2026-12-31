@@ -7,8 +7,10 @@ select plan(4);
 create temp table allowed_functions (api_role text, func text);
 insert into allowed_functions values
   ('anon', 'is_admin()'),
+  ('anon', 'public_settings()'),
   ('authenticated', 'is_admin()'),
   ('authenticated', 'launch_readiness()'),
+  ('authenticated', 'public_settings()'),
   ('service_role', 'grant_admin(text)');
 
 -- Privileges reached through PUBLIC count too. Functions that belong to an extension are ignored.

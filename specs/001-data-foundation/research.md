@@ -40,7 +40,7 @@ Each entry: Decision · Rationale · Alternatives considered.
 
 ## R7. Settings shape and "TODO(owner)"
 
-- **Decision:** one `business_settings` table keyed by a dotted key (`contact.phone`, `hours.weekly`, `alerts.recipients` …) with a `jsonb` value, an `is_public` flag and a `status` of `set` or `todo_owner`. `launch_readiness()` returns every `todo_owner` key, every required key with no row, and "inventory not approved" when no approved inventory is seeded. It raises an error for anyone but an admin, because no rows means ready.
+- **Decision:** one `business_settings` table keyed by a dotted key (`contact.phone`, `hours.weekly`, `alerts.recipients` …) with a `jsonb` value, an `is_public` flag and a `status` of `set` or `todo_owner`. The public reads the settings that are public and set through `public_settings()`, which returns only the key and the value; only admins read the table, because it records who edited each row. `launch_readiness()` returns every `todo_owner` key, every required key with no row, and "inventory not approved" when no approved inventory is seeded. It raises an error for anyone but an admin, because no rows means ready.
 - **Rationale:** FR-012/FR-013; a readiness function gives 018 one place to check.
 - **Alternatives:** a wide single-row table (a migration for every new setting); config files (not editable by the owner, against R-152).
 

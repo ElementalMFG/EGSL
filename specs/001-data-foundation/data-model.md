@@ -1,6 +1,6 @@
 # Data model: Data foundation (001)
 
-All tables are in `public`, have RLS enabled, and are audited by `audit_row(<pk columns>)`, except `audit_log` itself. Grants are explicit: `select` on catalog tables and public settings goes to `anon` and `authenticated`; writes go to `authenticated` only where an admin policy allows them; `audit_log` gets no insert, update or delete grant for `anon`, `authenticated` or `service_role`. Supabase's default privileges grant everything, including `truncate` (which RLS does not cover), so each migration first revokes all from `anon`, `authenticated` and `service_role`, then grants what is listed; functions revoke `execute` the same way. Money is `bigint` cents. Timestamps are `timestamptz`, defaulting to `now()`. `updated_at` is maintained by a trigger.
+All tables are in `public`, have RLS enabled, and are audited by `audit_row(<pk columns>)`, except `audit_log` itself. Grants are explicit: `select` on catalog tables goes to `anon` and `authenticated`; the public reads settings only through `public_settings()`; writes go to `authenticated` only where an admin policy allows them; `audit_log` gets no insert, update or delete grant for `anon`, `authenticated` or `service_role`. Supabase's default privileges grant everything, including `truncate` (which RLS does not cover), so each migration first revokes all from `anon`, `authenticated` and `service_role`, then grants what is listed; functions revoke `execute` the same way. Money is `bigint` cents. Timestamps are `timestamptz`, defaulting to `now()`. `updated_at` is maintained by a trigger.
 
 ## admin_users
 
@@ -14,16 +14,16 @@ RLS: select for admins only. No insert, update or delete policies: writes go thr
 
 ## business_settings
 
-| Column                 | Type                   | Rules                                                                                                                  |
-| ---------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| key                    | text PK                | check `key ~ '^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$'`                                                                       |
-| value                  | jsonb                  | not null; `"TODO(owner)"` when status = todo_owner; never `"TODO(owner)"`, JSON `null` or blank text when status = set |
-| status                 | text                   | check in (`set`, `todo_owner`)                                                                                         |
-| is_public              | boolean                | default false                                                                                                          |
-| description            | text                   | what the setting is for                                                                                                |
-| updated_at, updated_by | timestamptz, uuid null | set by the `set_updated_at()` and `set_updated_by()` triggers                                                          |
+| Column                 | Type                   | Rules                                                                                                                                                                                               |
+| ---------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| key                    | text PK                | check `key ~ '^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$'`                                                                                                                                                    |
+| value                  | jsonb                  | not null; `"TODO(owner)"` when status = todo_owner; when status = set, never text that starts with `TODO(owner)` (any letter case, after leading whitespace), JSON `null`, blank text, `[]` or `{}` |
+| status                 | text                   | check in (`set`, `todo_owner`)                                                                                                                                                                      |
+| is_public              | boolean                | default false                                                                                                                                                                                       |
+| description            | text                   | what the setting is for                                                                                                                                                                             |
+| updated_at, updated_by | timestamptz, uuid null | set by the `set_updated_at()` and `set_updated_by()` triggers                                                                                                                                       |
 
-RLS: anyone can select rows where `is_public and status = 'set'`; admins can select, insert, update and delete all rows.
+RLS: admins can select, insert, update and delete all rows; nobody else sees any row, and `anon` has no grant on the table. Everyone else reads the public settings through `public_settings()`, which leaves out `updated_by`, an admin's user id.
 
 Seeded keys (from `docs/rebuild/business-facts.md`):
 
@@ -100,6 +100,7 @@ RLS: admins can select. No other policies; only the `audit_row()` trigger writes
 
 - `is_admin() → boolean`: stable, `security definer set search_path = ''`. Returns true only when the session is MFA-verified (`auth.jwt() ->> 'aal' = 'aal2'`, constitution VII) **and** `exists (select 1 from public.admin_users where user_id = (select auth.uid()))`. Executable by `anon` and `authenticated`, because policies call it.
 - `grant_admin(user_email text) → uuid`: `security definer`; executable by `service_role` only (revoked from public, anon and authenticated). Raises if no auth user has that email, if more than one has it, or if its email is not confirmed (`email_confirmed_at` is null). Idempotent.
+- `public_settings() → table(key text, value jsonb)`: `security definer set search_path = ''`; executable by `anon` and `authenticated`. Returns the rows where `is_public and status = 'set'`, without the other columns.
 - `launch_readiness() → table(item text, reason text)`: admins only; anyone else gets an error with code `42501`, because no rows means ready. Returns each required key (the seeded keys above, listed in the function) that has no row as `missing`, each `todo_owner` setting as `waiting for the owner`, plus `inventory` / `not approved` when no active equipment exists.
 - `audit_row()`: trigger function (`security definer set search_path = ''`). It takes the table's primary-key column names as trigger arguments (e.g. `'user_id'`, `'key'`, `'kit_id','equipment_id'`) and stores them joined with `:` in `record_id`.
 - `set_updated_at()`: trigger function. Sets `updated_at = now()`. A separate `set_updated_by()` trigger, attached only to `business_settings`, sets `updated_by = auth.uid()`.

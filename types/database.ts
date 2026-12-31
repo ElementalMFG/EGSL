@@ -175,6 +175,11 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "item": string,"reason": string
             }[]
+                           },
+"public_settings":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "key": string,"value": Json
+            }[]
                            }
           }
           Enums: {

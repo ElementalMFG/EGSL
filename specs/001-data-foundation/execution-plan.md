@@ -112,10 +112,10 @@
 **Interfaces:**
 
 - Consumes: `is_admin()`, `audit_row()`, `set_updated_at()`, `set_updated_by()`, `equipment`.
-- Produces: `business_settings`; `public.launch_readiness() returns table(item text, reason text)`; seeded category slugs for Task 9.
+- Produces: `business_settings`; `public.launch_readiness() returns table(item text, reason text)`; `public.public_settings() returns table(key text, value jsonb)`; seeded category slugs for Task 9.
 
 - [ ] **Step 1: Failing pgTAP**, committed on its own.
-  - 020: keys `Contact.Phone`, `.phone` and `contact phone` are refused; `anon` sees only `is_public and status = 'set'` rows; a non-admin's insert, update and delete change nothing; an `aal2` admin's update works, sets `updated_by`, and writes one audit row; the seeded keys, statuses and `is_public` flags equal the data-model.md list exactly, and every `todo_owner` value is `"TODO(owner)"`; `launch_readiness()` returns every `todo_owner` key, plus `inventory` / `not approved` once all equipment is retired inside the test; it reports a required key with no row as `missing`; it refuses a non-admin with `42501`, and `anon` cannot execute it; after an admin edit, re-running one seed row's `insert … on conflict (key) do nothing` leaves the edit in place.
+  - 020: keys `Contact.Phone`, `.phone` and `contact phone` are refused; `anon` and a non-admin get only the `is_public and status = 'set'` keys and values, through `public_settings()`, and cannot read the table; a non-admin's insert, update and delete change nothing; an `aal2` admin's update works, sets `updated_by`, and writes one audit row; the seeded keys, statuses and `is_public` flags equal the data-model.md list exactly, and every `todo_owner` value is `"TODO(owner)"`; `launch_readiness()` returns every `todo_owner` key, plus `inventory` / `not approved` once all equipment is retired inside the test; it reports a required key with no row as `missing`; it refuses a non-admin with `42501`, and `anon` cannot execute it; after an admin edit, re-running one seed row's `insert … on conflict (key) do nothing` leaves the edit in place.
   - 015: the table's `(slug, name, sort_order, active)` rows equal the 15 in data-model.md.
 - [ ] **Step 2:** `npx supabase test db`; expect both to fail.
 - [ ] **Step 3:** write the migration per data-model.md. `launch_readiness()` gates on `is_admin()`.
