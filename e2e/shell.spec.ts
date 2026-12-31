@@ -230,6 +230,16 @@ test.describe('scenario 1: the header on a wide screen', () => {
     })
   }
 
+  for (const { width } of [WIDE, PHONE]) {
+    test(`the name of the logo link holds the text it shows, and the name once, at ${width} pixels`, async ({
+      page,
+    }) => {
+      await open(page, '/', { width, height: 844 })
+      // Voice control finds a link by what it shows: on a phone that is only "EG" (WCAG 2.5.3).
+      await expect(logoOf(page)).toHaveAccessibleName('EG E.G. Sound & Lighting home')
+    })
+  }
+
   test('the logo leads home and the contact button to the contact page', async ({ page }) => {
     await open(page, '/', WIDE)
     await contactOf(page).click()
@@ -334,6 +344,43 @@ test.describe('scenario 9: with a sample basket, "Sign In" and "Get Started"', (
       await expect(headerOf(page).getByRole('link', { name })).toHaveCount(0)
     }
   })
+
+  // 011 brings a basket drawer: what a button in the menu opens must not go away together with the menu.
+  for (const { width, where } of [
+    { width: 390, where: 'the header' },
+    { width: 360, where: 'the phone menu' },
+  ]) {
+    test(`what the basket opens from ${where} stays open, works by keyboard and gives the focus back`, async ({
+      page,
+    }) => {
+      await visit(page, FILLED, { width, height: 844 })
+      const inMenu = where === 'the phone menu'
+      if (inMenu) await openMenu(page)
+      const basket = (inMenu ? menuOf(page) : headerOf(page)).getByRole('button', { name: /basket/i })
+      const drawer = page.getByRole('dialog', { name: /basket/i })
+
+      await basket.focus()
+      await page.keyboard.press('Enter')
+      await expect(drawer).toBeVisible()
+      // Longer than a menu takes to close, with everything in it.
+      await page.waitForTimeout(700)
+      await expect(drawer).toBeVisible()
+
+      const inside = () => drawer.evaluate((element) => element.contains(document.activeElement))
+      for (const key of ['Tab', 'Tab', 'Shift+Tab']) {
+        await page.keyboard.press(key)
+        await expect.poll(inside, key).toBe(true)
+      }
+      await page.keyboard.press('Escape')
+      await expect(drawer).toBeHidden()
+      await expect(basket).toBeFocused()
+      if (!inMenu) return
+      await expect(menuOf(page)).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(menuOf(page)).toBeHidden()
+      await expect(menuButton(page)).toBeFocused()
+    })
+  }
 
   test('every drop-down opens inside the window at the narrowest wide menu', async ({ page }) => {
     await visit(page, FILLED, { width: FOLD, height: 844 })

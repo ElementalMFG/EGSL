@@ -86,8 +86,9 @@ export function MobileNav({
     return () => wide.removeEventListener('change', close)
   }, [])
 
-  const closeAfterPress = ({ target }: MouseEvent) => {
-    if (target instanceof Element && target.closest('a, button')) setOpen(false)
+  // A link leads away. A button may have opened something that lives in this menu and would go with it.
+  const closeAfterLink = ({ target }: MouseEvent) => {
+    if (target instanceof Element && target.closest('a')) setOpen(false)
   }
 
   return (
@@ -102,7 +103,7 @@ export function MobileNav({
         </SheetHeader>
         {(accountSlot || basketSlot) && (
           <div
-            onClick={closeAfterPress}
+            onClick={closeAfterLink}
             className={cn(
               'flex flex-wrap items-center gap-2 px-6',
               accountSlot ? 'lg:hidden' : 'min-[390px]:hidden',

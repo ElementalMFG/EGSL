@@ -55,7 +55,7 @@ test('a new phone number and email appear on every page as links, without a new 
   page,
   request,
 }, testInfo) => {
-  test.setTimeout(2 * REFRESH_LIMIT + 60_000)
+  test.setTimeout(3 * REFRESH_LIMIT + 120_000)
 
   // A number of its own for each retry: the site may still show the last one.
   // 14 characters, as a number in the United States is written.
@@ -173,5 +173,42 @@ test('a new phone number and email appear on every page as links, without a new 
       await expect.poll(() => canRead(page, phone), 'after Escape').toBe(false)
       await expect(link).toBeFocused()
     })
+  }
+
+  // Both ways to write a number still fit a phone when the visitor widens the text spacing (WCAG 1.4.12).
+  const long = `+1 ${phone}`
+  for (const number of [phone, long]) {
+    if (number === long) {
+      const longer = await request.put(`${SETTINGS_SERVER}/settings`, { data: { 'contact.phone': long } })
+      expect(longer.status()).toBe(204)
+    }
+    for (const path of ['/contact', FILLED]) {
+      await expect
+        .poll(async () => (await request.get(path)).text(), { timeout: REFRESH_LIMIT, intervals: [2_000] })
+        .toContain(number === long ? call.replace('tel:', 'tel:+1') : call)
+      for (const width of [390, 360]) {
+        for (const spacing of ['normal', 'wider']) {
+          await test.step(`${path} at ${width} pixels with ${number} and ${spacing} spacing`, async () => {
+            await visit(page, path, { width, height: 844 })
+            if (spacing === 'wider') {
+              await page.addStyleTag({
+                content:
+                  '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }',
+              })
+            }
+            const header = page.getByRole('banner')
+            const link = header.getByRole('link', { name: number })
+            const contact = header.getByRole('link', { name: 'Contact us' })
+            const menu = header.getByRole('button', { name: 'Menu' })
+            await expect(menu).toBeInViewport({ ratio: 1 })
+            await expectOneRow(page, [header.getByRole('link', { name: /home$/ }), link, contact, menu])
+            await expectNoSidewaysScroll(page)
+            expect(await canRead(page, number), 'the number as text').toBe(true)
+            const lines = await link.evaluate((element) => element.getBoundingClientRect().height)
+            if (spacing === 'normal' && number === phone) expect(lines, 'on one line').toBeLessThanOrEqual(45)
+          })
+        }
+      }
+    }
   }
 })
