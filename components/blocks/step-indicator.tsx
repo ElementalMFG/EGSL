@@ -1,5 +1,9 @@
 import { cn } from 'cn'
-import { CheckIcon } from 'lucide-react'
+import { CheckIcon, ChevronRightIcon } from 'lucide-react'
+import { ACCENTS } from '@/lib/design/tones'
+
+/** Each step has a colour of its own while it is the current one. What is done is green, with a tick. */
+const COLOURS = [ACCENTS.green, ACCENTS.purple, ACCENTS.orange, ACCENTS.cyan]
 
 /**
  * Where the visitor is in a task of several steps; `current` counts from 1. On a phone the names do not
@@ -23,6 +27,7 @@ export function StepIndicator({
           const number = index + 1
           const isDone = number < current
           const isCurrent = number === current
+          const { text, edge } = isCurrent ? COLOURS[index % COLOURS.length]! : ACCENTS.green
           return (
             <li
               key={step}
@@ -34,15 +39,25 @@ export function StepIndicator({
                 <span
                   className={cn(
                     'flex size-9 shrink-0 items-center justify-center rounded-full border-2 font-semibold tabular-nums sm:size-10',
-                    isDone && 'border-primary bg-primary text-primary-foreground',
-                    isCurrent && 'border-brand bg-card shadow-brand shadow-[0_0_20px]',
-                    !isDone && !isCurrent && 'border-input bg-card text-muted-foreground',
+                    isDone || isCurrent
+                      ? ['border-(--edge) bg-(--edge)/20', edge, text]
+                      : 'border-input bg-card text-muted-foreground',
+                    isCurrent && 'shadow-[0_0_20px_var(--edge)]',
                   )}
                 >
                   {isDone ? <CheckIcon className="size-5" /> : number}
                 </span>
                 {number < steps.length && (
-                  <span className={cn('flex-1 border-t-2 sm:mx-3', isDone && 'border-brand')} />
+                  // A line with an arrowhead, which needs more room than a phone has.
+                  <span
+                    className={cn(
+                      'flex flex-1 items-center sm:mr-1 sm:ml-3',
+                      isDone ? 'text-brand' : 'text-input',
+                    )}
+                  >
+                    <span className="flex-1 border-t-2 border-current" />
+                    <ChevronRightIcon className="-ml-3 size-5 shrink-0 max-sm:hidden" />
+                  </span>
                 )}
               </div>
               <div

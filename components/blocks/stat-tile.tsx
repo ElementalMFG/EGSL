@@ -1,16 +1,9 @@
 import { useId } from 'react'
 import { cn } from 'cn'
 import type { LucideIcon } from 'lucide-react'
+import { ACCENTS, type Accent } from '@/lib/design/tones'
 
-// Text and edge of each accent. Purple text has its own lighter shade.
-const ACCENTS = {
-  green: { text: 'text-neon-green', edge: '[--edge:var(--color-neon-green)]' },
-  cyan: { text: 'text-neon-cyan', edge: '[--edge:var(--color-neon-cyan)]' },
-  purple: { text: 'text-neon-purple-text', edge: '[--edge:var(--color-neon-purple)]' },
-  orange: { text: 'text-neon-orange', edge: '[--edge:var(--color-neon-orange)]' },
-}
-
-/** One number and what it counts, with number, icon and edge in one accent colour. */
+/** One number and what it counts, with icon, number and edge in one accent colour. */
 export function StatTile({
   label,
   value,
@@ -23,7 +16,7 @@ export function StatTile({
   value: string | number
   hint?: string
   icon?: LucideIcon
-  accent?: keyof typeof ACCENTS
+  accent?: Accent
   className?: string
 }) {
   const id = useId()
@@ -33,27 +26,20 @@ export function StatTile({
     <div
       role="group"
       aria-labelledby={id}
-      className={cn('tint-panel flex items-start justify-between gap-4 rounded-md p-6', edge, className)}
-    >
-      <div className="flex min-w-0 flex-col gap-1">
-        <span id={id} className="text-muted-foreground font-medium">
-          {label}
-        </span>
-        <span
-          className={cn(
-            'text-[2.5rem] leading-tight font-bold tracking-tight wrap-anywhere tabular-nums',
-            text,
-          )}
-        >
-          {value}
-        </span>
-        {hint && <span className="text-muted-foreground text-sm">{hint}</span>}
-      </div>
-      {Icon && (
-        <span className={cn('tint-panel flex size-11 shrink-0 items-center justify-center rounded-lg', text)}>
-          <Icon aria-hidden="true" className="size-5" />
-        </span>
+      className={cn(
+        'tint-panel flex flex-col items-center justify-center gap-1 rounded-md px-3 py-5 text-center md:px-5 md:py-6',
+        edge,
+        className,
       )}
+    >
+      {Icon && <Icon aria-hidden="true" className={cn('mb-1 size-8', text)} />}
+      <span className={cn('text-[2rem] leading-tight font-bold wrap-anywhere tabular-nums', text)}>
+        {value}
+      </span>
+      <span id={id} className="text-muted-foreground font-medium">
+        {label}
+      </span>
+      {hint && <span className="text-muted-foreground text-sm">{hint}</span>}
     </div>
   )
 }

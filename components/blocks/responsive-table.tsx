@@ -28,15 +28,18 @@ export function ResponsiveTable({
       role="region"
       aria-label={caption}
       tabIndex={0}
-      className={cn('bg-card overflow-x-auto rounded-md border', className)}
+      className={cn(
+        'bg-card border-neon-green/30 shadow-card overflow-x-auto rounded-md border-2',
+        className,
+      )}
     >
       <table role="table" data-slot="table" className="w-full max-sm:block">
         {/* Sticky, so it stays in place while the columns below it move. */}
-        <caption className="px-4 py-3 text-left font-medium max-sm:block">
+        <caption className="px-4 py-3 text-left text-lg font-bold max-sm:block">
           <span className="sticky left-4">{caption}</span>
         </caption>
-        <TableHeader role="rowgroup" className="bg-muted border-t max-sm:sr-only">
-          <TableRow role="row">
+        <TableHeader role="rowgroup" className="border-neon-green/20 border-t max-sm:sr-only">
+          <TableRow role="row" className="border-neon-green/20 hover:bg-transparent">
             {columns.map(({ key, label }) => (
               <TableHead key={key} role="columnheader" scope="col" className="px-4 whitespace-nowrap">
                 {label}
@@ -44,7 +47,7 @@ export function ResponsiveTable({
             ))}
           </TableRow>
         </TableHeader>
-        <TableBody role="rowgroup" className="max-sm:block max-sm:border-t">
+        <TableBody role="rowgroup" className="border-neon-green/20 max-sm:block max-sm:border-t">
           {rows.map((row) => (
             <TableRow key={row.id} role="row" className="max-sm:block max-sm:py-3">
               {columns.map(({ key, label }, index) => {

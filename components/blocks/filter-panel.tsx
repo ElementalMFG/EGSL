@@ -28,8 +28,11 @@ export function FilterPanel({
   const Heading = level === 2 ? 'h2' : 'h3'
 
   return (
-    <section aria-labelledby={id} className={cn('bg-card rounded-md border', className)}>
-      <div className="from-muted to-card flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 rounded-t-[inherit] border-b bg-linear-to-b px-5 py-3">
+    <section
+      aria-labelledby={id}
+      className={cn('bg-card border-neon-green/30 shadow-card rounded-md border-2', className)}
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 pt-5">
         <SlidersHorizontalIcon aria-hidden="true" className="text-brand size-5" />
         <Heading id={id} className="text-lg">
           {title}
@@ -38,7 +41,7 @@ export function FilterPanel({
       </div>
       <div className="flex flex-col gap-6 p-5">{children}</div>
       {count > 0 && (
-        <div className="border-t p-5">
+        <div className="px-5 pb-5">
           <Link href={clearHref} className={buttonVariants({ variant: 'outline', className: 'w-full' })}>
             <XIcon aria-hidden="true" /> Clear filters
           </Link>

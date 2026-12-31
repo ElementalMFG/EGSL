@@ -3,8 +3,9 @@ import { cn } from 'cn'
 import { TONES, type Tone } from '@/lib/design/tones'
 
 /**
- * The heading of a section, with an optional line below it. Pass `id` to name the section through
- * `aria-labelledby`. In a centred section, pass `className="items-center text-center"`.
+ * The heading of a section, with an optional line below it. The gradient runs over the letters only. Pass
+ * `id` to name the section through `aria-labelledby`. In a centred section, pass
+ * `className="items-center text-center"`.
  */
 export function SectionHeading({
   title,
@@ -24,7 +25,7 @@ export function SectionHeading({
   const Heading = level === 2 ? 'h2' : 'h3'
 
   return (
-    <div className={cn('flex flex-col gap-3', className)}>
+    <div className={cn('flex flex-col items-start gap-3', className)}>
       <Heading id={id} className={TONES[tone].text}>
         {title}
       </Heading>

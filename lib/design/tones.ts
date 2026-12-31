@@ -23,3 +23,13 @@ export const TONES: Record<Tone, { fill: string; text: string; edge: string }> =
     edge: '[--edge:var(--color-neon-orange)]',
   },
 }
+
+export type Accent = 'green' | 'cyan' | 'purple' | 'orange'
+
+/** The single neon colours, for number tiles and steps. Purple text has its own lighter shade. */
+export const ACCENTS: Record<Accent, { text: string; edge: string }> = {
+  green: { text: 'text-neon-green', edge: '[--edge:var(--color-neon-green)]' },
+  cyan: { text: 'text-neon-cyan', edge: '[--edge:var(--color-neon-cyan)]' },
+  purple: { text: 'text-neon-purple-text', edge: '[--edge:var(--color-neon-purple)]' },
+  orange: { text: 'text-neon-orange', edge: '[--edge:var(--color-neon-orange)]' },
+}

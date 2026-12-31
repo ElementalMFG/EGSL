@@ -11,18 +11,22 @@ import {
   SearchIcon,
   SearchXIcon,
   SlidersHorizontalIcon,
+  TrendingUpIcon,
+  UsersIcon,
 } from 'lucide-react'
 import Link from 'next/link'
 import { ContactBand } from '@/components/blocks/contact-band'
 import { EquipmentTypeBadge } from '@/components/blocks/equipment-type-badge'
 import { FilterPanel } from '@/components/blocks/filter-panel'
 import { ImageWithFallback } from '@/components/blocks/image-with-fallback'
+import { Logo } from '@/components/blocks/logo'
 import { Notice } from '@/components/blocks/notice'
 import { OwnerTodo } from '@/components/blocks/owner-todo'
 import { ResponsiveTable } from '@/components/blocks/responsive-table'
 import { SectionHeading } from '@/components/blocks/section-heading'
 import { StatTile } from '@/components/blocks/stat-tile'
 import { StepIndicator } from '@/components/blocks/step-indicator'
+import { Reveal } from '@/components/effects/reveal'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -50,7 +54,6 @@ import {
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
-  NavigationMenu,
   NavigationMenuContent,
   NavigationMenuItem,
   NavigationMenuLink,
@@ -81,11 +84,14 @@ import {
 } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { TONES } from '@/lib/design/tones'
 import { EQUIPMENT_TYPES, type EquipmentType } from '@/lib/design/equipment-type'
 import { assertReferencePage } from '@/lib/design/reference-page'
 import type { PublicSettings } from '@/lib/settings/public-settings'
 import { ChoiceSamples, FieldSamples } from './form-samples'
-import { ColourSamples, TextSamples } from './look-samples'
+import { ColourSamples, GradientSamples, TextSamples } from './look-samples'
+import { PressMenu } from './menu-sample'
+import { ArrivalSample } from './motion-samples'
 import { ToastSamples } from './toast-samples'
 
 function Section({
@@ -100,7 +106,7 @@ function Section({
   children?: ReactNode
 }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-8 border-t py-14">
+    <section aria-labelledby={id} className="border-neon-green/20 flex flex-col gap-8 border-t py-14">
       <SectionHeading id={id} title={title} description={intro} />
       {children}
     </section>
@@ -216,6 +222,14 @@ export default function DesignPage() {
           <ColourSamples />
         </Section>
 
+        <Section
+          id="gradients"
+          title="Gradients"
+          intro="Three, each for its own kind of equipment. The tiles grow and glow when pointed at or focused."
+        >
+          <GradientSamples />
+        </Section>
+
         <Section id="text" title="Text styles" intro="One typeface, Inter, with very heavy titles.">
           <TextSamples />
         </Section>
@@ -231,6 +245,12 @@ export default function DesignPage() {
               level={3}
               title="Smaller sample heading"
               description="For a part inside a section."
+            />
+            <SectionHeading tone="audio" title="Sample in audio" description="For audio and video." />
+            <SectionHeading
+              tone="lighting"
+              title="Sample in lighting"
+              description="For lighting and rigging."
             />
           </div>
         </Section>
@@ -316,12 +336,17 @@ export default function DesignPage() {
         >
           <div className="grid gap-6 md:grid-cols-3">
             {[
-              { title: 'Lights up', Icon: LightbulbIcon },
-              { title: 'Lights up too', Icon: AudioLinesIcon },
-            ].map(({ title, Icon }) => (
-              <Card key={title} className="card-glow">
+              { title: 'Lights up', Icon: LightbulbIcon, edge: TONES.neon.edge, text: 'text-neon-green' },
+              {
+                title: 'Lights up too',
+                Icon: AudioLinesIcon,
+                edge: TONES.audio.edge,
+                text: 'text-neon-purple-text',
+              },
+            ].map(({ title, Icon, edge, text }) => (
+              <Card key={title} className={`card-glow ${edge}`}>
                 <CardHeader>
-                  <Icon aria-hidden="true" className="text-brand mb-2 size-7" />
+                  <Icon aria-hidden="true" className={`${text} mb-2 size-8`} />
                   <CardTitle render={<h3 />}>{title}</CardTitle>
                   <CardDescription>Sample text about what is behind this card.</CardDescription>
                 </CardHeader>
@@ -345,11 +370,19 @@ export default function DesignPage() {
           </div>
         </Section>
 
-        <Section id="stats" title="Stat tiles" intro="One number each, and what it counts.">
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            <StatTile label="Sample count" value="12" hint="A sample hint below the number" icon={BoxIcon} />
-            <StatTile label="Sample total" value="3,456" hint="Not a real number" icon={CalendarIcon} />
-            <StatTile label="Without icon or hint" value="0" />
+        <Section
+          id="stats"
+          title="Stat tiles"
+          intro="One number each, and what it counts. A page shows four, each in its own colour."
+        >
+          <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+            <StatTile label="Sample in green" value="1,234" icon={CalendarIcon} />
+            <StatTile label="Sample in cyan" value="56" icon={UsersIcon} accent="cyan" />
+            <StatTile label="Sample in purple" value="78" icon={BoxIcon} accent="purple" />
+            <StatTile label="Sample in orange" value="90" icon={TrendingUpIcon} accent="orange" />
+          </div>
+          <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+            <StatTile label="Sample count" value="12" hint="A sample hint" />
           </div>
         </Section>
 
@@ -525,7 +558,7 @@ export default function DesignPage() {
         </Section>
 
         <Section id="menu" title="Menu" intro="The parts of the site menu, with sample entries.">
-          <NavigationMenu aria-label="Sample menu">
+          <PressMenu>
             <NavigationMenuList className="flex-wrap justify-start">
               {['Sample one', 'Sample two'].map((name) => (
                 <NavigationMenuItem key={name}>
@@ -554,7 +587,55 @@ export default function DesignPage() {
                 </NavigationMenuLink>
               </NavigationMenuItem>
             </NavigationMenuList>
-          </NavigationMenu>
+          </PressMenu>
+        </Section>
+
+        <Section
+          id="motion"
+          title="Motion"
+          intro="What moves once and then stands still. Under reduced motion nothing moves."
+        >
+          <div className="grid gap-10 md:grid-cols-2">
+            <Sample title="The logo turns and grows when pointed at">
+              <div className="w-fit">
+                <Logo name="Sample name" />
+              </div>
+            </Sample>
+            <Sample title="The parts of a hero arrive one after the other">
+              <ArrivalSample />
+            </Sample>
+          </div>
+          <Sample title="A list rises in turn the first time it is seen">
+            <Reveal as="ul" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {['First', 'Second', 'Third', 'Fourth'].map((name) => (
+                <li key={name} className="tint-panel rounded-md p-5 text-center font-medium">
+                  {name} sample
+                </li>
+              ))}
+            </Reveal>
+          </Sample>
+          <p className="text-muted-foreground max-w-prose">
+            <a href="#cards" className="text-brand underline underline-offset-4">
+              Cards
+            </a>
+            ,{' '}
+            <a href="#gradients" className="text-brand underline underline-offset-4">
+              tiles
+            </a>{' '}
+            and{' '}
+            <a href="#buttons" className="text-brand underline underline-offset-4">
+              buttons
+            </a>{' '}
+            grow and glow.{' '}
+            <a href="#overlays" className="text-brand underline underline-offset-4">
+              Dialogs and sheets
+            </a>{' '}
+            open with a spring. What moves without end has{' '}
+            <Link href="/design/sparkle" className="text-brand underline underline-offset-4">
+              a page of its own
+            </Link>
+            , with a pause button.
+          </p>
         </Section>
 
         <Section id="overlays" title="Dialogs, sheets and toasts" intro="Each has a close button.">
