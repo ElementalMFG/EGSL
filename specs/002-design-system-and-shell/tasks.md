@@ -136,7 +136,7 @@ execution-plan.md says for each file what is taken over.
 
 ### Joining
 
-- [ ] T057 [US2] Write failing tests: in `e2e/home.spec.ts` the hero has the sparkle and one pause button, which stops every endless movement on the page; in `e2e/pictures.spec.ts` (FR-026, research R14) pictures of every page in `e2e/support/pages.ts`, the open drop-down and the open phone menu; without scripts `/contact` shows the phone, email and profiles, also when the settings cannot be read (FR-004, FR-011)
+- [x] T057 [US2] Write failing tests: in `e2e/home.spec.ts` the hero has the sparkle and one pause button, which stops every endless movement on the page; in `e2e/pictures.spec.ts` (FR-026, research R14) pictures of every page in `e2e/support/pages.ts`, the open drop-down and the open phone menu; without scripts `/contact` shows the phone, email and profiles, also when the settings cannot be read (FR-004, FR-011)
 - [ ] T058 [US2] Put `<SparkleScene />` and `<PauseEffects />` into the hero in `app/(site)/page.tsx`, run every suite in every project, and fix what they find in `app/` and `components/`; remove the placeholder in front of the details in `app/(site)/contact/page.tsx`, which are already read with the frame; let `components/ui/skeleton.tsx` pulse at most three times, under 5 seconds, and then stand still
 - [ ] T059 [US2] Show the owner, beside the old app at 1440, 768 and 390 pixels: the home page, `/design/frame` with an open gradient panel, and the open phone menu; after the owner's yes, commit the approved pictures in `e2e/pictures.spec.ts-snapshots/` and prove that a changed colour token fails the test (FR-026, SC-011)
 
