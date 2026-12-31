@@ -38,7 +38,7 @@ same change as its page. `sampleNav` is used only by the reference pages: Audio 
 Systems, Special Effects), Stage & DJ (neon; Staging, Rigging, Curtains & Drapes), Services with five sub-entries, About
 (Projects, Brands) and Contact. Its descriptions begin with "Sample:".
 
-An entry is current when the path equals its `href` or sits below it. `/` is current only on the home page.
+An entry is current when the path equals its `href` or that of a sub-entry, or sits below one of them. `/` is current only on the home page.
 
 ## EquipmentType (`lib/design/equipment-type.ts`)
 
