@@ -5,7 +5,7 @@ import { cn } from 'cn'
 // Border colour, text and icon sizes sit in the variants, not in the shared classes: a link styled with
 // buttonVariants() does not pass through cn(), so two values for one property would clash.
 const buttonVariants = cva(
-  'group/button relative isolate inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border font-medium whitespace-nowrap select-none not-aria-[haspopup]:active:translate-y-px data-disabled:pointer-events-none data-disabled:border-dashed data-disabled:border-input data-disabled:bg-muted data-disabled:bg-none data-disabled:text-muted-foreground data-disabled:no-underline data-disabled:inset-shadow-none aria-invalid:border-destructive aria-invalid:inset-ring aria-invalid:inset-ring-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  'group/button relative isolate inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border font-medium whitespace-nowrap select-none motion-safe:not-aria-[haspopup]:active:translate-y-px data-disabled:pointer-events-none data-disabled:border-dashed data-disabled:border-input data-disabled:bg-muted data-disabled:bg-none data-disabled:text-muted-foreground data-disabled:no-underline data-disabled:inset-shadow-none aria-invalid:border-destructive aria-invalid:inset-ring aria-invalid:inset-ring-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0',
   {
     variants: {
       variant: {

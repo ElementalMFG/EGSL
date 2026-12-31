@@ -9,7 +9,8 @@ type Row = { id: string; [key: string]: ReactNode }
  * A table that becomes a list of labelled values below 640 pixels. Above that, a table wider than its
  * place scrolls inside its own frame, which the keyboard can reach. The first column names the row.
  *
- * The roles are written out because browsers drop those of a table that is not laid out as one.
+ * The roles are written out because browsers drop those of a table that is not laid out as one. With them
+ * the column headers still name each cell, so the label in front of a value is for the eye only.
  */
 export function ResponsiveTable({
   caption,
@@ -54,7 +55,7 @@ export function ResponsiveTable({
                     data-slot="table-cell"
                     data-label={label}
                     {...(index === 0 ? { role: 'rowheader', scope: 'row' } : { role: 'cell' })}
-                    className="max-sm:before:text-muted-foreground px-4 py-3 text-left align-middle font-normal first:font-medium max-sm:grid max-sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] max-sm:items-baseline max-sm:gap-3 max-sm:py-1.5 max-sm:before:text-sm max-sm:before:font-medium max-sm:before:wrap-anywhere max-sm:before:content-[attr(data-label)]"
+                    className="max-sm:column-name px-4 py-3 text-left align-middle font-normal first:font-medium max-sm:grid max-sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] max-sm:items-baseline max-sm:gap-3 max-sm:py-1.5"
                   >
                     {/* One box, so that the value stays in one column of the grid. */}
                     <div className="max-sm:wrap-anywhere">{row[key]}</div>

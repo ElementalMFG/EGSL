@@ -33,7 +33,7 @@ export function SiteHeader({
   return (
     <header className="header-surface group/header sticky top-0 z-40">
       <RememberEarlyPress />
-      <div className="mx-auto flex h-(--header-height) max-w-7xl items-center gap-2 px-3 min-[390px]:px-4 md:gap-4 md:px-8">
+      <div className="mx-auto flex h-(--header-height) max-w-7xl items-center gap-2 px-3 max-[360px]:gap-1 min-[390px]:px-4 md:gap-4 md:px-8">
         <Link href="/" className="flex h-11 shrink-0 items-center rounded-sm">
           <Wordmark
             alt={settings?.name ?? CONFIRMED_NAME}
@@ -46,7 +46,7 @@ export function SiteHeader({
 
         <DesktopNav nav={nav} className="hidden xl:ml-4 xl:flex" />
 
-        <div className="ml-auto flex min-w-0 items-center gap-2 md:gap-4">
+        <div className="ml-auto flex min-w-0 items-center gap-2 max-[360px]:gap-1 md:gap-4">
           {settings && (
             <PhoneLink
               phone={settings.phone}
@@ -55,14 +55,19 @@ export function SiteHeader({
             >
               <PhoneIcon aria-hidden="true" className="text-brand size-5 min-[360px]:max-md:hidden" />
               {/* Below 360 pixels the row has room for the icon only, which keeps the number as its name. */}
-              <span className="max-[359px]:sr-only">{settings.phone}</span>
+              <span className="max-[360px]:sr-only">{settings.phone}</span>
             </PhoneLink>
           )}
           {accountSlot}
           {basketSlot}
           <Link
             href="/contact"
-            className={cn(buttonVariants({ variant: 'outline' }), 'max-md:px-3 max-md:text-sm')}
+            className={cn(
+              buttonVariants({ variant: 'outline' }),
+              'max-md:px-3 max-md:text-sm',
+              // Only where wider text spacing leaves too little room do the words go onto two lines.
+              'max-[360px]:h-auto max-[360px]:min-h-11 max-[360px]:shrink max-[360px]:text-center max-[360px]:whitespace-normal',
+            )}
           >
             Contact us
           </Link>

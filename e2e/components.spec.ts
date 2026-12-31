@@ -131,3 +131,54 @@ for (const width of [390, 1280]) {
 test('the heading of a filter panel fits the section it is in', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Sample filter panel', level: 3 })).toBeVisible()
 })
+
+test.describe('before the scripts load', () => {
+  test.use({ javaScriptEnabled: false })
+
+  test('every checkbox and radio button has its name', async ({ page }) => {
+    for (const role of ['checkbox', 'radio'] as const) {
+      const controls = await page.getByRole(role).all()
+      expect(controls.length).toBeGreaterThan(0)
+      for (const control of controls) await expect.soft(control).toHaveAccessibleName(/\S/)
+    }
+    // The name is that of its own label, whether the label stands beside it or around it.
+    await expect(page.getByRole('checkbox', { name: 'Some chosen', exact: true })).toHaveCount(1)
+    await expect(page.getByRole('radio', { name: /^Second sample The whole card/ })).toHaveCount(1)
+  })
+})
+
+test('on a phone the table shows each column name, and screen readers get it from the header only', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const table = page.getByRole('table', { name: 'Sample responsive table' })
+  const shown = await table
+    .locator('tbody tr')
+    .first()
+    .locator('th, td')
+    .evaluateAll((cells) =>
+      cells.map((cell) => ({
+        label: getComputedStyle(cell, '::before').content,
+        column: cell.getAttribute('data-label') ?? '',
+        text: cell.textContent,
+      })),
+    )
+  expect(shown.length).toBeGreaterThan(1)
+  // Still there for the eye.
+  for (const { label, column } of shown) expect(label).toContain(`"${column}"`)
+
+  // What Chromium itself hands to a screen reader: Playwright's own names are a calculation.
+  const session = await page.context().newCDPSession(page)
+  const { root } = await session.send('DOM.getDocument')
+  const { nodeId } = await session.send('DOM.querySelector', {
+    nodeId: root.nodeId,
+    selector: '[aria-label="Sample responsive table"] table',
+  })
+  const { nodes } = await session.send('Accessibility.queryAXTree', { nodeId })
+  const namesOf = (role: string) =>
+    nodes.filter((node) => node.role?.value === role).map((node) => String(node.name?.value).trim())
+  expect(namesOf('columnheader')).toEqual(shown.map(({ column }) => column))
+  expect([...namesOf('rowheader').slice(0, 1), ...namesOf('cell').slice(0, shown.length - 1)]).toEqual(
+    shown.map(({ text }) => text),
+  )
+})

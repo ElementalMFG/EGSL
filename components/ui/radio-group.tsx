@@ -3,6 +3,7 @@
 import { Radio as RadioPrimitive } from '@base-ui/react/radio'
 import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group'
 import { cn } from 'cn'
+import { labelledBy } from '@/components/ui/label'
 
 function RadioGroup({ className, ...props }: RadioGroupPrimitive.Props) {
   return (
@@ -19,6 +20,7 @@ function RadioGroupItem({ className, ...props }: RadioPrimitive.Root.Props) {
         className,
       )}
       {...props}
+      aria-labelledby={labelledBy(props)}
     >
       <RadioPrimitive.Indicator
         data-slot="radio-group-indicator"

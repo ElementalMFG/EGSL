@@ -348,6 +348,19 @@
   background-color: color-mix(in srgb, var(--tone) 8%, var(--card));
 }
 
+/*
+ * The name of the column in front of a value, where a table is shown as a list. Screen readers get it from
+ * the column header, so the second line gives it no words for them; older browsers keep the first.
+ * Add no before: classes to it: they would set the content again, to nothing.
+ */
+@utility column-name {
+  &::before {
+    @apply text-muted-foreground text-sm font-medium wrap-anywhere;
+    content: attr(data-label);
+    content: attr(data-label) / '';
+  }
+}
+
 /* The front edge of the stage: a line of light above the footer, and its spill below. */
 @utility footer-light {
   position: relative;
@@ -390,7 +403,8 @@
     --turn: calc(var(--lean) * -1);
   }
 
-  mix-blend-mode: plus-lighter;
+  /* Not plus-lighter: axe knows only the older modes, and would skip every contrast check on the page. */
+  mix-blend-mode: screen;
   background-image:
     radial-gradient(circle at var(--x) var(--y), var(--foreground), var(--brand) 3px, transparent 1.5rem),
     conic-gradient(
@@ -417,9 +431,29 @@
 
 /* Haze, and the pool of light where the beams land. */
 @utility stage-floor {
+  /*
+   * The first is the bright middle. A tall screen brings the beams together there; a wide one spreads them,
+   * so it gets less. The strongest stands here, where e2e/stage-contrast.spec.ts measures it.
+   */
   background-image:
+    radial-gradient(
+      ellipse 25% 30% at 50% 66%,
+      color-mix(in srgb, var(--primary) 60%, transparent),
+      transparent
+    ),
     radial-gradient(ellipse 55% 24% at 50% 66%, var(--brand-deep), transparent),
     radial-gradient(ellipse 85% 60% at 50% 60%, var(--glow), transparent);
+
+  @media (orientation: landscape) {
+    background-image:
+      radial-gradient(
+        ellipse 25% 30% at 50% 66%,
+        color-mix(in srgb, var(--primary) 20%, transparent),
+        transparent
+      ),
+      radial-gradient(ellipse 55% 24% at 50% 66%, var(--brand-deep), transparent),
+      radial-gradient(ellipse 85% 60% at 50% 60%, var(--glow), transparent);
+  }
 
   @media (forced-colors: active) {
     background-image: none;
