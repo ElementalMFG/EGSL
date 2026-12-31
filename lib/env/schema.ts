@@ -14,9 +14,27 @@ const url = z.url({ protocol: /^https?$/, ...message('must be an http(s) URL') }
 const email = z.email(message('must be an email address'))
 const prefixed = (pattern: RegExp, rule: string) => z.string().regex(pattern, rule)
 
+const serviceRoleClaims = z.object({ role: z.literal('service_role') })
+
+/** A secret key or a legacy service_role JWT. Both bypass row-level security. */
+function isSecretSupabaseKey(value: string): boolean {
+  const key = value.trim()
+  if (key.startsWith('sb_secret_')) return true
+  try {
+    // `atob` exists in browsers and in Node, but does not know base64url's `-` and `_`.
+    const payload = (key.split('.')[1] ?? '').replaceAll('-', '+').replaceAll('_', '/')
+    return serviceRoleClaims.safeParse(JSON.parse(atob(payload))).success
+  } catch {
+    return false // Not a JWT.
+  }
+}
+
 const clientSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: url,
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: text,
+  // Next.js puts this value in the browser bundle.
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: text.refine((value) => !isSecretSupabaseKey(value), {
+    error: 'must be a publishable key, not a secret or service_role key',
+  }),
   NEXT_PUBLIC_SITE_URL: url,
   // Required from 011.
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: prefixed(

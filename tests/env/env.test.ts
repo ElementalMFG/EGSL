@@ -27,6 +27,11 @@ const SENTINEL = 'leak-me-123'
 // Prefixed keys are joined at run time so the commit's secret scan stays quiet.
 const fake = (...parts: string[]) => [...parts, 'fake'].join('_')
 
+const encode = (part: object) => Buffer.from(JSON.stringify(part)).toString('base64url')
+/** A legacy Supabase key. The `ü>?` claim makes the payload use base64url's own characters. */
+const legacyKey = (role: string) =>
+  [encode({ alg: 'HS256', typ: 'JWT' }), encode({ iss: 'ü>?ü>?ü>?', role }), 'signature'].join('.')
+
 const required: EnvSource = {
   NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321',
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'publishable-fake',
@@ -173,6 +178,41 @@ describe('parseClientEnv', () => {
     const parseClientEnv = await load()
     expect(() => parseClientEnv({ ...full, [key]: undefined })).toThrow(names(key))
     expect(() => parseClientEnv({ ...full, [key]: '' })).toThrow(names(key))
+  })
+})
+
+describe('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', () => {
+  const KEY = 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'
+  const parsers = ['parseEnv', 'parseClientEnv'] as const
+
+  // Either one bypasses row-level security, and this value goes into the browser bundle.
+  const refused: [string, string][] = [
+    ['a secret key', fake('sb', 'secret')],
+    ['a padded secret key', ` ${fake('sb', 'secret')}`],
+    ['a legacy service_role key', legacyKey('service_role')],
+  ]
+  const accepted: [string, string][] = [
+    ['a publishable key', fake('sb', 'publishable')],
+    ['a legacy anon key', legacyKey('anon')],
+    ['the CI placeholder', 'ci-placeholder-publishable'],
+    ['dotted text that is not a JWT', 'not.a-jwt.key'],
+    ['a payload that is not an object', ['e30', encode([]), 'x'].join('.')],
+  ]
+
+  describe.each(parsers)('%s', (parser) => {
+    it.each(refused)('refuses %s without printing it', async (_, value) => {
+      const parse = (await import('@/lib/env/schema'))[parser]
+      const error = thrownBy(() => parse({ ...full, [KEY]: value }))
+      expect(error.message).toBe(
+        `Invalid configuration: ${KEY}: must be a publishable key, not a secret or service_role key`,
+      )
+      expect(inspect(error, { depth: 10 })).not.toContain(value.trim())
+    })
+
+    it.each(accepted)('accepts %s', async (_, value) => {
+      const parse = (await import('@/lib/env/schema'))[parser]
+      expect(parse({ ...full, [KEY]: value })).toMatchObject({ [KEY]: value })
+    })
   })
 })
 
