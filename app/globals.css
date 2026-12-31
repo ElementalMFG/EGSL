@@ -418,7 +418,9 @@
   opacity: 0.7;
 
   [data-effects='playing'] & {
-    animation: breathe var(--duration-breathe) ease-in-out infinite alternate;
+    /* Starts half a breath in, at the strength it has while still, so it does not jump. */
+    animation: breathe var(--duration-breathe) ease-in-out calc(var(--duration-breathe) / -2) infinite
+      alternate;
   }
 
   @media (forced-colors: active) {

@@ -342,15 +342,15 @@ test.describe('endless movement', () => {
     const strengths = await breath.evaluate((element) => {
       const [one] = element.getAnimations()
       one!.pause()
-      return [0, 2000, 4000, 8000].map((time) => {
+      return [0, 2000, 6000].map((time) => {
         one!.currentTime = time
         return Number(getComputedStyle(element).opacity)
       })
     })
-    expect(strengths[0]).toBeCloseTo(0.4, 2)
-    expect(strengths[1]).toBeCloseTo(0.7, 1)
-    expect(strengths[2]).toBeCloseTo(1, 2)
-    expect(strengths[3]).toBeCloseTo(0.4, 2)
+    // It starts at the strength it has while it stands still, so nothing jumps.
+    expect(strengths[0]).toBeCloseTo(0.7, 2)
+    expect(strengths[1]).toBeCloseTo(1, 2)
+    expect(strengths[2]).toBeCloseTo(0.4, 2)
   })
 
   test('the cue goes 10 pixels down and back in 1.5 seconds', async ({ page }) => {

@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { sampleNav, siteNav, type NavEntry } from '../lib/navigation/site-nav'
 import { expectNoSidewaysScroll, expectOneRow } from './support/layout'
+import { settled } from './support/visit'
 
 // The public frame and the contact page: User Story 1 (T014). The home page itself is in home.spec.ts.
 // /design/frame is the frame with the sample menu. The stand-in settings hold no phone number or email;
@@ -443,6 +444,8 @@ test.describe('scenario 8: a section with sub-pages', () => {
     if (hasTouch) await servicesButton(page).tap()
     else await servicesButton(page).click()
     await expectOpen(page)
+    // The entries are measured one by one, so the panel must stand still.
+    await settled(page)
 
     const tops: number[] = []
     for (const entry of subEntries) {
