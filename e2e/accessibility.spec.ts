@@ -1,10 +1,9 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
+import { PAGES } from './support/pages'
 
-// Every public page is added here as it is built. WCAG 2.2 AA (plan section 4.6).
-const PUBLIC_PAGES = ['/']
-
-for (const url of PUBLIC_PAGES) {
+// WCAG 2.2 AA (plan section 4.6).
+for (const { path: url } of PAGES) {
   test(`${url} has no WCAG 2.2 AA violations`, async ({ page }) => {
     await page.goto(url)
     const results = await new AxeBuilder({ page })

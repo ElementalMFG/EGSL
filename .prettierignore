@@ -13,3 +13,6 @@ package-lock.json
 .specify/*
 .claude/skills/speckit-*/
 !.specify/memory/
+
+# Scratch files of agent runs, ignored by their own nested .gitignore, which Prettier does not read
+.superpowers

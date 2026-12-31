@@ -52,6 +52,8 @@ const serverSchema = clientSchema.extend({
   RESEND_API_KEY: prefixed(/^re_/, 'must start with re_').optional(),
   EMAIL_FROM: email.optional(),
   OWNER_ALERT_EMAIL: email.optional(),
+  // Builds the reference pages under app/design (specs/002 research R8). Off unless set.
+  ENABLE_REFERENCE_PAGE: z.literal('1', message('must be 1 or unset')).optional(),
 })
 
 export type ClientEnv = z.infer<typeof clientSchema>

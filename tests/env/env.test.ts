@@ -20,6 +20,7 @@ const OPTIONAL = [
   'RESEND_API_KEY',
   'EMAIL_FROM',
   'OWNER_ALERT_EMAIL',
+  'ENABLE_REFERENCE_PAGE',
 ] as const
 const ALL_KEYS = [...REQUIRED, ...OPTIONAL]
 const SENTINEL = 'leak-me-123'
@@ -47,6 +48,7 @@ const full: EnvSource = {
   RESEND_API_KEY: fake('re'),
   EMAIL_FROM: 'bookings@example.com',
   OWNER_ALERT_EMAIL: 'alerts@example.com',
+  ENABLE_REFERENCE_PAGE: '1',
 }
 
 /** Sets every known key, so neither the shell nor `.env.local` can leak into a test. */
@@ -125,6 +127,7 @@ describe('parseEnv', () => {
     'RESEND_API_KEY',
     'EMAIL_FROM',
     'OWNER_ALERT_EMAIL',
+    'ENABLE_REFERENCE_PAGE',
   ])('refuses a malformed %s without printing the value', async (key) => {
     const parseEnv = await load()
     const error = thrownBy(() => parseEnv({ ...full, [key]: SENTINEL }))
@@ -154,6 +157,27 @@ describe('parseEnv', () => {
   ])('accepts a correctly prefixed %s (%s)', async (key, value) => {
     const parseEnv = await load()
     expect(parseEnv({ ...required, [key]: value })).toMatchObject({ [key]: value })
+  })
+})
+
+describe('ENABLE_REFERENCE_PAGE', () => {
+  const load = async () => await import('@/lib/env/schema')
+
+  it('accepts 1', async () => {
+    const { parseEnv } = await load()
+    expect(parseEnv({ ...required, ENABLE_REFERENCE_PAGE: '1' }).ENABLE_REFERENCE_PAGE).toBe('1')
+  })
+
+  it.each(['true', '0', ' 1'])('refuses %j with a fixed message', async (value) => {
+    const { parseEnv } = await load()
+    expect(thrownBy(() => parseEnv({ ...required, ENABLE_REFERENCE_PAGE: value })).message).toBe(
+      'Invalid configuration: ENABLE_REFERENCE_PAGE: must be 1 or unset',
+    )
+  })
+
+  it('never reaches the client environment', async () => {
+    const { parseClientEnv } = await load()
+    expect(parseClientEnv(full)).not.toHaveProperty('ENABLE_REFERENCE_PAGE')
   })
 })
 

@@ -1,0 +1,5 @@
+/** Every page the browser checks visit. Add each page here as it is built. */
+export const PAGES: readonly { path: string; reference: boolean }[] = [
+  // `reference` marks the pages under /design, which exist only with ENABLE_REFERENCE_PAGE=1.
+  { path: '/', reference: false },
+]
