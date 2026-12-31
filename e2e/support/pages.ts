@@ -5,6 +5,7 @@ export const PAGES: readonly { path: string; reference: boolean }[] = [
   { path: '/contact', reference: false },
   { path: '/design', reference: true },
   { path: '/design/frame', reference: true },
+  { path: '/design/frame/filled', reference: true },
   { path: '/design/sign-in', reference: true },
   { path: '/design/sparkle', reference: true },
 ]

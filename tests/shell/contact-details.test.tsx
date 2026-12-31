@@ -157,6 +157,18 @@ describe('the business name', () => {
     const home = banner.getAllByRole('link', { name: (link) => link.includes(name) && link.endsWith('home') })
     for (const link of home) expect(link).toHaveAttribute('href', '/')
   })
+
+  it.each([
+    ['from the settings', given(), complete.name],
+    ['confirmed', unreadable, CONFIRMED_NAME],
+  ])('stands beside the "EG" tile as text, not as a picture: the name %s', async (_case, settings, name) => {
+    await showFrame(settings)
+    const banner = within(screen.getByRole('banner'))
+    const home = banner.getByRole('link', { name: /home$/ })
+    expect(within(home).getByText('EG', { exact: true })).toBeInTheDocument()
+    expect(within(home).getByText(name, { exact: true })).toBeInTheDocument()
+    expect(within(home).queryByRole('img')).toBeNull()
+  })
 })
 
 describe('the contact page', () => {

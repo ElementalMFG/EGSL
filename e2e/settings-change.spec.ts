@@ -1,5 +1,7 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expectFilledHeader, FILLED, FILLED_WIDTHS, FOLD } from './support/header'
 import { expectOneRow, expectNoSidewaysScroll } from './support/layout'
+import { visit } from './support/visit'
 
 // A changed setting reaches the site without a new build (T021; FR-005, US1 scenario 6), and the header
 // row still fits a phone once there is a real number in it (FR-002).
@@ -10,6 +12,38 @@ import { expectOneRow, expectNoSidewaysScroll } from './support/layout'
 const SETTINGS_SERVER = 'http://127.0.0.1:3199/__test'
 /** The site reads the settings again after 60 seconds (research R6). */
 const REFRESH_LIMIT = 100_000
+
+/** Whether the number can be read in the header, or in what opens over the page beside it. */
+const canRead = (page: Page, phone: string) =>
+  page.evaluate((number) => {
+    const shown = (element: Element) => {
+      if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false
+      for (let part: Element | null = element; part; part = part.parentElement) {
+        // Text for screen readers only stands in a box of one pixel, or is clipped away.
+        const { width, height } = part.getBoundingClientRect()
+        const { overflow, clipPath } = getComputedStyle(part)
+        if (overflow !== 'visible' && (width <= 2 || height <= 2 || clipPath !== 'none')) return false
+      }
+      const { left, right, top, bottom } = element.getBoundingClientRect()
+      return left >= 0 && top >= 0 && right <= window.innerWidth && bottom <= window.innerHeight
+    }
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const element = walker.currentNode.parentElement
+      if (!element || element.closest('main, footer, script, noscript')) continue
+      if (walker.currentNode.nodeValue?.includes(number) && shown(element)) return true
+    }
+    return false
+  }, phone)
+
+/** Presses Tab until the focus is there: only then does a browser show it as a keyboard user's. */
+async function tabTo(page: Page, target: Locator) {
+  for (let i = 0; i < 30; i++) {
+    if (await target.evaluate((element) => element === document.activeElement)) return
+    await page.keyboard.press('Tab')
+  }
+  throw new Error(`Tab never reaches ${target}`)
+}
 
 // After a failure too. The site itself needs no reset: nothing runs after this, and each run builds anew.
 test.afterEach(async ({ request }) => {
@@ -24,8 +58,9 @@ test('a new phone number and email appear on every page as links, without a new 
   test.setTimeout(2 * REFRESH_LIMIT + 60_000)
 
   // A number of its own for each retry: the site may still show the last one.
-  const phone = `+1 (555) 010-010${testInfo.retry}`
-  const call = `tel:+1555010010${testInfo.retry}`
+  // 14 characters, as a number in the United States is written.
+  const phone = `(555) 010-010${testInfo.retry}`
+  const call = `tel:555010010${testInfo.retry}`
   const email = `sample${testInfo.retry}@example.com`
   const paths = ['/', '/contact']
   const pages = () =>
@@ -74,7 +109,7 @@ test('a new phone number and email appear on every page as links, without a new 
         const link = header.getByRole('link', { name: phone })
         await expect(link).toBeVisible()
         await expect(link).toHaveAttribute('href', call)
-        if (width >= 360) await expect(link).toContainText(phone)
+        if (width >= 360) await expect.poll(() => canRead(page, phone)).toBe(true)
         await expectOneRow(page, [
           header.getByRole('link', { name: /home$/ }),
           link,
@@ -91,22 +126,52 @@ test('a new phone number and email appear on every page as links, without a new 
   await expect
     .poll(async () => (await request.get(frame)).text(), { timeout: REFRESH_LIMIT, intervals: [2_000] })
     .toContain(call)
-  for (const width of [1280, 1024]) {
+  for (const width of [FOLD, FOLD - 1, 1024]) {
     await test.step(`${frame} at ${width} pixels`, async () => {
       await page.setViewportSize({ width, height: 844 })
       await page.goto(frame)
       const header = page.getByRole('banner')
       const menu =
-        width >= 1280
+        width >= FOLD
           ? header.getByRole('navigation', { name: 'Main' })
           : header.getByRole('button', { name: 'Menu' })
       const link = header.getByRole('link', { name: phone })
       const contact = header.getByRole('link', { name: 'Contact us' })
       const logo = header.getByRole('link', { name: /home$/ })
       await expect(menu).toBeVisible()
-      await expect(link).toContainText(phone)
-      await expectOneRow(page, width >= 1280 ? [logo, menu, link, contact] : [logo, link, contact, menu])
+      if (width < FOLD) await expect.poll(() => canRead(page, phone)).toBe(true)
+      await expectOneRow(page, width >= FOLD ? [logo, menu, link, contact] : [logo, link, contact, menu])
       await expectNoSidewaysScroll(page)
+    })
+  }
+
+  // The same with a basket, "Sign In" and "Get Started" in their places (US1 scenario 9).
+  expect((await request.get(FILLED)).status(), `the answer for ${FILLED}`).toBe(200)
+  await expect
+    .poll(async () => (await request.get(FILLED)).text(), { timeout: REFRESH_LIMIT, intervals: [2_000] })
+    .toContain(call)
+  for (const width of FILLED_WIDTHS) {
+    await test.step(`${FILLED} at ${width} pixels`, async () => {
+      await visit(page, FILLED, { width, height: 844 })
+      const link = page.getByRole('banner').getByRole('link', { name: phone })
+      await expect(link).toHaveAttribute('href', call)
+      await expectFilledHeader(page, width, link)
+
+      const written = await canRead(page, phone)
+      // Written out where there is room; below 360 pixels and in a full row it may be a call button.
+      if (width === 1920 || (width < FOLD && width >= 360)) expect(written, 'the number as text').toBe(true)
+      if (written || width < FOLD) return
+
+      await link.hover()
+      await expect.poll(() => canRead(page, phone), 'when it is pointed at').toBe(true)
+      await page.mouse.move(width / 2, 700)
+      await expect.poll(() => canRead(page, phone), 'when the pointer has left').toBe(false)
+      await tabTo(page, link)
+      await expect.poll(() => canRead(page, phone), 'with the keyboard focus on it').toBe(true)
+      // What appears over the page can be sent away again (WCAG 1.4.13).
+      await page.keyboard.press('Escape')
+      await expect.poll(() => canRead(page, phone), 'after Escape').toBe(false)
+      await expect(link).toBeFocused()
     })
   }
 })

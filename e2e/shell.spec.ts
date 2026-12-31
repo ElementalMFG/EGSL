@@ -1,11 +1,23 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { sampleNav, siteNav, type NavEntry } from '../lib/navigation/site-nav'
+import type { Tone } from '../lib/design/tones'
+import { gradientShares, paintedShares, type Shares } from './support/gradients'
+import {
+  expectFilledHeader,
+  expectNamed,
+  expectWideMenu,
+  FILLED,
+  FILLED_WIDTHS,
+  FOLD,
+  SAMPLES,
+} from './support/header'
 import { expectNoSidewaysScroll, expectOneRow } from './support/layout'
-import { settled } from './support/visit'
+import { settled, visit } from './support/visit'
 
-// The public frame and the contact page: User Story 1 (T014). The home page itself is in home.spec.ts.
-// /design/frame is the frame with the sample menu. The stand-in settings hold no phone number or email;
-// settings-change.spec.ts covers the header row with a real number in it.
+// The public frame and the contact page: User Story 1 (T014, T045). The home page itself is in home.spec.ts.
+// /design/frame is the frame with the sample menu, and /design/frame/filled also has a sample basket and
+// account. The stand-in settings hold no phone number or email; settings-change.spec.ts covers the header
+// row with a real number in it.
 
 const WIDE = { width: 1440, height: 900 }
 const PHONE = { width: 390, height: 844 }
@@ -16,11 +28,26 @@ const FRAMES: { path: string; nav: readonly NavEntry[] }[] = [
   { path: '/', nav: siteNav },
   { path: '/contact', nav: siteNav },
   { path: '/design/frame', nav: sampleNav },
+  { path: FILLED, nav: sampleNav },
 ]
 
-const services = sampleNav.find((entry) => entry.children)
-if (!services?.children) throw new Error('the sample menu has no section with sub-pages')
-const subEntries = services.children
+/** The sections with a drop-down, and the gradient of each (data-model.md NavEntry.tone). */
+const TONES: readonly [label: string, tone: Tone][] = [
+  ['Audio Equipment', 'audio'],
+  ['Lighting Systems', 'lighting'],
+  ['Stage & DJ', 'neon'],
+  ['Services', 'neon'],
+  ['About', 'neon'],
+]
+
+/** The entries of a section's drop-down. Its own page, the first one, is the panel. */
+function childrenOf(label: string) {
+  const [panel, ...entries] = sampleNav.find((entry) => entry.label === label)?.children ?? []
+  if (!panel) throw new Error(`the sample menu has no section "${label}" with sub-pages`)
+  return { panel, entries }
+}
+const { panel: servicesPanel, entries: servicesEntries } = childrenOf('Services')
+const subEntries = [servicesPanel, ...servicesEntries]
 
 /** Every page a menu names, sub-pages included. */
 const linksOf = (nav: readonly NavEntry[]) =>
@@ -29,13 +56,16 @@ const linksOf = (nav: readonly NavEntry[]) =>
 const headerOf = (page: Page) => page.getByRole('banner')
 const footerOf = (page: Page) => page.getByRole('contentinfo')
 const logoOf = (page: Page) => headerOf(page).getByRole('link', { name: /home$/ })
+/** The "EG" of the logo. */
+const tileOf = (page: Page) => logoOf(page).getByText('EG', { exact: true })
 const contactOf = (page: Page) => headerOf(page).getByRole('link', { name: 'Contact us' })
 const phoneOf = (page: Page) =>
   headerOf(page).getByText('TODO(owner): phone number').filter({ visible: true })
 const mainNav = (page: Page) => headerOf(page).getByRole('navigation', { name: 'Main' })
 const menuButton = (page: Page) => headerOf(page).getByRole('button', { name: 'Menu' })
 const menuOf = (page: Page) => page.getByRole('dialog', { name: 'Menu' })
-const servicesButton = (page: Page) => mainNav(page).getByRole('button', { name: 'Services' })
+const sectionButton = (page: Page, name: string) => mainNav(page).getByRole('button', { name })
+const servicesButton = (page: Page) => sectionButton(page, 'Services')
 /** A drop-down entry's name includes its description, which no other link has. */
 const dropDownEntry = (page: Page, { description }: { description: string }) =>
   page.getByRole('link', { name: description })
@@ -126,6 +156,37 @@ const look = (element: Locator) =>
     }),
   )
 
+/** This tone is painted on at least `least` of the part, and no other tone is. */
+function expectTone(shares: Shares, tone: Tone, least: number, what: string) {
+  expect(shares[tone], `${what} in ${tone}: ${JSON.stringify(shares)}`).toBeGreaterThanOrEqual(least)
+  for (const [other, share] of Object.entries(shares)) {
+    if (other !== tone) expect(share, `${what} also in ${other}`).toBeLessThan(least / 5)
+  }
+}
+
+/** The colour the letters are painted in. */
+const inkOf = (element: Locator) => element.evaluate((node) => getComputedStyle(node).webkitTextFillColor)
+const BLACK = 'rgb(0, 0, 0)'
+
+/** As following a link to a page that does not exist yet: Next.js follows the address bar. */
+const goAsIf = (page: Page, href: string) =>
+  page.evaluate((address) => window.history.pushState(null, '', address), href)
+
+/** How many pixels of a picture are the pink a test has put behind something. */
+const pinkIn = (page: Page, picture: Buffer) =>
+  page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob())
+    const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')
+    if (!canvas) throw new Error('no canvas')
+    canvas.drawImage(image, 0, 0)
+    const pixels = canvas.getImageData(0, 0, image.width, image.height).data
+    let pink = 0
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (Math.min(pixels[i]!, pixels[i + 2]!) - pixels[i + 1]! > 60) pink++
+    }
+    return pink
+  }, picture.toString('base64'))
+
 /** A visible point of the main content with nothing to press on it. */
 async function emptySpot(page: Page) {
   const spot = await page.evaluate(() => {
@@ -153,20 +214,14 @@ test.beforeEach(({ page }) =>
 
 test.describe('scenario 1: the header on a wide screen', () => {
   for (const { path, nav } of FRAMES) {
-    test(`${path} shows the logo, every section, the phone number and the contact button`, async ({
+    test(`${path} shows the tile and name, every section, the phone number and the contact button`, async ({
       page,
     }) => {
       await open(page, path, WIDE)
       await expect(logoOf(page)).toHaveAttribute('href', '/')
-      const wordmark = logoOf(page).getByRole('img')
-      await expect(wordmark).toBeVisible()
-      await expect
-        .poll(() => wordmark.evaluate((image: HTMLImageElement) => image.naturalWidth))
-        .toBeGreaterThan(0)
-
-      const sections = mainNav(page).getByRole('link').or(mainNav(page).getByRole('button'))
-      await expect(sections).toHaveText(nav.map((entry) => entry.label))
-      for (let i = 0; i < nav.length; i++) await expect(sections.nth(i)).toBeVisible()
+      await expect(tileOf(page)).toBeVisible()
+      await expectNamed(logoOf(page))
+      for (const section of await expectWideMenu(page, nav)) await expect(section).toBeVisible()
 
       await expect(phoneOf(page)).toBeVisible()
       await expect(contactOf(page)).toBeVisible()
@@ -182,6 +237,116 @@ test.describe('scenario 1: the header on a wide screen', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Contact us' })).toBeVisible()
     await logoOf(page).click()
     await expect(page).toHaveURL('/')
+  })
+
+  for (const width of [1920, FOLD, FOLD - 1, 768, 390, 320]) {
+    test(`the contact page is one press away at ${width} pixels`, async ({ page }) => {
+      await open(page, FILLED, { width, height: 844 })
+      await contactOf(page).click()
+      await expect(page).toHaveURL('/contact')
+    })
+  }
+})
+
+test.describe("the original's look", () => {
+  for (const { width, height } of [WIDE, PHONE]) {
+    test(`the "EG" tile is black on the neon gradient at ${width} pixels`, async ({ page }) => {
+      await visit(page, '/design/frame', { width, height })
+      await expect(tileOf(page)).toBeVisible()
+      expect(await inkOf(tileOf(page))).toBe(BLACK)
+      expectTone(await paintedShares(page, tileOf(page)), 'neon', 0.15, 'the tile')
+    })
+
+    test(`the contact button is black on the neon gradient at ${width} pixels`, async ({ page }) => {
+      await visit(page, '/design/frame', { width, height })
+      expect(await inkOf(contactOf(page))).toBe(BLACK)
+      expectTone(await paintedShares(page, contactOf(page)), 'neon', 0.2, 'the contact button')
+    })
+  }
+
+  /** How far an element is turned, in degrees, and how much it has grown, with everything around it. */
+  const pose = (element: Locator) =>
+    element.evaluate((node) => {
+      let matrix = new DOMMatrix()
+      for (let part: Element | null = node; part; part = part.parentElement) {
+        const { transform, rotate, scale } = getComputedStyle(part)
+        const own = [
+          rotate !== 'none' && `rotate(${rotate})`,
+          scale !== 'none' && `scale(${scale.replace(/ /g, ',')})`,
+        ]
+        const steps = [...own, transform !== 'none' && transform].filter(Boolean).join(' ')
+        matrix = new DOMMatrix(steps || 'none').multiply(matrix)
+      }
+      return {
+        turn: Math.round(Math.abs((Math.atan2(matrix.b, matrix.a) * 180) / Math.PI) * 10) / 10,
+        size: Math.round(Math.hypot(matrix.a, matrix.b) * 100) / 100,
+      }
+    })
+
+  test('the tile turns and grows slightly when it is pointed at', async ({ page, hasTouch }) => {
+    test.skip(hasTouch, 'a phone has no hover')
+    await visit(page, '/design/frame', WIDE)
+    expect(await pose(tileOf(page))).toEqual({ turn: 0, size: 1 })
+    await tileOf(page).hover()
+    await expect.poll(async () => (await pose(tileOf(page))).turn).toBeGreaterThan(2)
+    await settled(page)
+    const { turn, size } = await pose(tileOf(page))
+    expect(turn).toBeLessThanOrEqual(10)
+    expect(size).toBeGreaterThan(1.02)
+    expect(size).toBeLessThanOrEqual(1.2)
+  })
+
+  test('the tile stands still under reduced motion', async ({ page, hasTouch }) => {
+    test.skip(hasTouch, 'a phone has no hover')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await visit(page, '/design/frame', WIDE)
+    await tileOf(page).hover()
+    // Longer than the turn takes.
+    for (let i = 0; i < 5; i++) {
+      await page.waitForTimeout(100)
+      expect(await pose(tileOf(page))).toEqual({ turn: 0, size: 1 })
+    }
+  })
+
+  test('the icons of the browser tab and the home screen show the neon tile', async ({ page }) => {
+    await visit(page, '/')
+    for (const rel of ['icon', 'apple-touch-icon']) {
+      const href = await page.locator(`link[rel="${rel}"]`).first().getAttribute('href')
+      const icon = await page.request.get(href ?? '')
+      expect(icon.status(), rel).toBe(200)
+      expectTone(await gradientShares(page, await icon.body()), 'neon', 0.15, rel)
+    }
+  })
+})
+
+test.describe('scenario 9: with a sample basket, "Sign In" and "Get Started"', () => {
+  for (const width of FILLED_WIDTHS) {
+    test(`the header is whole and on one row at ${width} pixels`, async ({ page }) => {
+      await visit(page, FILLED, { width, height: 844 })
+      await expectFilledHeader(page, width, phoneOf(page))
+    })
+  }
+
+  test('the samples are buttons, not links to pages that do not exist', async ({ page }) => {
+    await open(page, FILLED, WIDE)
+    for (const name of SAMPLES) {
+      await expect(headerOf(page).getByRole('button', { name })).toBeVisible()
+      await expect(headerOf(page).getByRole('link', { name })).toHaveCount(0)
+    }
+  })
+
+  test('every drop-down opens inside the window at the narrowest wide menu', async ({ page }) => {
+    await visit(page, FILLED, { width: FOLD, height: 844 })
+    for (const [label] of TONES) {
+      await sectionButton(page, label).click()
+      const { panel, entries } = childrenOf(label)
+      for (const entry of [panel, ...entries]) await expect(dropDownEntry(page, entry)).toBeVisible()
+      await settled(page)
+      for (const entry of [panel, ...entries]) {
+        await expect(dropDownEntry(page, entry)).toBeInViewport({ ratio: 1 })
+      }
+      await expectNoSidewaysScroll(page)
+    }
   })
 })
 
@@ -251,6 +416,51 @@ test.describe('scenario 3: the header and menu on a phone', () => {
 })
 
 test.describe('scenario 4: the open phone menu', () => {
+  test("shows each section's name in its gradient", async ({ page }) => {
+    await visit(page, '/design/frame', PHONE)
+    await openMenu(page)
+    await settled(page)
+    for (const [label, tone] of TONES) {
+      const name = menuOf(page).getByText(label, { exact: true }).first()
+      await name.scrollIntoViewIfNeeded()
+      expectTone(await paintedShares(page, name), tone, 0.05, label)
+    }
+  })
+
+  test('leaves no gap at the edge of the screen while it springs in', async ({ page }) => {
+    await visit(page, '/design/frame', PHONE)
+    // Whatever shows beside the menu is pink; the menu does not fade in, so that nothing shines through it.
+    await page.addStyleTag({
+      content: `[data-slot="sheet-overlay"] { background: #ff00ff !important; opacity: 1 !important }
+        [role="dialog"] { opacity: 1 !important }`,
+    })
+    // Stops the movement in its first picture, so that it can be looked at step by step.
+    await page.evaluate(() => {
+      const hold = () => {
+        const moves = document.querySelector('[role="dialog"]')?.getAnimations() ?? []
+        for (const move of moves) move.pause()
+        if (moves.length > 0) document.documentElement.dataset.held = ''
+        else requestAnimationFrame(hold)
+      }
+      hold()
+    })
+    await menuButton(page).click()
+    await expect(page.locator('html[data-held]')).toBeAttached()
+
+    for (let step = 0; step < 20; step++) {
+      await menuOf(page).evaluate((menu, part) => {
+        for (const move of menu.getAnimations()) {
+          move.currentTime = Number(move.effect?.getComputedTiming().endTime) * part
+        }
+      }, step / 20)
+      const edge = await page.screenshot({
+        animations: 'allow',
+        clip: { x: PHONE.width - 4, y: PHONE.height / 2, width: 4, height: 8 },
+      })
+      expect(await pinkIn(page, edge), `beside the menu, ${step * 5}% of the way`).toBe(0)
+    }
+  })
+
   test('keeps the keyboard and screen reader inside', async ({ page }) => {
     await open(page, '/design/frame', PHONE)
     await openMenu(page)
@@ -330,15 +540,22 @@ test.describe('scenario 4: the open phone menu', () => {
 
 test.describe('scenario 5: the current section', () => {
   test('is marked in the wide menu, for the eye and for screen readers', async ({ page }) => {
-    await open(page, '/', WIDE)
-    const contact = mainNav(page).getByRole('link', { name: 'Contact', exact: true })
-    await expect(contact).toBeVisible()
-    await expect(mainNav(page).locator('[aria-current]')).toHaveCount(0)
-    const plain = await look(contact)
-
-    await page.goto('/contact')
-    await expect(contact).toHaveAttribute('aria-current', 'page')
-    await expect.poll(() => look(contact)).not.toEqual(plain)
+    await visit(page, '/design/frame', WIDE)
+    for (const [label] of TONES) {
+      const section = sectionButton(page, label)
+      const { panel, entries } = childrenOf(label)
+      await goAsIf(page, '/design/frame')
+      await expect(mainNav(page).locator('[aria-current]')).toHaveCount(0)
+      await settled(page)
+      const plain = await look(section)
+      // On its own page and on each page in its drop-down, wherever that page's address is.
+      for (const { href } of [panel, ...entries]) {
+        await goAsIf(page, href)
+        await expect(section, href).toHaveAttribute('aria-current')
+        await expect(mainNav(page).locator('[aria-current]'), href).toHaveCount(1)
+        await expect.poll(() => look(section), href).not.toEqual(plain)
+      }
+    }
   })
 
   test('is marked in the phone menu, for the eye and for screen readers', async ({ page }) => {
@@ -360,8 +577,7 @@ test.describe('scenario 5: the current section', () => {
     await expect(mainNav(page).locator('[aria-current]')).toHaveCount(0)
     const plain = await look(servicesButton(page))
 
-    // The sub-pages do not exist yet. Next.js follows the address bar, so the menu sees this one.
-    await page.evaluate(() => window.history.pushState(null, '', '/services/events'))
+    await goAsIf(page, '/services/events')
     await expect(servicesButton(page)).toHaveAttribute('aria-current')
     await expect.poll(() => look(servicesButton(page))).not.toEqual(plain)
     await expect(mainNav(page).locator('[aria-current]')).toHaveCount(1)
@@ -400,6 +616,11 @@ test.describe('scenario 7: the footer', () => {
       const footer = footerOf(page)
       await footer.scrollIntoViewIfNeeded()
       await expect(footer).toContainText('E.G. Sound & Lighting')
+      const logo = footer.locator('img[src*="eg-wordmark"]')
+      await expect(logo).toBeVisible()
+      await expect
+        .poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+        .toBeGreaterThan(0)
       await expect(footer.getByText('TODO(owner): phone number')).toBeVisible()
       await expect(footer.getByText('TODO(owner): email address')).toBeVisible()
 
@@ -420,6 +641,25 @@ test.describe('scenario 7: the footer', () => {
       )
       // Only the confirmed profiles.
       await expect(footer.locator('a[href^="http"]')).toHaveCount(2)
+    })
+  }
+})
+
+test.describe("the footer's columns", () => {
+  for (const { width, columns } of [
+    { width: 1440, columns: 4 },
+    { width: 768, columns: 2 },
+    { width: 390, columns: 1 },
+  ]) {
+    test(`stand ${columns} beside each other at ${width} pixels`, async ({ page }) => {
+      await open(page, '/design/frame', { width, height: 900 })
+      const footer = footerOf(page)
+      await expect(footer.getByRole('heading', { name: 'Services', exact: true })).toBeVisible()
+      const lefts = [await footer.locator('img[src*="eg-wordmark"]').boundingBox()]
+      for (const title of await footer.getByRole('heading').all()) lefts.push(await title.boundingBox())
+      const edges = lefts.map((box) => box?.x ?? 0).toSorted((a, b) => a - b)
+      const distinct = edges.filter((x, i) => i === 0 || x - edges[i - 1]! > 8)
+      expect(distinct, 'where the columns start').toHaveLength(columns)
     })
   }
 })
@@ -459,6 +699,49 @@ test.describe('scenario 8: a section with sub-pages', () => {
     }
     // In reading order the section's own page comes first.
     expect(Math.min(...tops)).toBe(tops[0])
+  })
+
+  for (const [label, tone] of TONES) {
+    test(`"${label}" begins with a large ${tone} panel that opens its own page`, async ({ page }) => {
+      await sectionButton(page, label).click()
+      const { panel, entries } = childrenOf(label)
+      const large = dropDownEntry(page, panel)
+      await expect(large).toBeVisible()
+      await settled(page)
+
+      await expect(large).toContainText(label)
+      expectTone(await paintedShares(page, large), tone, 0.2, 'the panel')
+      for (const text of [label, panel.description]) {
+        expect(await inkOf(large.getByText(text, { exact: true })), text).toBe(BLACK)
+      }
+
+      const area = async (link: Locator) => {
+        const box = await link.boundingBox()
+        if (!box) throw new Error(`${link} is not shown`)
+        return { ...box, size: box.width * box.height }
+      }
+      const first = await area(large)
+      expect(entries.length).toBeGreaterThan(0)
+      for (const entry of entries) {
+        const other = await area(dropDownEntry(page, entry))
+        expect(first.size, `beside "${entry.label}"`).toBeGreaterThan(1.5 * other.size)
+        expect(first.x + first.width, `beside "${entry.label}"`).toBeLessThanOrEqual(other.x + 0.5)
+      }
+
+      await large.click()
+      await expect(page).toHaveURL(panel.href)
+      await expect(large).toBeHidden()
+    })
+  }
+
+  test('one section after the other: only the last one is open', async ({ page }) => {
+    const [audio, lighting] = [childrenOf('Audio Equipment'), childrenOf('Lighting Systems')]
+    await sectionButton(page, 'Audio Equipment').click()
+    await expect(dropDownEntry(page, audio.panel)).toBeVisible()
+    await sectionButton(page, 'Lighting Systems').click()
+    await expect(dropDownEntry(page, lighting.panel)).toBeVisible()
+    await expect(dropDownEntry(page, audio.panel)).toBeHidden()
+    await expect(sectionButton(page, 'Audio Equipment')).toHaveAttribute('aria-expanded', 'false')
   })
 
   for (const key of ['Enter', 'Space']) {
@@ -501,19 +784,23 @@ test.describe('scenario 8: a section with sub-pages', () => {
 })
 
 test.describe('edge cases', () => {
-  for (const width of [1440, 1280, 1024, 768, ...PHONE_WIDTHS]) {
+  for (const width of [1920, 1440, FOLD, FOLD - 1, 1024, 820, 768, ...PHONE_WIDTHS]) {
     test(`nothing scrolls sideways and every section is within reach at ${width} pixels`, async ({
       page,
     }) => {
+      // Four pages, each with its menu.
+      test.setTimeout(90_000)
       for (const { path, nav } of FRAMES) {
         await open(page, path, { width, height: 900 })
         await expect(contactOf(page)).toBeInViewport({ ratio: 1 })
         await expect(phoneOf(page)).toBeInViewport({ ratio: 1 })
         await expectNoSidewaysScroll(page)
-        // The spec leaves the width at which the menu folds open; exactly one of the two is there.
-        const folded = await menuButton(page).isVisible()
-        await expect(mainNav(page)).toBeVisible({ visible: !folded })
-        if (folded) {
+        // One fold width for every page, whether the places are filled or not.
+        if (width >= FOLD) {
+          await expect(menuButton(page)).toBeHidden()
+          await expectWideMenu(page, nav)
+        } else {
+          await expect(mainNav(page)).toBeHidden()
           await openMenu(page)
           await expectAllSections(menuOf(page), nav)
         }
@@ -521,14 +808,14 @@ test.describe('edge cases', () => {
     })
   }
 
-  test('widening the window with the menu open closes it, and the page scrolls again', async ({
+  test('widening the window just past the fold closes the open menu, and the page scrolls again', async ({
     page,
     isMobile,
   }) => {
-    await open(page, '/design/frame', PHONE)
+    await open(page, '/design/frame', { width: FOLD - 1, height: 844 })
     await makeLong(page)
     await openMenu(page)
-    await page.setViewportSize(WIDE)
+    await page.setViewportSize({ width: FOLD, height: 844 })
     await expect(menuOf(page)).toBeHidden()
     await expect(mainNav(page)).toBeVisible()
     await expect(page.getByRole('main')).toBeVisible()

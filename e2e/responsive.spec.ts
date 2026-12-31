@@ -10,7 +10,7 @@ import { visit } from './support/visit'
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
-const WIDTHS = [1440, 1024, 768, 360, 320].map((width) => ({ width, height: 900 }))
+const WIDTHS = [1920, 1440, 1279, 1024, 768, 360, 320].map((width) => ({ width, height: 900 }))
 
 /** Zooming to 200% halves the window: these are 2560, 1440, 1280 and 640 pixels wide. */
 const ZOOMED = [
@@ -277,12 +277,15 @@ test.describe('in forced colours', () => {
   }
 
   test('the menu still shows the current section', async ({ page }) => {
-    const contact = page.getByRole('banner').getByRole('navigation').getByRole('link', { name: 'Contact' })
-    const size = { width: 1440, height: 900 }
-    await visit(page, '/', size)
-    const plain = await look(contact)
-    await visit(page, '/contact', size)
-    expect(await look(contact)).not.toEqual(plain)
+    const services = page
+      .getByRole('banner')
+      .getByRole('navigation')
+      .getByRole('button', { name: 'Services' })
+    await visit(page, '/design/frame', { width: 1440, height: 900 })
+    const plain = await look(services)
+    // The page does not exist yet. Next.js follows the address bar, so the menu sees it.
+    await page.evaluate(() => window.history.pushState(null, '', '/services'))
+    await expect.poll(() => look(services)).not.toEqual(plain)
   })
 
   test('buttons and fields still have an edge, and the focus still shows', async ({ page }) => {

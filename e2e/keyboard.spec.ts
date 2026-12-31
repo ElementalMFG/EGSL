@@ -121,14 +121,20 @@ const readStop = (page: Page): Promise<Stop | null> =>
     const shown = Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0)
     if (shown < Math.min(box.height, 8) - 0.5) faults.push('is outside the window')
     for (let part = element.parentElement; part && part !== document.body; part = part.parentElement) {
-      if (getComputedStyle(part).overflow === 'visible') continue
+      const { overflow, overflowY } = getComputedStyle(part)
+      if (overflow === 'visible') continue
       const { left, top } = part.getBoundingClientRect()
       const inner = { left: left + part.clientLeft, top: top + part.clientTop }
-      cut(`<${part.tagName.toLowerCase()} data-slot="${part.dataset.slot}">`, {
-        ...inner,
-        right: inner.left + part.clientWidth,
-        bottom: inner.top + part.clientHeight,
-      })
+      const limit = { ...inner, right: inner.left + part.clientWidth, bottom: inner.top + part.clientHeight }
+      const place = `<${part.tagName.toLowerCase()} data-slot="${part.dataset.slot}">`
+      // A panel that scrolls, such as a long phone menu, is treated as the window is.
+      if (/auto|scroll/.test(overflowY) && part.scrollHeight > part.clientHeight) {
+        const inside = Math.min(box.bottom, limit.bottom) - Math.max(box.top, limit.top)
+        if (inside < Math.min(box.height, 8) - 0.5) faults.push(`is outside ${place}`)
+        cut(place, { ...limit, top: -Infinity, bottom: Infinity })
+      } else {
+        cut(place, limit)
+      }
     }
 
     const header = document.querySelector('body > header')
@@ -268,7 +274,7 @@ test.describe('the menus and the footer', () => {
       expect((await currentStop(page))?.faults, `entry ${i + 1}`).toEqual([])
     }
     await page.keyboard.press('Tab')
-    await expect(page.getByRole('banner').getByRole('link', { name: 'Projects', exact: true })).toBeFocused()
+    await expect(page.getByRole('banner').getByRole('button', { name: 'About' })).toBeFocused()
     await page.keyboard.press('Shift+Tab')
     await expect
       .poll(() => page.evaluate(() => document.activeElement?.textContent))

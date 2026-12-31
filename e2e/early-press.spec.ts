@@ -1,16 +1,17 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { FILLED, FOLD } from './support/header'
 
 // On a slow connection the header is on screen before its scripts have arrived. A press on a menu button
 // in that time is not lost: the menu opens as soon as it can.
 
 /** Presses the button while every script file is still on its way, then lets the files through. */
-async function pressEarly(page: Page, button: Locator) {
+async function pressEarly(page: Page, button: Locator, path = '/design/frame') {
   const arrived = Promise.withResolvers<void>()
   await page.route('**/*.js*', async (route) => {
     await arrived.promise
     await route.continue()
   })
-  await page.goto('/design/frame', { waitUntil: 'commit' })
+  await page.goto(path, { waitUntil: 'commit' })
   await button.click()
   await expect(button).toHaveAttribute('aria-expanded', 'false')
   arrived.resolve()
@@ -22,6 +23,15 @@ test('an early press on a section opens its drop-down', async ({ page }) => {
   await pressEarly(page, services)
   await expect(services).toHaveAttribute('aria-expanded', 'true')
   await expect(page.getByRole('link', { name: 'Sample: domes' })).toBeVisible()
+})
+
+test('an early press works at the narrowest wide menu too', async ({ page }) => {
+  await page.setViewportSize({ width: FOLD, height: 900 })
+  const audio = page.getByRole('banner').getByRole('button', { name: 'Audio Equipment' })
+  await pressEarly(page, audio, FILLED)
+  await expect(audio).toHaveAttribute('aria-expanded', 'true')
+  const dropDown = page.locator('[data-slot="navigation-menu-content"]')
+  await expect(dropDown.getByRole('link', { name: 'Microphones' })).toBeVisible()
 })
 
 test('an early press on the menu button opens the menu', async ({ page }) => {

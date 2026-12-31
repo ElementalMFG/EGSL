@@ -2,9 +2,10 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { TONES } from '@/lib/design/tones'
 import { isCurrent, sampleNav, siteNav, type NavEntry } from '@/lib/navigation/site-nav'
 
-// specs/002-design-system-and-shell/data-model.md NavEntry (T012, FR-003).
+// specs/002-design-system-and-shell/data-model.md NavEntry (T012, T045, FR-003).
 
 const APP = fileURLToPath(new URL('../../app', import.meta.url))
 
@@ -37,6 +38,25 @@ describe('isCurrent', () => {
   ])('for / on %s is %s', (pathname, current) => {
     expect(isCurrent(home, pathname)).toBe(current)
   })
+
+  // The wide menu shows only the section's name while its drop-down is closed.
+  it.each([
+    ['/about', true],
+    ['/projects', true],
+    ['/projects/sample', true],
+    ['/projects-old', false],
+    ['/contact', false],
+  ])('for a section with a page at another address, on %s is %s', (pathname, current) => {
+    const section: NavEntry = {
+      label: 'About',
+      href: '/about',
+      children: [
+        { label: 'About', href: '/about', description: 'Sample description' },
+        { label: 'Projects', href: '/projects', description: 'Sample description' },
+      ],
+    }
+    expect(isCurrent(section, pathname)).toBe(current)
+  })
 })
 
 describe.each([
@@ -49,7 +69,8 @@ describe.each([
   it('names every entry and gives it a path on this site', () => {
     for (const entry of [...nav, ...subEntries]) {
       expect(entry.label.trim()).not.toBe('')
-      expect(entry.href).toMatch(/^\/(?!\/)/)
+      // Without a query: the current section is found by its path alone.
+      expect(entry.href).toMatch(/^\/(?!\/)[^?#]*$/)
     }
   })
 
@@ -69,30 +90,66 @@ describe.each([
   it('goes one level deep', () => {
     for (const entry of subEntries) expect(entry, entry.label).not.toHaveProperty('children')
   })
+
+  it('gives every entry a name and an address of its own', () => {
+    const pages = nav.flatMap((entry): readonly NavEntry[] => entry.children ?? [entry])
+    for (const values of [pages.map(({ label }) => label), pages.map(({ href }) => href)]) {
+      expect(values).toEqual([...new Set(values)])
+    }
+  })
+
+  it('has exactly one current entry on each of its pages', () => {
+    for (const entry of nav) {
+      for (const { href } of entry.children ?? [entry]) {
+        const current = nav.filter((one) => isCurrent(one, href)).map(({ label }) => label)
+        expect(current, href).toEqual([entry.label])
+      }
+    }
+  })
+
+  it('names only tones that exist', () => {
+    for (const entry of nav) {
+      expect([undefined, ...Object.keys(TONES)], entry.label).toContain(Reflect.get(entry, 'tone'))
+    }
+  })
 })
 
 describe('sampleNav', () => {
+  const SECTIONS = {
+    'Audio Equipment': ['PA Systems', 'Microphones', 'Mixers', 'Speakers'],
+    'Lighting Systems': ['LED Fixtures', 'Moving Heads', 'Control Systems', 'Special Effects'],
+    'Stage & DJ': ['Staging', 'Rigging', 'Curtains & Drapes'],
+    Services: ['Events', 'Structures', 'Domes', 'Art installations', 'Production'],
+    About: ['Projects', 'Brands'],
+  }
+
   it('holds the sections of FR-003, in order', () => {
-    expect(sampleNav.map((entry) => entry.label)).toEqual([
-      'Equipment',
-      'Services',
-      'Projects',
-      'Brands',
-      'About',
-      'Contact',
-    ])
+    expect(sampleNav.map((entry) => entry.label)).toEqual([...Object.keys(SECTIONS), 'Contact'])
   })
 
-  it('has the five sub-entries under Services only, after its own page', () => {
-    const sections = sampleNav.filter((entry) => entry.children)
-    expect(sections.map((entry) => entry.label)).toEqual(['Services'])
-    expect(sections[0]?.children?.slice(1).map((entry) => entry.label)).toEqual([
-      'Events',
-      'Structures',
-      'Domes',
-      'Art installations',
-      'Production',
-    ])
+  it.each(Object.entries(SECTIONS))("%s has its own page and the original's entries", (label, entries) => {
+    const section = sampleNav.find((entry) => entry.label === label)
+    // The first one is the panel, which carries the section's name.
+    expect(section?.children?.map((entry) => entry.label)).toEqual([label, ...entries])
+  })
+
+  it.each([
+    ['Audio Equipment', 'audio'],
+    ['Lighting Systems', 'lighting'],
+  ])('%s has the %s tone', (label, tone) => {
+    expect(sampleNav.find((entry) => entry.label === label)).toHaveProperty('tone', tone)
+  })
+
+  it.each(['Stage & DJ', 'Services', 'About'])('%s is neon, named or by default', (label) => {
+    const section = sampleNav.find((entry) => entry.label === label)
+    expect(section).toBeDefined()
+    expect([undefined, 'neon']).toContain(Reflect.get(section ?? {}, 'tone'))
+  })
+
+  it('says of every sub-entry that it is a sample', () => {
+    for (const { label, description } of sampleNav.flatMap((entry) => entry.children ?? [])) {
+      expect(description, label).toMatch(/^Sample: /)
+    }
   })
 })
 
