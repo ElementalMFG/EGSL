@@ -25,6 +25,10 @@ const MAY_FADE = [
   'text-decoration-color',
   'fill',
   'stroke',
+  // The colours of a gradient fill, which Tailwind's transition-colors names too.
+  '--tw-gradient-from',
+  '--tw-gradient-via',
+  '--tw-gradient-to',
 ]
 const FADE = 300
 
