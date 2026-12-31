@@ -55,6 +55,27 @@ export function declarations(css: string): Declaration[] {
   return found
 }
 
+/** token -> hex, from the table of contracts/design-tokens.md: what the site must show. */
+export const CONTRACT = new Map<string, string>(
+  read('specs/002-design-system-and-shell/contracts/design-tokens.md')
+    .split('\n')
+    .filter((line) => /^\|\s*`[\w-]+`[^|]*\|\s*`#/.test(line))
+    .flatMap((line) => {
+      const [names = [], values = []] = line
+        .split('|')
+        .slice(1, 3)
+        .map((cell) => [...cell.matchAll(/`([^`]+)`/g)].map((match) => match[1]!))
+      return names.map((name, i): [string, string] => [name, values[values.length === 1 ? 0 : i]!])
+    }),
+)
+
+/** The three gradients, 135deg, from and to: docs/rebuild/design-guide.md section 2. */
+export const GRADIENTS = {
+  neon: ['neon-green', 'neon-cyan'],
+  audio: ['neon-purple', 'neon-cyan'],
+  lighting: ['neon-orange', 'neon-yellow'],
+} as const
+
 const require = createRequire(import.meta.url)
 
 /** The stylesheet behind a CSS `@import`, as the Tailwind build would find it. */

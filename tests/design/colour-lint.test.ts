@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { ROOT } from './css'
 
-// 002 T005 (FR-007, US1 scenario 7, research R3): colours typed by hand are rejected.
+// 002 T005, T039 (FR-007, US1 scenario 7, research R3): colours typed by hand are rejected.
 
 const eslint = new ESLint({ cwd: ROOT })
 const FOLDERS = ['app/x.tsx', 'components/x.tsx']
@@ -47,7 +47,8 @@ const REFUSED = [
 const ALLOWED = [
   'bg-card text-brand',
   'hover:bg-primary/90 border-input ring-ring',
-  'text-type-audio bg-brand-deep from-heading-from to-heading-to',
+  'text-type-rigging text-neon-purple-text border-neon-green/30 from-neon-orange to-neon-yellow',
+  'gradient-neon gradient-text card-glow [--edge:var(--neon-pink)]',
   'text-sm text-[0.875rem] border-[3px]',
   'Black and white photography',
   'We hire white dance floors and black drapes.',

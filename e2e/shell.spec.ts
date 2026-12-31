@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { sampleNav, siteNav, type NavEntry } from '../lib/navigation/site-nav'
 import { expectNoSidewaysScroll, expectOneRow } from './support/layout'
 
-// The public frame, the home page and the contact page: User Story 1 and FR-017 (T014).
+// The public frame and the contact page: User Story 1 (T014). The home page itself is in home.spec.ts.
 // /design/frame is the frame with the sample menu. The stand-in settings hold no phone number or email;
 // settings-change.spec.ts covers the header row with a real number in it.
 
@@ -590,55 +590,4 @@ test.describe('without JavaScript', () => {
       await expect(menu.getByRole('link', { name: label, exact: true })).toBeVisible()
     }
   })
-})
-
-test.describe('the home page and what is left of the starter (FR-017)', () => {
-  const NAME = 'E.G. Sound & Lighting'
-  const TAGLINE = 'Creating Experiences for People to Experience Creation'
-
-  test('has the logo, the tagline and the contact button, and nothing made up', async ({ page }) => {
-    await open(page, '/', WIDE)
-    const main = page.getByRole('main')
-    await expect(main.getByRole('heading', { level: 1, name: NAME })).toBeVisible()
-    const logo = main.getByRole('img', { name: NAME })
-    await expect(logo).toBeVisible()
-    await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
-    await expect(main.getByText(TAGLINE)).toBeVisible()
-    await expect(main.getByRole('link', { name: 'Contact us' })).toHaveAttribute('href', '/contact')
-
-    const lines = (await main.innerText())
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean)
-    expect(lines.filter((line) => !line.startsWith('TODO(owner)')).toSorted()).toEqual([
-      'Contact us',
-      TAGLINE,
-    ])
-  })
-
-  test('each page has its own title', async ({ page }) => {
-    await page.goto('/')
-    await expect(page).toHaveTitle(NAME)
-    await page.goto('/contact')
-    await expect(page).toHaveTitle(`Contact | ${NAME}`)
-  })
-
-  test('the icons are images of our own', async ({ page }) => {
-    await page.goto('/')
-    for (const rel of ['icon', 'apple-touch-icon']) {
-      const icon = page.locator(`link[rel="${rel}"]`)
-      await expect(icon).toHaveCount(1)
-      const href = (await icon.getAttribute('href')) ?? ''
-      expect(href).toMatch(/^\/(apple-)?icon\.png/)
-      const response = await page.request.get(href)
-      expect(response.status()).toBe(200)
-      expect(response.headers()['content-type']).toContain('image/png')
-    }
-  })
-
-  for (const file of ['favicon.ico', 'file.svg', 'globe.svg', 'next.svg', 'vercel.svg', 'window.svg']) {
-    test(`the starter's ${file} is gone`, async ({ request }) => {
-      expect((await request.get(`/${file}`)).status()).toBe(404)
-    })
-  }
 })

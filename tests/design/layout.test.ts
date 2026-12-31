@@ -4,17 +4,17 @@ import RootLayout, { metadata } from '@/app/layout'
 
 import { declarations, read } from './css'
 
-// 002 T006 (FR-017, research R1): the typefaces and the title template.
+// 002 T039 (FR-008, FR-017, research R1): Inter alone, and the title template.
 
-const fonts = vi.hoisted(() => new Map<string, { variable?: string }>())
+const fonts = vi.hoisted(() => new Map<string, { variable?: string; weight?: unknown }>())
 
 vi.mock('next/font/google', () => {
-  const font = (name: string) => (options: { variable?: string }) => {
+  const font = (name: string) => (options: { variable?: string; weight?: unknown }) => {
     fonts.set(name, options)
     return { variable: `class${options.variable}`, className: name, style: { fontFamily: name } }
   }
-  // Geist is mocked too, so that the starter layout loads and fails on what it lacks.
-  return Object.fromEntries(['Orbitron', 'Inter', 'Geist', 'Geist_Mono'].map((name) => [name, font(name)]))
+  // Orbitron is mocked too, so that the old layout loads and fails on what it must no longer do.
+  return Object.fromEntries(['Orbitron', 'Inter'].map((name) => [name, font(name)]))
 })
 
 describe('root layout', () => {
@@ -22,19 +22,23 @@ describe('root layout', () => {
     expect(metadata.title).toMatchObject({ template: '%s | E.G. Sound & Lighting' })
   })
 
-  it.each([
-    ['Orbitron', '--font-heading'],
-    ['Inter', '--font-sans'],
-  ])('loads %s and uses it for %s', (name, themeProperty) => {
-    const variable = fonts.get(name)?.variable
-    expect(variable, `${name} is not loaded with a CSS variable`).toBeDefined()
+  it('loads Inter and nothing else, in every weight', () => {
+    expect([...fonts.keys()]).toEqual(['Inter'])
+    // Without a weight it is the variable typeface, which has the 900 of the home title.
+    expect(fonts.get('Inter')?.weight ?? 'variable').toBe('variable')
+  })
 
-    const theme = declarations(read('app/globals.css')).find(
-      (d) => d.property === themeProperty && d.path[0]!.startsWith('@theme'),
-    )
-    expect(theme?.value).toContain(`var(${variable})`)
+  it('uses Inter for headings and for text', () => {
+    const variable = fonts.get('Inter')?.variable
+    expect(variable, 'Inter is not loaded with a CSS variable').toBeDefined()
     expect(JSON.stringify(RootLayout({ children: null, params: Promise.resolve({}) }))).toContain(
       `class${variable}`,
     )
+    const theme = declarations(read('app/globals.css')).filter((d) => d.path[0]!.startsWith('@theme'))
+    const typeface = (property: string) => theme.find((d) => d.property === property)?.value
+    expect(typeface('--font-sans')).toContain(`var(${variable})`)
+    // A typeface of its own for headings is not needed; where the name stays, it is Inter too.
+    const heading = typeface('--font-heading')
+    if (heading !== 'var(--font-sans)') expect(heading ?? `var(${variable})`).toContain(`var(${variable})`)
   })
 })

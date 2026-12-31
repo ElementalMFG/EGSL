@@ -1,30 +1,35 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { declarations, read } from '../tests/design/css'
+import {
+  contrast as contrastOf,
+  hue as hueOf,
+  luminance as luminanceOf,
+  rgb,
+  type Rgb,
+} from '../tests/design/colour'
+import { CONTRACT, GRADIENTS } from '../tests/design/css'
 import { expectNoSidewaysScroll } from './support/layout'
 import { PAGES } from './support/pages'
+import { brightest, coloursAt } from './support/pixels'
+import { visit } from './support/visit'
 
 // How the site looks, measured in the browser, and every building block on the reference page: User
-// Story 2, FR-007 to FR-010 and FR-018 to FR-021 (T023). What the blocks say is in
-// tests/blocks/blocks.test.tsx, and the contrast of every colour in tests/design/contrast.test.ts.
+// Story 2, FR-007 to FR-010, FR-018 to FR-021 and FR-024 (T023, T040). What the blocks say is in
+// tests/blocks/blocks.test.tsx, the contrast of every colour in tests/design/contrast.test.ts, and what
+// each utility does in look-utilities.spec.ts.
 
 const PHONE = { width: 390, height: 844 }
 const WIDE = { width: 1440, height: 900 }
 
 type Rgba = [number, number, number, number]
 
-/** The colours of the named set, as written in app/globals.css. */
-const TOKENS = new Map(
-  declarations(read('app/globals.css'))
-    .filter(({ path, value }) => path.join() === ':root' && /^#[0-9a-f]{6}$/i.test(value))
-    .map(({ property, value }) => [property.slice(2), value]),
-)
+/** A colour of the named set, as contracts/design-tokens.md states it. */
 function token(name: string): Rgba {
-  const hex = TOKENS.get(name)
-  if (!hex) throw new Error(`app/globals.css has no colour ${name}`)
-  return [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).concat(255) as Rgba
+  const hex = CONTRACT.get(name)
+  if (!hex) throw new Error(`the contract has no colour ${name}`)
+  return [...rgb(hex), 255]
 }
 
-const TYPES = ['audio', 'lighting', 'staging', 'video', 'effects', 'other']
+const TYPES = ['audio', 'lighting', 'staging', 'video', 'effects', 'rigging', 'other']
 
 async function open(page: Page, path: string, size?: { width: number; height: number }) {
   if (size) await page.setViewportSize(size)
@@ -48,27 +53,13 @@ const painted = (page: Page, colours: string[]) =>
 
 const same = (a: Rgba, b: Rgba) => a.every((channel, i) => Math.abs(channel - b[i]!) <= 1)
 
-function luminance([r, g, b]: Rgba): number {
-  const [red, green, blue] = [r, g, b].map((channel) => {
-    const share = channel / 255
-    return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!
-}
+const solid = ([r, g, b]: Rgba): Rgb => [r, g, b]
+const luminance = (colour: Rgba) => luminanceOf(solid(colour))
+const contrast = (a: Rgba, b: Rgba) => contrastOf(solid(a), solid(b))
+const hue = (colour: Rgba) => hueOf(solid(colour))
 
-function contrast(a: Rgba, b: Rgba): number {
-  const [dark, light] = [luminance(a), luminance(b)].toSorted((x, y) => x - y)
-  return (light! + 0.05) / (dark! + 0.05)
-}
-
-/** The hue in degrees, or null for a colour too grey to have one. */
-function hue([r, g, b]: Rgba): number | null {
-  const max = Math.max(r, g, b)
-  const range = max - Math.min(r, g, b)
-  if (range < 40) return null
-  const sixth = max === r ? ((g - b) / range + 6) % 6 : max === g ? (b - r) / range + 2 : (r - g) / range + 4
-  return sixth * 60
-}
+/** The colours of a gradient, in order, as the browser reports them. */
+const stopsOf = (image: string) => image.match(/(?:rgba?|color|oklab|oklch|lab|lch)\([^()]*\)/g) ?? []
 
 /** Every colour painted by a visible element or its ::before and ::after, gradients included. */
 const coloursIn = (area: Locator) =>
@@ -96,15 +87,14 @@ test.describe('on a device that prefers a light theme', () => {
   test.use({ colorScheme: 'light' })
 
   for (const { path } of PAGES) {
-    test(`${path} is near-black with light text`, async ({ page }) => {
+    test(`${path} is black with light text`, async ({ page }) => {
       await open(page, path)
       const body = await page.locator('body').evaluate((element) => {
         const { backgroundColor, color } = getComputedStyle(element)
         return { backgroundColor, color, scheme: getComputedStyle(document.documentElement).colorScheme }
       })
       const [background, text] = await painted(page, [body.backgroundColor, body.color])
-      expect(background![3]).toBe(255)
-      expect(luminance(background!)).toBeLessThan(0.01)
+      expect(background).toEqual(token('background'))
       expect(luminance(text!)).toBeGreaterThan(0.8)
       // Scroll bars and the browser's own parts of a form are dark too.
       expect(body.scheme).toBe('dark')
@@ -114,7 +104,7 @@ test.describe('on a device that prefers a light theme', () => {
 
 test.describe('typefaces and colours', () => {
   for (const { path } of PAGES) {
-    test(`${path} has Orbitron headings and Inter text, from the site itself`, async ({ page }) => {
+    test(`${path} is set in Inter alone, from the site itself`, async ({ page }) => {
       const elsewhere: string[] = []
       page.on('request', (request) => {
         if (request.resourceType() === 'font' && new URL(request.url()).hostname !== 'localhost') {
@@ -126,54 +116,179 @@ test.describe('typefaces and colours', () => {
         await document.fonts.ready
         const first = (element: Element) =>
           getComputedStyle(element).fontFamily.split(',')[0]!.replace(/["']/g, '').trim()
-        const wrong = (selector: string, font: string) =>
-          [...document.querySelectorAll(selector)]
-            .filter((element) => element.checkVisibility() && first(element) !== font)
-            .map((element) => `${first(element)}: ${element.textContent.trim().slice(0, 40)}`)
+        const heading = document.querySelector('h1')!
         return {
-          headings: wrong('h1, h2, h3', 'Orbitron'),
-          text: wrong('body, p, td, th, label, button, input, textarea', 'Inter'),
-          capitals: getComputedStyle(document.querySelector('h1')!).textTransform,
-          loaded: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family),
+          other: [...document.querySelectorAll('body, body *')]
+            .filter((element) => element.checkVisibility() && first(element) !== 'Inter')
+            .map((element) => `${first(element)}: ${element.textContent.trim().slice(0, 40)}`),
+          weight: Number(getComputedStyle(heading).fontWeight),
+          loaded: [...document.fonts]
+            .filter((face) => face.status === 'loaded')
+            .map((face) => face.family.replace(/["']/g, ''))
+            // The system typeface that stands in, in Inter's proportions, until Inter is there.
+            .filter((family) => !family.endsWith('Fallback')),
         }
       })
-      expect(used.headings).toEqual([])
-      expect(used.text).toEqual([])
-      expect(used.capitals).toBe('uppercase')
-      expect(used.loaded.map((family) => family.replace(/["']/g, ''))).toEqual(
-        expect.arrayContaining(['Orbitron', 'Inter']),
-      )
+      expect(used.other).toEqual([])
+      expect([...new Set(used.loaded)]).toEqual(['Inter'])
+      expect(used.weight, 'the main heading is very heavy').toBeGreaterThanOrEqual(800)
       expect(elsewhere).toEqual([])
     })
 
-    test(`${path} has no green, except for success on the reference page`, async ({ page }) => {
+    test(`${path} has none of the old blue outside the logo picture`, async ({ page }) => {
       await open(page, path)
-      const css = await coloursIn(page.locator('body'))
+      const css = await coloursIn(page.locator('html'))
       const colours = await painted(page, css)
-      const green = css.filter((_, i) => {
+      // Between the blue of "information" and the purple of audio.
+      const blue = css.filter((_, i) => {
         const degrees = hue(colours[i]!)
-        if (colours[i]![3] === 0 || degrees === null || degrees < 75 || degrees > 165) return false
-        return !(path === '/design' && same(colours[i]!, token('success')))
+        return colours[i]![3] > 0 && degrees !== null && degrees > 212 && degrees < 245
       })
-      expect(green).toEqual([])
+      expect(blue).toEqual([])
+    })
+
+    test(`${path} has gradient letters only at 24 pixels or more`, async ({ page }) => {
+      await open(page, path)
+      const letters = await page.evaluate(() =>
+        [...document.querySelectorAll('body *')]
+          .filter((element) => element.checkVisibility() && element.textContent.trim())
+          .filter((element) => getComputedStyle(element).backgroundClip === 'text')
+          .map((element) => ({
+            text: element.textContent.trim().slice(0, 40),
+            image: getComputedStyle(element).backgroundImage,
+            large: Number.parseFloat(getComputedStyle(element).fontSize) >= 24,
+          })),
+      )
+      expect(letters.filter(({ large }) => !large)).toEqual([])
+      const ends = Object.values(GRADIENTS).map((pair) => pair.map(token))
+      for (const { text, image } of letters) {
+        const stops = await painted(page, stopsOf(image))
+        const known = ends.some(
+          (pair) => pair.length === stops.length && pair.every((end, i) => same(end, stops[i]!)),
+        )
+        expect(known, `"${text}" is in one of the three gradients: ${image}`).toBe(true)
+      }
     })
   }
 
-  test("links, the main button and the focus ring are in the logo's blue", async ({ page }) => {
+  test('links, the main button and the focus ring are neon', async ({ page }) => {
     await open(page, '/design')
     const link = await page
       .getByRole('link', { name: 'a sample link' })
       .evaluate((element) => getComputedStyle(element).color)
-    const button = await section(page, 'Buttons')
-      .getByRole('button', { name: 'Main', exact: true })
-      .first()
-      .evaluate((element) => getComputedStyle(element).backgroundImage)
-    const fill = button.match(/(?:rgba?|color|oklab|oklch|lab|lch)\([^()]*\)/g) ?? []
-    expect(fill.length, `a gradient: ${button}`).toBeGreaterThanOrEqual(2)
-    const logo = hue(token('brand-deep'))!
-    for (const colour of [...(await painted(page, [link, ...fill])), token('ring')]) {
-      expect(Math.abs((hue(colour) ?? 0) - logo), `rgb(${colour.join(' ')})`).toBeLessThanOrEqual(15)
+    const button = section(page, 'Buttons').getByRole('button', { name: 'Main', exact: true }).first()
+    const { fill, text } = await button.evaluate((element) => {
+      const { backgroundImage, color } = getComputedStyle(element)
+      return { fill: backgroundImage, text: color }
+    })
+    await button.focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    await expect(button).toBeFocused()
+    const ring = await button.evaluate((element) => getComputedStyle(element).outlineColor)
+    expect(await painted(page, [link, ring, text, ...stopsOf(fill)])).toEqual(
+      ['neon-green', 'neon-green', 'primary-foreground', 'neon-green', 'neon-cyan'].map(token),
+    )
+  })
+})
+
+test.describe('the haze', () => {
+  // On the public frame. The admin frame is plain black, and /design has no frame.
+  const FRAMED = ['/', '/contact', '/design/frame', '/design/sign-in']
+  const GLOWS = [
+    { name: 'neon-purple', x: 0.2, y: 0.5 },
+    { name: 'neon-green', x: 0.8, y: 0.2 },
+    { name: 'neon-cyan', x: 0.4, y: 0.8 },
+  ]
+
+  /** The whole page with only its ground: nothing that stands on the haze. */
+  async function ground(page: Page) {
+    await page.addStyleTag({
+      content: `header, footer, main > *, body > a, [data-slot], noscript { visibility: hidden !important }
+        main > * *, header *, footer * { visibility: hidden !important }`,
+    })
+    return page.screenshot({ scale: 'css', fullPage: true })
+  }
+
+  for (const path of FRAMED) {
+    test(`${path} has it once: purple left, green top right, cyan below, each at 10%`, async ({ page }) => {
+      await open(page, path)
+      const picture = await ground(page)
+      const { width, height } = await page.evaluate(() => ({
+        width: document.documentElement.clientWidth,
+        height: document.documentElement.scrollHeight,
+      }))
+      const shown = await coloursAt(
+        page,
+        picture,
+        GLOWS.map(({ x, y }) => [x * width, y * height]),
+      )
+      for (const [i, { name }] of GLOWS.entries()) {
+        const colour = shown[i]!
+        const own = solid(token(name))
+        for (const [channel, strength] of own.entries()) {
+          // Its own tenth, or a little less under the other two; never more than all three together.
+          expect(colour[channel], `${name}: ${colour}`).toBeGreaterThanOrEqual(strength * 0.081 - 2)
+          expect(colour[channel], `${name}: ${colour}`).toBeLessThanOrEqual(token('glow')[channel]! + 2)
+        }
+      }
+      // Quiet text is measured on `glow`: no spot of the page may be brighter.
+      const peak = await brightest(page, picture)
+      expect(contrastOf(solid(token('muted-foreground')), peak), `${peak}`).toBeGreaterThanOrEqual(5.5)
+    })
+  }
+
+  test('covers the page, not the window, so its colour shifts while scrolling', async ({ page }) => {
+    await open(page, '/contact', { width: 1440, height: 400 })
+    const height = await page.evaluate(() => document.documentElement.scrollHeight)
+    expect(height).toBeGreaterThan(600)
+    await ground(page)
+    const at = async (top: number) => {
+      await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), top)
+      const [colour] = await coloursAt(page, await page.screenshot({ scale: 'css' }), [[1152, 200]])
+      return colour!
     }
+    const [first, last] = [await at(0), await at(height)]
+    expect(Math.max(...first.map((channel, i) => Math.abs(channel - last[i]!)))).toBeGreaterThan(5)
+  })
+})
+
+test.describe('sizes and shapes of the design guide', () => {
+  const measure = (place: Locator, property: 'fontSize' | 'fontWeight' | 'borderTopLeftRadius') =>
+    place.evaluate(
+      (element, name) => Math.round(Number.parseFloat(getComputedStyle(element)[name])),
+      property,
+    )
+
+  for (const { width, title, heading } of [
+    { width: 1440, title: 72, heading: 38 },
+    { width: 390, title: 38, heading: 24 },
+  ]) {
+    test(`titles are ${title} and ${heading} pixels at ${width}`, async ({ page }) => {
+      await open(page, '/contact', { width, height: 900 })
+      const main = page.getByRole('heading', { level: 1 })
+      expect(await measure(main, 'fontSize')).toBe(title)
+      expect(await measure(main, 'fontWeight')).toBe(800)
+      await expect(main).toHaveCSS('text-transform', 'none')
+      await open(page, '/design', { width, height: 900 })
+      const second = page.getByRole('heading', { name: 'Sample section heading', exact: true })
+      expect(await measure(second, 'fontSize')).toBe(heading)
+      expect(await measure(second, 'fontWeight')).toBe(700)
+    })
+  }
+
+  test('buttons and fields have corners of 4 pixels, cards of 6, and badges are round', async ({ page }) => {
+    await open(page, '/design')
+    const card = page
+      .locator('[data-slot="card"]')
+      .filter({ has: page.getByRole('heading', { name: 'Lights up', exact: true }) })
+    const button = section(page, 'Buttons').getByRole('button', { name: 'Main', exact: true }).first()
+    const field = page.getByRole('textbox', { name: 'Text field' }).first()
+    expect(await measure(button, 'borderTopLeftRadius')).toBe(4)
+    expect(await measure(field, 'borderTopLeftRadius')).toBe(4)
+    expect(await measure(card, 'borderTopLeftRadius')).toBe(6)
+    const badge = section(page, 'Badges').getByText('Outlined', { exact: true })
+    expect(await measure(badge, 'borderTopLeftRadius')).toBeGreaterThanOrEqual(12)
   })
 })
 
@@ -181,38 +296,16 @@ test.describe('depth', () => {
   test.beforeEach(({ page }) => open(page, '/design'))
 
   for (const name of ['Reference', 'Sample section heading']) {
-    test(`the heading "${name}" is a gradient`, async ({ page }) => {
+    test(`the heading "${name}" runs from green to cyan`, async ({ page }) => {
       const heading = page.getByRole('heading', { name, exact: true })
       await expect(heading).toBeVisible()
-      const gradients = await heading.evaluate(
+      const image = await heading.evaluate(
         (element) =>
-          [element, ...element.querySelectorAll('*')].filter((part) => {
-            const style = getComputedStyle(part)
-            return style.backgroundClip === 'text' && style.backgroundImage.includes('gradient(')
-          }).length,
+          [element, ...element.querySelectorAll('*')]
+            .map((part) => getComputedStyle(part))
+            .find((style) => style.backgroundClip === 'text')?.backgroundImage ?? 'none',
       )
-      expect(gradients).toBeGreaterThan(0)
-    })
-  }
-
-  for (const { name, find } of [
-    { name: 'the main heading', find: (page: Page) => page.getByRole('heading', { level: 1 }) },
-    { name: 'the contact band', find: (page: Page) => section(page, 'Sample contact band') },
-  ]) {
-    test(`a soft glow lies behind ${name}`, async ({ page }) => {
-      const place = find(page)
-      await expect(place).toBeVisible()
-      const glows = await place.evaluate((element) => {
-        const found: string[] = []
-        for (let part: Element | null = element; part && part !== document.body; part = part.parentElement) {
-          for (const layer of [undefined, '::before', '::after']) {
-            const { backgroundImage } = getComputedStyle(part, layer)
-            if (/radial-gradient|conic-gradient/.test(backgroundImage)) found.push(backgroundImage)
-          }
-        }
-        return found
-      })
-      expect(glows).not.toEqual([])
+      expect(await painted(page, stopsOf(image))).toEqual(GRADIENTS.neon.map(token))
     })
   }
 
@@ -222,34 +315,131 @@ test.describe('depth', () => {
   const mainButton = (page: Page) =>
     section(page, 'Buttons').getByRole('button', { name: 'Main', exact: true }).first()
 
-  /** The light is a layer of its own, so that only its opacity changes (FR-011). */
-  const light = (element: Locator) =>
-    element.evaluate((node) => {
-      const { opacity, boxShadow } = getComputedStyle(node, '::before')
-      return boxShadow === 'none' ? 'no light' : Number(opacity)
+  /** How wide it is, and how green the ground is 5 pixels outside its left edge. */
+  async function state(page: Page, element: Locator) {
+    const box = await element.evaluate((node) => {
+      const { left, top, width, height } = node.getBoundingClientRect()
+      return { left, middle: top + height / 2, width, own: (node as HTMLElement).offsetWidth }
     })
+    const [beside] = await coloursAt(page, await page.screenshot({ scale: 'css' }), [
+      [box.left - 5, box.middle],
+    ])
+    return { grown: box.width / box.own, green: beside![1] }
+  }
 
-  for (const { name, lit, focus } of [
-    { name: 'a card', lit: card, focus: cardLink },
-    { name: 'the main button', lit: mainButton, focus: mainButton },
+  for (const { name, lit, focus, by } of [
+    { name: 'a card', lit: card, focus: cardLink, by: 1.02 },
+    { name: 'the main button', lit: mainButton, focus: mainButton, by: 1.05 },
   ]) {
-    test(`${name} lights up when pointed at`, async ({ page, isMobile }) => {
-      test.skip(isMobile, 'a phone has no hover')
-      await expect.poll(() => light(lit(page))).toBe(0)
-      await lit(page).hover()
-      await expect.poll(() => light(lit(page))).toBe(1)
+    const ways = {
+      'pointed at': (page: Page) => lit(page).hover(),
+      // Arriving with the Tab key, as a keyboard user does.
+      'focused with the keyboard': async (page: Page) => {
+        await focus(page).focus()
+        await page.keyboard.press('Shift+Tab')
+        await expect(focus(page)).not.toBeFocused()
+        await page.keyboard.press('Tab')
+        await expect(focus(page)).toBeFocused()
+      },
+    }
+    for (const [way, light] of Object.entries(ways)) {
+      for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+        const still = reducedMotion === 'reduce'
+        test(`${name} glows${still ? ' without growing under reduced motion' : ' and grows'} when ${way}`, async ({
+          page,
+          isMobile,
+        }) => {
+          test.skip(isMobile && way === 'pointed at', 'a phone has no hover')
+          await page.emulateMedia({ reducedMotion })
+          await lit(page).scrollIntoViewIfNeeded()
+          await page.mouse.move(0, 0)
+          await expect.poll(async () => (await state(page, lit(page))).green).toBeLessThan(20)
+          expect((await state(page, lit(page))).grown).toBeCloseTo(1, 2)
+          await light(page)
+          await expect.poll(async () => (await state(page, lit(page))).green).toBeGreaterThan(50)
+          await expect.poll(async () => (await state(page, lit(page))).grown).toBeCloseTo(still ? 1 : by, 2)
+        })
+      }
+    }
+  }
+})
+
+test.describe('dialogs, drawers and drop-downs open with a spring (FR-024)', () => {
+  interface Spring {
+    property: string
+    duration: number
+    /** How far past its end it goes, as a share of the way. */
+    past: number
+  }
+
+  /** Stops each movement of what opens as it starts, and follows it from beginning to end. */
+  const watchSprings = (page: Page) =>
+    page.evaluate(() => {
+      const seen: Spring[] = []
+      Object.assign(window, { springs: seen })
+      document.addEventListener('transitionrun', ({ target, propertyName, pseudoElement }) => {
+        if (!(target instanceof Element) || pseudoElement) return
+        if (!['transform', 'translate', 'scale'].includes(propertyName)) return
+        const popup = '[role="dialog"], [data-slot^="navigation-menu"]'
+        if (!target.matches(popup) && !target.querySelector(popup)) return
+        if (target.closest('main') && target.matches('button, a, svg')) return
+        const one = target
+          .getAnimations()
+          .find((each) => each instanceof CSSTransition && each.transitionProperty === propertyName)
+        if (!one) return
+        const duration = Number(one.effect?.getComputedTiming().duration)
+        one.pause()
+        const at = (share: number) => {
+          one.currentTime = duration * share
+          const value = getComputedStyle(target).getPropertyValue(propertyName)
+          return (value === 'none' ? (propertyName === 'scale' ? '1' : '0') : value)
+            .split(/[\s,()]+/)
+            .map(Number.parseFloat)
+            .filter((part) => !Number.isNaN(part))
+        }
+        const start = at(0)
+        const end = at(0.9999)
+        const i = end.findIndex((value, j) => Math.abs(value - (start[j] ?? 0)) > 0.001)
+        if (i >= 0) {
+          const from = start[i] ?? 0
+          const way = end[i]! - from
+          const shares = Array.from({ length: 60 }, (_, step) => ((at(step / 60)[i] ?? 0) - from) / way)
+          seen.push({ property: propertyName, duration, past: Math.max(...shares) - 1 })
+        }
+        one.currentTime = 0
+        one.play()
+      })
     })
 
-    test(`${name} lights up on keyboard focus`, async ({ page }) => {
-      await expect.poll(() => light(lit(page))).toBe(0)
-      // Arriving with the Tab key, as a keyboard user does.
-      await focus(page).focus()
-      await page.keyboard.press('Shift+Tab')
-      await expect(focus(page)).not.toBeFocused()
-      await expect.poll(() => light(lit(page))).toBe(0)
-      await page.keyboard.press('Tab')
-      await expect(focus(page)).toBeFocused()
-      await expect.poll(() => light(lit(page))).toBe(1)
+  for (const { name, press, find } of [
+    {
+      name: 'the dialog',
+      press: 'Open dialog',
+      find: (page: Page) => page.getByRole('dialog', { name: 'Sample dialog' }),
+    },
+    {
+      name: 'a drawer',
+      press: 'Open right sheet',
+      find: (page: Page) => page.getByRole('dialog', { name: 'Sample sheet' }),
+    },
+    {
+      name: 'a drop-down',
+      press: 'Sample one',
+      find: (page: Page) => page.locator('[data-slot="navigation-menu-content"]'),
+    },
+  ]) {
+    test(name, async ({ page }) => {
+      await visit(page, '/design')
+      await watchSprings(page)
+      await page.getByRole('button', { name: press, exact: true }).click()
+      await expect(find(page)).toBeVisible()
+      const springs = await page.evaluate(() => (window as unknown as { springs: Spring[] }).springs)
+      expect(springs.length, 'it moves as it opens').toBeGreaterThan(0)
+      for (const { property, duration, past } of springs) {
+        expect(duration, property).toBe(450)
+        expect(past, `${property} goes a little past its end`).toBeGreaterThan(0.02)
+        expect(past, property).toBeLessThan(0.05)
+      }
     })
   }
 })
@@ -451,8 +641,7 @@ test.describe('the reference page', () => {
       [...area.querySelectorAll('*')].map((element) => getComputedStyle(element).backgroundColor),
     )
     const swatches = await painted(page, [...new Set(shown)])
-    expect(TOKENS.size).toBeGreaterThan(20)
-    for (const name of TOKENS.keys()) {
+    for (const name of CONTRACT.keys()) {
       await expect(colours.getByText(name, { exact: true })).toBeVisible()
       expect(
         swatches.some((swatch) => same(swatch, token(name))),
@@ -487,17 +676,14 @@ test.describe('the reference page', () => {
       const badge = types.locator('[data-slot="badge"]').filter({ hasText: new RegExp(type, 'i') })
       await expect(badge).toBeVisible()
       const colours = await painted(page, await coloursIn(badge))
-      const accents = TYPES.filter(
-        (name) => name !== 'other' && colours.some((shown) => same(shown, token(`type-${name}`))),
-      )
-      expect(accents, type).toEqual(type === 'other' ? [] : [type])
+      const own = type === 'other' ? 'muted-foreground' : `type-${type}`
+      expect(colours.some((shown) => same(shown, token(own)))).toBe(true)
+      // Types share colours, so only those of another colour may not appear.
+      const foreign = TYPES.filter((name) => name !== 'other')
+        .map((name) => token(`type-${name}`))
+        .filter((accent) => !same(accent, token(own)) && colours.some((shown) => same(shown, accent)))
+      expect(foreign, type).toEqual([])
     }
-  })
-
-  test('sets the number of a stat tile in the text typeface', async ({ page }) => {
-    const number = page.getByRole('group', { name: 'Sample count' }).getByText(/^\d/)
-    await expect(number).toBeVisible()
-    expect(await number.evaluate((element) => getComputedStyle(element).fontFamily)).toMatch(/^"?Inter/)
   })
 })
 

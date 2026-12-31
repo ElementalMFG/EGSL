@@ -78,10 +78,11 @@ describe('EquipmentTypeBadge', () => {
     ['staging', /staging/i],
     ['video', /video/i],
     ['effects', /effects/i],
+    ['rigging', /rigging/i],
     ['other', /other/i],
   ]
 
-  it('has a label of its own for each of the six types', () => {
+  it('has a label of its own for each of the seven types', () => {
     expect(Object.keys(EQUIPMENT_TYPES).toSorted()).toEqual(TYPES.map(([type]) => type).toSorted())
     expect(new Set(Object.values(EQUIPMENT_TYPES).map(({ label }) => label)).size).toBe(TYPES.length)
   })
@@ -91,6 +92,18 @@ describe('EquipmentTypeBadge', () => {
     expect(EQUIPMENT_TYPES[type].label).toMatch(word)
     expect(screen.getByText(EQUIPMENT_TYPES[type].label)).toBeInTheDocument()
     expectIconsHidden(container)
+  })
+
+  it.each([
+    ['audio', 'audio'],
+    ['video', 'audio'],
+    ['lighting', 'lighting'],
+    ['rigging', 'lighting'],
+    ['staging', 'neon'],
+    ['effects', 'neon'],
+    ['other', null],
+  ] as const)('gives %s the tone %s', (type, tone) => {
+    expect(EQUIPMENT_TYPES[type].tone).toBe(tone)
   })
 
   it('gives every type its own accent, and none to "other"', () => {

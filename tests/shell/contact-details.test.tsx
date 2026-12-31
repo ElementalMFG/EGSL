@@ -1,18 +1,26 @@
 // @vitest-environment jsdom
 import type { ReactNode } from 'react'
-import { prerender } from 'react-dom/static'
 import { screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ContactPage from '@/app/(site)/contact/page'
-import SiteLayout from '@/app/(site)/layout'
-import HomePage from '@/app/(site)/page'
 import { SiteFrame } from '@/components/shell/site-frame'
 import { SiteHeader } from '@/components/shell/site-header'
 import { siteNav } from '@/lib/navigation/site-nav'
-import { CONFIRMED_NAME, CONFIRMED_TAGLINE } from '@/lib/settings/confirmed'
-import type { PublicSettings, PublicSettingsResult } from '@/lib/settings/public-settings'
+import { CONFIRMED_NAME } from '@/lib/settings/confirmed'
+import type { PublicSettingsResult } from '@/lib/settings/public-settings'
+import {
+  complete,
+  EMAIL,
+  FACEBOOK,
+  given,
+  INSTAGRAM,
+  PHONE,
+  show,
+  showInFrame,
+  unreadable,
+} from '../support/public-page'
 
-// Contact details in the frame and on the pages (T013; FR-002, FR-004 to FR-006, FR-020). Rendered as
+// Contact details in the frame and on the contact page (T013; FR-002, FR-004 to FR-006, FR-020). Rendered as
 // the server sends them, so without styles: the small-screen and wide versions of a piece are both here.
 
 const readPublicSettings = vi.hoisted(() => vi.fn<() => Promise<PublicSettingsResult>>())
@@ -21,37 +29,6 @@ vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   usePathname: () => '/',
 }))
-
-const PHONE = '+1 (555) 010-0100'
-const EMAIL = 'sample@example.com'
-const FACEBOOK = 'https://www.facebook.com/sample'
-const INSTAGRAM = 'https://www.instagram.com/sample/'
-
-const complete: PublicSettings = {
-  name: 'Sample name',
-  tagline: 'Sample tagline',
-  phone: PHONE,
-  email: EMAIL,
-  facebook: FACEBOOK,
-  instagram: INSTAGRAM,
-}
-const given = (changes: Partial<PublicSettings> = {}): PublicSettingsResult => ({
-  ok: true,
-  settings: { ...complete, ...changes },
-})
-const unreadable: PublicSettingsResult = { ok: false }
-
-/** Puts the server's HTML for these elements into the document. */
-async function show(node: ReactNode) {
-  const { prelude } = await prerender(node, {
-    // Everything in place, never in a later chunk that a script would move.
-    progressiveChunkSize: Number.POSITIVE_INFINITY,
-    onError: (error) => {
-      throw error
-    },
-  })
-  document.body.innerHTML = await new Response(prelude as ReadableStream<Uint8Array>).text()
-}
 
 const showFrame = (settings: PublicSettingsResult) =>
   show(
@@ -62,8 +39,7 @@ const showFrame = (settings: PublicSettingsResult) =>
 
 async function showPage(Page: () => ReactNode | Promise<ReactNode>, settings: PublicSettingsResult) {
   readPublicSettings.mockResolvedValue(settings)
-  const props: LayoutProps<'/'> = { children: <Page />, params: Promise.resolve({}) }
-  await show(await SiteLayout(props))
+  await showInFrame(Page)
 }
 
 const links = (area: HTMLElement) => within(area).queryAllByRole('link')
@@ -180,19 +156,6 @@ describe('the business name', () => {
     // On a phone the logo is a short "EG"; the wide one carries the name.
     const home = banner.getAllByRole('link', { name: (link) => link.includes(name) && link.endsWith('home') })
     for (const link of home) expect(link).toHaveAttribute('href', '/')
-  })
-})
-
-describe('the home page', () => {
-  it.each([
-    ['from the settings', given(), complete.name, complete.tagline],
-    ['confirmed when the settings cannot be read', unreadable, CONFIRMED_NAME, CONFIRMED_TAGLINE],
-  ])('shows the name and tagline %s, and a contact button', async (_case, settings, name, tagline) => {
-    await showPage(HomePage, settings)
-    const main = screen.getByRole('main')
-    expect(within(main).getByRole('heading', { level: 1 })).toHaveAccessibleName(name)
-    expect(within(main).getByText(tagline)).toBeInTheDocument()
-    expect(contactButtons(main)[0]).toHaveAttribute('href', '/contact')
   })
 })
 
