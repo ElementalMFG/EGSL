@@ -122,8 +122,8 @@ npx supabase db reset
 
 If there is no `approved.csv`, step 2 says so and writes a file that loads nothing.
 
-Afterwards `approved.csv` and `20-inventory.sql` are saved in the project together. The agent does
-this, and you merge it. The prices are then public, as you agreed.
+After you approve the list, the agent saves `approved.csv` and `20-inventory.sql` in the project
+together. The prices are then public, as you agreed.
 
 These steps do not load the live website. Loading the live database is not set up yet.
 
@@ -136,6 +136,7 @@ problem at a time, so run the command again after each fix.
 | The message says                                       | How to fix it                                                                |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | `unknown column`, `missing column`, `repeated column`  | Use exactly the eleven columns above. Delete extra columns, even empty ones. |
+| `unknown column` showing all the names joined by `;`   | The file was saved with semicolons. See the note under "Save your copy".     |
 | `row N has X fields, not 11`                           | A row has too many or too few cells, or is blank. Delete blank lines.        |
 | `invalid CSV: badly quoted field`                      | A quote mark is out of place. Save again from your spreadsheet program.      |
 | `has the invalid value`                                | Type one of the values allowed for that column. Delete rows of empty cells.  |
@@ -162,14 +163,19 @@ creates no duplicates.
 rules below apply when a new list is loaded into a database that **keeps** its records, as the live one
 will.
 
-- **The file wins.** Name, category, price, quantity, tracking, booking mode and `needs_photo` are set
-  back to what the file says, even if an admin changed them. Every listed item is made active again.
+- **The file wins.** Name, category, price, tracking, booking mode, `needs_photo` and the quantity of a
+  pooled item are set back to what the file says, even if an admin changed them. Every listed item is
+  made active again.
+- **Any item that is not in the file is retired**, including one an admin added directly. To keep such
+  an item, add it to the file too, with the same `import_key`.
 - **Lowering a quantity** of a serialized item retires the highest-numbered units.
 - **Raising it again does not bring retired units back.** An admin must do that.
 - **Removing a row** retires the item. It is never deleted. Adding the `package` flag to a loaded item
   retires it too.
-- **Units that already exist keep their status.** Adding or deleting the `repair` flag later changes
-  only units created after that. An admin must change the existing ones.
+- **Units that already exist are not restored.** A unit an admin retired or marked for repair stays
+  that way. Adding or deleting the `repair` flag later changes only units created after that. An admin
+  must change the existing ones.
+- The admin screens do not exist yet. Until they do, ask the agent to make these admin changes.
 - **Changing an item from serialized to pooled** after it has units stops the load with the error
   `equipment with units cannot be pooled`. Keep it `serialized`, or ask the agent.
 
@@ -197,5 +203,6 @@ TODO(owner): which people should be admins.
 4. It answers `Granted admin rights to`, followed by the address partly hidden. Running it again does
    no harm. `no auth user with that email` means there is no account yet, or the address is mistyped.
 
-The command uses the database named in your private `.env.local` file. That file holds secret keys.
-Never share it or save it into the project history.
+The command uses the database named in your private `.env.local` file. That file must have all four
+required values filled in: the three Supabase values and the site address. See "Getting started" in
+`README.md`. The file holds secret keys. Never share it or save it into the project history.
