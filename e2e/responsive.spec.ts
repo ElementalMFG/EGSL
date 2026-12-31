@@ -200,11 +200,14 @@ for (const { path } of PAGES) {
     await visit(page, path)
     const changed = await page.locator('main').evaluate((main) => {
       const places = [
-        ...main.querySelectorAll('h1, h1 > span, h2, h3, p, label, legend, li > span'),
+        ...main.querySelectorAll(
+          'h1, h1 > span, h2, h3, p, label, legend, li > span, [data-slot="card-title"]',
+        ),
         // The copies behind a title change with it.
         ...main.querySelectorAll(':has(> h1) > [aria-hidden="true"] > span'),
       ].filter((element) => element.childElementCount === 0 && element.textContent.trim() !== '')
-      for (const place of places) place.textContent += ' www.a-very-long-address-that-has-no-spaces.example'
+      // Without a hyphen or a dot, where the browser would break it by itself.
+      for (const place of places) place.textContent += ' Loudspeakermanagementsystemcontroller'
       return { all: places.length, titles: places.filter((place) => place.closest('h1')).length }
     })
     expect(changed.all).toBeGreaterThan(0)

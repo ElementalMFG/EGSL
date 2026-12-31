@@ -67,7 +67,7 @@ function Title({ name }: { name: string }) {
     split > 0
       ? { first: name.slice(0, split).trim(), second: name.slice(split) }
       : { first: name, second: '' }
-  const copy = 'hero-title absolute inset-x-0 top-0 -z-10 text-balance wrap-break-word select-none'
+  const copy = 'hero-title absolute inset-x-0 top-0 -z-10 text-balance select-none'
 
   return (
     <>

@@ -62,7 +62,7 @@ function EmptyTitle({ className, render, ...props }: useRender.ComponentProps<'d
     defaultTagName: 'div',
     props: mergeProps<'div'>(
       {
-        className: cn('font-heading text-lg leading-snug font-bold wrap-break-word', className),
+        className: cn('font-heading text-lg leading-snug font-bold', className),
       },
       props,
     ),

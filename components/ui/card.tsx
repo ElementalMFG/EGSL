@@ -30,7 +30,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="card-header"
       className={cn(
-        'group/card-header @container/card-header grid auto-rows-min items-start gap-2 rounded-t-[inherit] px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-(--card-spacing)',
+        'group/card-header @container/card-header grid auto-rows-min items-start gap-2 rounded-t-[inherit] px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[minmax(0,1fr)_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-(--card-spacing)',
         className,
       )}
       {...props}
@@ -45,7 +45,7 @@ function CardTitle({ className, render, ...props }: useRender.ComponentProps<'di
     props: mergeProps<'div'>(
       {
         className: cn(
-          'font-heading text-2xl font-bold wrap-break-word group-data-[size=sm]/card:text-lg',
+          'font-heading text-2xl font-bold group-data-[size=sm]/card:text-lg group-data-[size=sm]/card:leading-snug',
           className,
         ),
       },

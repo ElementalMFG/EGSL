@@ -175,12 +175,19 @@
     scroll-padding-top: calc(var(--header-height) + 2.75rem);
   }
   body {
-    @apply bg-background text-foreground text-base;
+    /*
+     * A long word breaks rather than widening the page. `anywhere`, unlike `break-word`, also lets the flex or
+     * grid box around it get narrower. Not in tables, where it would squeeze the columns.
+     */
+    @apply bg-background text-foreground text-base wrap-anywhere;
+  }
+  table {
+    @apply wrap-break-word;
   }
   h1,
   h2,
   h3 {
-    @apply font-heading max-w-full font-bold text-balance wrap-break-word;
+    @apply font-heading max-w-full font-bold text-balance;
   }
   h1 {
     @apply text-6xl font-extrabold;

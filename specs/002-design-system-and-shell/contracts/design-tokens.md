@@ -11,7 +11,7 @@ raw values (lint enforces it).
 | `background`                     | `#000000`            | page                                                |
 | `foreground`                     | `#fafafa`            | text                                                |
 | `card`, `popover`                | `#0a0a0a`            | cards, menus, dialogs                               |
-| `muted`, `secondary`, `accent`   | `#111827`            | inner tiles, quiet cards                            |
+| `muted`, `secondary`, `accent`   | `#111827`            | inner tiles, quiet cards, hovered menu items        |
 | `muted-foreground`               | `#a3a3a3`            | quiet text                                          |
 | `border`                         | `#262626`            | decorative edges and dividers                       |
 | `input`                          | `#7a7a7a`            | edges of form controls (3:1 or more)                |
@@ -82,6 +82,9 @@ Everything is Inter: `font-sans` and `font-heading` are the same. The root size 
 | Body                      | `text-base`          | 1rem                                                                                                                           | 1.5         | 400    |
 | Labels, menu              | `text-sm` or larger  | 0.875rem or more                                                                                                               | 1.4         | 500    |
 | Badges only               | `text-xs`            | 0.75rem                                                                                                                        | 1.3         | 600    |
+
+A long word breaks rather than widen the page. The theme sets this on `body`; the header, tables and
+the step indicator keep whole words (`e2e/responsive.spec.ts`).
 
 The home title is in capitals on two lines, broken before "&": the first line is `gradient-neon` with `gradient-text`,
 the second `foreground`. Other titles are not in capitals.
