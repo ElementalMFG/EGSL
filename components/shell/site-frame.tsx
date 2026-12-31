@@ -8,10 +8,15 @@ import type { PublicSettingsResult } from '@/lib/settings/public-settings'
 export function SiteFrame({
   nav = siteNav,
   settings,
+  accountSlot,
+  basketSlot,
   children,
 }: {
   nav?: readonly NavEntry[]
   settings: PublicSettingsResult
+  /** What 006 and 011 put into the header (FR-020). */
+  accountSlot?: ReactNode
+  basketSlot?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -23,7 +28,7 @@ export function SiteFrame({
         Skip to main content
       </a>
       <div aria-hidden="true" className="haze pointer-events-none absolute inset-0 -z-10" />
-      <SiteHeader nav={nav} settings={settings} />
+      <SiteHeader nav={nav} settings={settings} accountSlot={accountSlot} basketSlot={basketSlot} />
       <main id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
         {children}
       </main>

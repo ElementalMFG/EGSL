@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { cn } from 'cn'
 import { MenuIcon } from 'lucide-react'
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useEarlyPress } from '@/components/shell/early-press'
 import { isChildMarked, isMarked, WithPathname, type Pathname } from '@/components/shell/with-pathname'
+import { TONES } from '@/lib/design/tones'
 import type { NavEntry } from '@/lib/navigation/site-nav'
 
 /** From here on the header shows the wide menu: the same width as its `xl:` classes. */
@@ -16,7 +17,7 @@ const WIDE = '(min-width: 80rem)'
 type SectionsProps = { nav: readonly NavEntry[]; pathname: Pathname; onChoose: () => void }
 
 function Sections({ nav, pathname, onChoose }: SectionsProps) {
-  const link = ({ href, label }: NavEntry, current: boolean, className: string) => (
+  const link = ({ href, label }: NavEntry, current: boolean, className: string, name = '') => (
     <Link
       href={href}
       aria-current={current ? 'page' : undefined}
@@ -27,7 +28,7 @@ function Sections({ nav, pathname, onChoose }: SectionsProps) {
         className,
       )}
     >
-      {label}
+      <span className={name}>{label}</span>
     </Link>
   )
 
@@ -37,20 +38,21 @@ function Sections({ nav, pathname, onChoose }: SectionsProps) {
         {nav.map((entry) => (
           <li key={entry.href}>
             {entry.children ? (
-              // The first link carries the section's name.
-              <ul className="border-border my-1 border-y py-2" aria-label={entry.label}>
+              // The first link carries the section's name, in the gradient of its drop-down.
+              <ul className="border-border border-b pb-3" aria-label={entry.label}>
                 {entry.children.map((child, i) => (
                   <li key={child.href}>
                     {link(
                       child,
                       isChildMarked(entry, child, pathname),
-                      i === 0 ? 'min-h-12 text-lg font-medium' : 'text-muted-foreground min-h-11 pl-8',
+                      i === 0 ? 'min-h-12 text-2xl font-bold' : 'text-muted-foreground min-h-11 pl-8',
+                      i === 0 ? TONES[entry.tone ?? 'neon'].text : undefined,
                     )}
                   </li>
                 ))}
               </ul>
             ) : (
-              link(entry, isMarked(entry, pathname), 'min-h-12 text-lg font-medium')
+              link(entry, isMarked(entry, pathname), 'min-h-12 text-2xl font-bold')
             )}
           </li>
         ))}
@@ -60,7 +62,18 @@ function Sections({ nav, pathname, onChoose }: SectionsProps) {
 }
 
 /** The menu button and its panel, on screens too narrow for the wide menu (research R5). */
-export function MobileNav({ nav, className }: { nav: readonly NavEntry[]; className?: string }) {
+export function MobileNav({
+  nav,
+  accountSlot,
+  basketSlot,
+  className,
+}: {
+  nav: readonly NavEntry[]
+  /** Shown here only at the widths where the header row has no room for them. */
+  accountSlot?: ReactNode
+  basketSlot?: ReactNode
+  className?: string
+}) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   useEarlyPress(button)
@@ -73,6 +86,10 @@ export function MobileNav({ nav, className }: { nav: readonly NavEntry[]; classN
     return () => wide.removeEventListener('change', close)
   }, [])
 
+  const closeAfterPress = ({ target }: MouseEvent) => {
+    if (target instanceof Element && target.closest('a, button')) setOpen(false)
+  }
+
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger ref={button} render={<Button variant="ghost" size="icon" className={className} />}>
@@ -83,6 +100,18 @@ export function MobileNav({ nav, className }: { nav: readonly NavEntry[]; classN
         <SheetHeader>
           <SheetTitle>Menu</SheetTitle>
         </SheetHeader>
+        {(accountSlot || basketSlot) && (
+          <div
+            onClick={closeAfterPress}
+            className={cn(
+              'flex flex-wrap items-center gap-2 px-6',
+              accountSlot ? 'lg:hidden' : 'min-[390px]:hidden',
+            )}
+          >
+            {accountSlot}
+            {basketSlot && <div className="min-[390px]:hidden">{basketSlot}</div>}
+          </div>
+        )}
         <WithPathname
           render={(pathname) => <Sections nav={nav} pathname={pathname} onChoose={() => setOpen(false)} />}
         />
