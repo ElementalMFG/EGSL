@@ -66,6 +66,13 @@ The new version must match or beat the old one, so look at the old one, not only
 4. Each "keep" and "fault" row points to a requirement in the spec. Before the PR, compare the new
    screens side by side with the old ones.
 
+## 3b. Independent spec review (before asking for approval)
+
+Give the finished spec to the `reviewer` agent with its R-ids, the legacy paths, the data it relies on and
+the neighbouring backlog rows. Ask for wrong, contradictory or untestable requirements, coverage gaps,
+missing failure and accessibility cases, and conflicts with earlier features. Settle every finding in the
+spec, then ask the owner.
+
 ## 4. Coverage stays honest
 
 - A backlog row is never killed by the assess pipeline. If `/speckit-assess-decide` returns anything

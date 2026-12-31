@@ -31,7 +31,7 @@ planning. The review settled these points; none changes the approved scope.
 - Q: Which equipment types have an accent? → A: Audio purple, lighting orange, staging and structures sky blue, video pink, effects teal. Any other type uses the neutral style. 004 decides which category belongs to which type.
 - Q: How do drop-downs open? → A: On click, tap, Enter or Space, never on hover alone. The section's own page is the first entry inside.
 - Q: What happens when one section of a page fails? → A: Only that section shows a short notice with "Try again"; the rest of the page keeps working.
-- Q: How does the owner's phone number get onto the site before a settings screen exists? → A: The owner gives it to the agent, who saves it as a public setting. In production the owner runs that step (018).
+- Q: How does the owner's phone number get onto the site before the settings screen (016) exists? → A: The owner gives it to the agent, who saves it as a public setting. In production the owner runs that step (018).
 
 ## User Scenarios & Testing _(mandatory)_
 
