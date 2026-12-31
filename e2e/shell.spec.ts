@@ -432,9 +432,10 @@ test.describe('scenario 4: the open phone menu', () => {
     // Whatever shows beside the menu is pink; the menu does not fade in, so that nothing shines through it.
     await page.addStyleTag({
       content: `[data-slot="sheet-overlay"] { background: #ff00ff !important; opacity: 1 !important }
-        [role="dialog"] { opacity: 1 !important }`,
+        [role="dialog"] { opacity: 1 !important; transition-duration: 20s !important; animation-duration: 20s !important }`,
     })
-    // Stops the movement in its first picture, so that it can be looked at step by step.
+    // Stops the movement at its start, so that it can be looked at step by step. It is slow, so that a busy
+    // machine cannot miss it.
     await page.evaluate(() => {
       const hold = () => {
         const moves = document.querySelector('[role="dialog"]')?.getAnimations() ?? []
