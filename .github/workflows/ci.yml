@@ -19,6 +19,12 @@ jobs:
     name: Types, lint, format, unit + hook tests, build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Not secrets: fake placeholders so next.config.ts's configuration check passes.
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-publishable
+      SUPABASE_SECRET_KEY: ci-placeholder-not-a-secret
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -48,16 +54,35 @@ jobs:
           cache: npm
       - run: npm ci
       # Only the database is needed for these checks; skip the other services to save time.
-      - run: npx supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - run: npx supabase start -x gotrue,realtime,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - run: npx supabase db reset
       - run: npx supabase test db
       - run: npx supabase db lint --schema public --level warning --fail-on error
       - run: node scripts/check-migrations.mjs
+      - name: Generate database types
+        run: |
+          npx supabase gen types typescript --local > "$RUNNER_TEMP/database.ts"
+          test -s "$RUNNER_TEMP/database.ts"
+      - name: Committed database types match the migrations
+        id: types
+        run: diff -u types/database.ts "$RUNNER_TEMP/database.ts"
+      - uses: actions/upload-artifact@v7
+        if: failure() && steps.types.outcome == 'failure'
+        with:
+          name: database-types
+          path: ${{ runner.temp }}/database.ts
+          retention-days: 7
 
   e2e:
     name: E2E + accessibility (production build)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Not secrets: fake placeholders so next.config.ts's configuration check passes.
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-publishable
+      SUPABASE_SECRET_KEY: ci-placeholder-not-a-secret
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

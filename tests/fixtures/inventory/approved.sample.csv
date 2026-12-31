@@ -1,0 +1,6 @@
+import_key,category,name,quantity,price_cents,price_period,tracking,booking_mode,needs_photo,flags,source_row
+sample-audio-speaker,audio,Sample speaker,4,5000,day,pooled,self_serve,true,default:tracking;default:booking,5
+sample-domes-projections,domes,Sample projections,,1500000,day,serialized,quote_only,true,no-quantity;package;default:tracking;default:booking,83
+sample-lighting-dj-s-par,lighting,"Sample DJ's 24"" par",8,1000,day,pooled,self_serve,false,default:tracking;default:booking,48
+sample-mixers-console,mixers,Sample console,2,20000,day,serialized,self_serve,true,default:tracking;default:booking,22
+sample-mixers-stagebox,mixers,Sample stagebox,1,,,serialized,self_serve,true,no-price;repair;default:tracking;default:booking,24

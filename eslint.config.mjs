@@ -15,7 +15,7 @@ const eslintConfig = defineConfig([
   },
   {
     // Money is integer cents (docs/PLAN.md section 5.3): no float parsing where prices are handled.
-    files: ['lib/domain/**', 'lib/payments/**', 'app/api/**'],
+    files: ['lib/domain/**', 'lib/payments/**', 'app/api/**', 'scripts/inventory/**'],
     rules: {
       'no-restricted-globals': [
         'error',
