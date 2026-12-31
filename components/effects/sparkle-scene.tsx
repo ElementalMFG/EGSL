@@ -3,6 +3,20 @@
 import { useEffect, useRef } from 'react'
 import type { Sparkles } from './sparkles'
 
+/** Lets the browser do its own work, such as answering a press, before what follows. */
+const nextTask = () => new Promise((resolve) => setTimeout(resolve))
+
+/** Gives the canvas the pixels for its place on the page. Whether that was a change, which empties it. */
+export function fitCanvas(canvas: HTMLCanvasElement) {
+  const density = Math.min(window.devicePixelRatio, 1.5)
+  const width = Math.round(canvas.clientWidth * density)
+  const height = Math.round(canvas.clientHeight * density)
+  if (canvas.width === width && canvas.height === height) return false
+  canvas.width = width
+  canvas.height = height
+  return true
+}
+
 const COLOURS = ['var(--neon-green)', 'var(--neon-cyan)', 'var(--neon-purple-text)']
 
 /**
@@ -27,6 +41,11 @@ export function SparkleScene() {
     const isPlaying = () => page.dataset.effects === 'playing'
     const load = async () => {
       asked = true
+      // The longest step of all, and it cannot be split: it gets a task of its own.
+      await nextTask()
+      if (left) return
+      // Before the context is there, because a change afterwards waits for the graphics chip.
+      fitCanvas(canvas)
       const drawable = canvas.getContext('webgl2', {
         antialias: false,
         depth: false,
@@ -34,6 +53,7 @@ export function SparkleScene() {
         failIfMajorPerformanceCaveat: true,
       })
       if (!drawable) return
+      await nextTask()
       // Without the script the still dots stay, and the browser itself reports the missing file.
       const script = await import('./sparkles').catch(() => null)
       if (!script || left) return

@@ -15,6 +15,8 @@ interface Probe {
   pictures: number
   /** The drawing context the page asked for, if any. */
   gl: WebGL2RenderingContext | null
+  /** How often the page asked for a finished program in the task that started it, which waits for the compiler. */
+  waits: number
   /** Waits until the browser has shown this many frames. */
   frames(count: number): Promise<void>
   /** Hides or shows the tab. As in a real hidden tab, no animation frames come while it is hidden. */
@@ -99,6 +101,7 @@ async function probe(page: Page, { frame, webgl = true, paint = true }: Machine 
       const probe: Probe = {
         pictures: 0,
         gl: null,
+        waits: 0,
         frames: (count) =>
           new Promise((resolve) => {
             const next = () => (count-- > 0 ? nativeFrame(next) : resolve())
@@ -161,6 +164,19 @@ async function probe(page: Page, { frame, webgl = true, paint = true }: Machine 
       }
       const gl = WebGL2RenderingContext.prototype
       const { drawArrays, drawElements, drawArraysInstanced, drawElementsInstanced } = gl
+      const { linkProgram, getProgramParameter } = gl
+      let linking = false
+      gl.linkProgram = function (program) {
+        linking = true
+        const { port1, port2 } = new MessageChannel()
+        port1.onmessage = () => (linking = false)
+        port2.postMessage(null)
+        linkProgram.call(this, program)
+      }
+      gl.getProgramParameter = function (program, name) {
+        if (linking && name === this.LINK_STATUS) probe.waits++
+        return getProgramParameter.call(this, program, name) as unknown
+      }
       gl.drawArrays = function (...values) {
         drawn()
         if (paint) drawArrays.apply(this, values)
@@ -314,6 +330,40 @@ async function seen(page: Page) {
   return { ...measured, picture }
 }
 
+/** The brightest pixel of the canvas, of 255, at the words that a test has planted, as far as they show. */
+const brightestAt = (page: Page, selector: string) =>
+  page.evaluate((selector) => {
+    const canvas = window.sparkle.gl!.canvas as HTMLCanvasElement
+    const from = canvas.getBoundingClientRect()
+    const scale = canvas.width / from.width
+    const paper = new OffscreenCanvas(canvas.width, canvas.height).getContext('2d', {
+      willReadFrequently: true,
+    })!
+    paper.fillRect(0, 0, canvas.width, canvas.height)
+    paper.drawImage(canvas, 0, 0)
+
+    const planted = document.querySelector(selector)!
+    const shown = planted.getBoundingClientRect()
+    const texts = document.createTreeWalker(planted, NodeFilter.SHOW_TEXT)
+    let brightest = 0
+    while (texts.nextNode()) {
+      const range = document.createRange()
+      range.selectNodeContents(texts.currentNode)
+      for (const box of range.getClientRects()) {
+        const x = (Math.max(box.left, shown.left) - from.left) * scale
+        const y = (Math.max(box.top, shown.top) - from.top) * scale
+        const width = (Math.min(box.right, shown.right) - from.left) * scale - x
+        const height = (Math.min(box.bottom, shown.bottom) - from.top) * scale - y
+        if (width < 1 || height < 1) continue
+        const { data } = paper.getImageData(x, y, width, height)
+        data.forEach((value, i) => {
+          if (i % 4 !== 3) brightest = Math.max(brightest, value)
+        })
+      }
+    }
+    return brightest
+  }, selector)
+
 /** The script files that hold the drawing code, as they are requested. */
 async function drawingScripts(page: Page, answer: 'send' | 'fail' = 'send') {
   const found: string[] = []
@@ -419,6 +469,113 @@ test('a visitor sees dots move around the words, never at them, and stand still 
   const paused = await seen(page)
   await frames(page, 30)
   expect((await seen(page)).picture === paused.picture, 'the picture stands still').toBe(true)
+})
+
+// The canvas must keep its picture to be read outside the drawing code.
+const keepPictures = (page: Page) =>
+  page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext as (kind: string, options?: object) => unknown
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      kind: string,
+      options?: object,
+    ) {
+      return getContext.call(this, kind, { ...options, preserveDrawingBuffer: true })
+    } as typeof HTMLCanvasElement.prototype.getContext
+  })
+
+for (const { where, into, count } of [
+  { where: 'in the header, which lies over the canvas', into: 'header', count: 1 },
+  { where: 'past the most pieces of text it can tell apart', into: 'section', count: 200 },
+]) {
+  test(`no dot is at words ${where}`, async ({ page }) => {
+    await probe(page)
+    await keepPictures(page)
+    await visit(page, PAGE)
+    await expectDrawing(page)
+    await page.evaluate(
+      ({ into, count }) => {
+        const words = document.createElement('div')
+        words.id = 'planted'
+        words.style.cssText = `position: absolute; inset: 0 0 auto; height: 90svh; overflow: hidden;
+          font-size: 24px; line-height: 40px`
+        for (let i = 0; i < count; i++) {
+          // Many small pieces, or one that fills the box.
+          words.append(
+            Object.assign(document.createElement('div'), {
+              textContent: 'words '.repeat(count === 1 ? 2000 : 4),
+              style: count === 1 ? '' : 'float: left; width: 12.5%; white-space: nowrap',
+            }),
+          )
+        }
+        document.querySelector(into === 'header' ? 'header' : 'main section')!.append(words)
+      },
+      { into, count },
+    )
+    const brightest: number[] = []
+    for (let picture = 0; picture < 6; picture++) {
+      await expectDrawing(page)
+      brightest.push(await brightestAt(page, '#planted'))
+    }
+    expect(Math.max(...brightest), `the brightest pixel in each picture: ${brightest}`).toBeLessThan(16)
+  })
+}
+
+for (const change of ['the text', 'the spacing', 'the font'] as const) {
+  test(`while paused, no dot stays at words when ${change} changes`, async ({ page }) => {
+    await probe(page)
+    await keepPictures(page)
+    await visit(page, PAGE)
+    // The style of the late font is there from the start, so that only its file arrives while paused.
+    const { promise: released, resolve: release } = Promise.withResolvers<void>()
+    const font = await page.evaluate(
+      () => performance.getEntriesByType('resource').find(({ name }) => name.endsWith('.woff2'))!.name,
+    )
+    await page.route('**/late.woff2', async (route) => {
+      await released
+      await route.fulfill({ response: await page.request.get(font) })
+    })
+    await page.addStyleTag({
+      content: `@font-face { font-family: Late; src: url(/late.woff2); size-adjust: 800%; font-display: swap }`,
+    })
+    await page.evaluate(() => {
+      const words = document.createElement('p')
+      words.id = 'planted'
+      words.textContent = 'words\n'.repeat(20)
+      // It never changes the size of the hero, which would draw a new picture by itself.
+      words.style.cssText = `position: absolute; inset: 0 auto auto 0; max-width: 100%; height: 90svh;
+        overflow: hidden; margin: 0; text-align: left; font: 50px / 50px Late, monospace; white-space: pre`
+      document.querySelector('main section')!.append(words)
+    })
+    await expectDrawing(page)
+    await pauseButton(page).click()
+    await expectStill(page, 'while paused')
+    const before = await page.locator('#planted').boundingBox()
+
+    if (change === 'the text') {
+      await page.evaluate(() => {
+        document.querySelector('#planted')!.firstChild!.nodeValue = `${'words '.repeat(20)}\n`.repeat(20)
+      })
+    } else if (change === 'the spacing') {
+      await page.addStyleTag({ content: '#planted { letter-spacing: 3em !important }' })
+    } else {
+      release()
+    }
+    await expect
+      .poll(async () => (await page.locator('#planted').boundingBox())!.width, 'the words have changed')
+      .not.toBe(before!.width)
+    await expect
+      .poll(() => brightestAt(page, '#planted'), 'the brightest pixel at the words')
+      .toBeLessThan(16)
+    await expectStill(page, 'after the change')
+  })
+}
+
+test('it does not wait for the compiler of the graphics chip', async ({ page }) => {
+  await probe(page)
+  await visit(page, PAGE)
+  await expectDrawing(page)
+  expect(await page.evaluate(() => window.sparkle.waits)).toBe(0)
 })
 
 test('the sparkle is loaded only after the page, and the text does not wait for it', async ({ page }) => {
@@ -767,6 +924,25 @@ test.describe('where the sparkle cannot be drawn, still dots take its place and 
       seen.filter((text) => !text.startsWith('Failed to load resource')),
     )
   })
+})
+
+test('less movement asked for while it runs: the still dots take over, and it can come back', async ({
+  page,
+}) => {
+  await probe(page)
+  await visit(page, PAGE)
+  await expectDrawing(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expectStillDots(page, true)
+  await expect(pauseButton(page)).toHaveCount(0)
+  await expectStill(page, 'under reduced motion')
+  await expectEndless(page, [])
+  expect((await seen(page)).lit, 'lit pixels on the canvas').toBe(0)
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expectDrawing(page)
+  await expectStillDots(page, false)
+  await expectButton(pauseButton(page), 'playing')
 })
 
 test.describe('for visitors who asked for less movement', () => {

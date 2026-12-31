@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: TITLE }
 // The frame waits for the settings, as in app/(site)/layout.tsx.
 export const instant = false
 
-const COPY = 'hero-title absolute inset-x-0 top-0 -z-10 text-balance wrap-break-word select-none'
+const COPY = 'hero-title absolute inset-x-0 top-0 -z-10 text-balance select-none'
 const LINE = 'heading-gradient mx-auto block w-fit max-w-full'
 
 /** Everything that moves for ever, with its pause button, placed as in the hero of the home page. */

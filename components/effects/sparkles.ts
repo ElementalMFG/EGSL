@@ -3,7 +3,9 @@
  * turning cloud of its 3D scene. All movement happens in the shader. Loaded late, by sparkle-scene.tsx.
  */
 
-/** Pieces of text over the canvas: about twice what the home hero and the header have. */
+import { fitCanvas } from './sparkle-scene'
+
+/** Pieces of text that dots can pass between: about twice what the home hero and the header have. */
 const MAX_WORDS = 64
 
 /** Milliseconds between two pictures: 30 a second, on fast screens too. */
@@ -99,20 +101,26 @@ function makePoints(colours: string[]) {
   return { count, values: new Float32Array(points.flat()) }
 }
 
-/** Compiles the shaders and fills the buffer. Null when the device refuses. */
-function prepare(gl: WebGL2RenderingContext, points: Float32Array) {
+/** Hands the shaders to the compiler, which works beside the page. */
+function compile(gl: WebGL2RenderingContext) {
   const program = gl.createProgram()
   for (const [type, source] of [
     [gl.VERTEX_SHADER, VERTEX],
     [gl.FRAGMENT_SHADER, FRAGMENT],
   ] as const) {
     const shader = gl.createShader(type)
-    if (!shader) return null
+    if (!shader) continue
     gl.shaderSource(shader, source)
     gl.compileShader(shader)
     gl.attachShader(program, shader)
   }
   gl.linkProgram(program)
+  return program
+}
+
+/** Fills the buffer for a compiled program. Null when the device refused it. */
+function prepare(gl: WebGL2RenderingContext, program: WebGLProgram, points: Float32Array) {
+  // Asked while the compiler still works, this would hold up the page until it is done.
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null
   gl.useProgram(program)
 
@@ -142,7 +150,8 @@ function prepare(gl: WebGL2RenderingContext, points: Float32Array) {
 
 /**
  * Draws on a canvas that already has its WebGL2 context, and marks it `data-drawn` while it shows a picture.
- * The first colour is the main one; all are written as `rgb()`. Null where the device cannot do it.
+ * The first colour is the main one; all are written as `rgb()`. Null without a context; where the device
+ * refuses the shaders, no picture ever comes.
  */
 export function startSparkles(
   canvas: HTMLCanvasElement,
@@ -152,46 +161,54 @@ export function startSparkles(
   const gl = canvas.getContext('webgl2')
   if (!gl) return null
   const { count, values } = makePoints(colours)
-  let uniforms = prepare(gl, values)
-  if (!uniforms) return null
+  let uniforms: ReturnType<typeof prepare> = null
 
   const words = new Float32Array(MAX_WORDS * 4)
   const pointer = { now: 0, goal: 0 }
   const scroll = { now: window.scrollY, goal: window.scrollY }
+  let found = 0
   let visible = false
+  let compiling = 0
   let frame = 0
   let last = 0
   let due = 0
   let time = 20
 
   /**
-   * Finds all words over the canvas, also those of the clear header. Again for each picture, so that new
-   * text, fonts, spacing and zoom need no care.
+   * Finds all words over the canvas, also those of the clear header, but not the hidden copies that make
+   * the halo of a title. Again for each picture; `redraw` does it while there are none.
    */
   const findWords = () => {
     const { left, top, right, bottom } = canvas.getBoundingClientRect()
     const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     const range = document.createRange()
-    let found = 0
-    while (found < MAX_WORDS && texts.nextNode()) {
+    found = 0
+    while (texts.nextNode()) {
       range.selectNodeContents(texts.currentNode)
       const box = range.getBoundingClientRect()
       const over = box.left < right && box.right > left && box.top < bottom && box.bottom > top
-      if (!box.width || !over) continue
-      words.set([box.left - left, box.top - top, box.right - left, box.bottom - top], found * 4)
-      found++
+      if (!box.width || !over || texts.currentNode.parentElement?.closest('[aria-hidden="true"]')) continue
+      let place = [box.left - left, box.top - top, box.right - left, box.bottom - top]
+      if (found === MAX_WORDS) {
+        // The last box grows around all that is left: no dots there, rather than words with dots.
+        const last = words.subarray(--found * 4)
+        place = place.map((side, i) =>
+          i < 2 ? Math.min(side, last[i] ?? side) : Math.max(side, last[i] ?? side),
+        )
+      }
+      words.set(place, found++ * 4)
     }
-    return found
   }
 
   const draw = () => {
     if (!uniforms || gl.isContextLost()) return
-    gl.uniform1i(uniforms.wordCount, findWords())
+    findWords()
+    gl.uniform1i(uniforms.wordCount, found)
     gl.uniform4fv(uniforms.words, words)
     gl.uniform1f(uniforms.time, time)
     gl.uniform1f(uniforms.density, canvas.width / canvas.clientWidth)
     gl.uniform2f(uniforms.size, canvas.clientWidth, canvas.clientHeight)
-    gl.uniform2f(uniforms.shift, pointer.now * 0.25, (-scroll.now / window.innerHeight) * 0.4)
+    gl.uniform2f(uniforms.shift, pointer.now * 0.25, (-scroll.now / window.innerHeight) * 0.8)
     gl.viewport(0, 0, canvas.width, canvas.height)
     gl.clear(gl.COLOR_BUFFER_BIT)
     gl.drawArrays(gl.POINTS, 0, count)
@@ -212,15 +229,39 @@ export function startSparkles(
   // No frames come in a hidden tab, so that needs no code.
   const update = () => {
     cancelAnimationFrame(frame)
-    if (playing && visible) frame = requestAnimationFrame(tick)
+    if (uniforms && playing && visible) frame = requestAnimationFrame(tick)
   }
 
+  /** While paused, one new picture when words may have moved onto a standing dot, and really have moved. */
+  const redraw = () => {
+    if (playing || !('drawn' in canvas.dataset)) return
+    const before = words.slice(0, found * 4).join()
+    findWords()
+    if (words.slice(0, found * 4).join() !== before) draw()
+  }
+  // New text and new styles, anywhere: the words of the header lie over the canvas too.
+  const content = new MutationObserver(redraw)
+  content.observe(document, { subtree: true, childList: true, characterData: true })
+
+  const start = () => {
+    const program = compile(gl)
+    const parallel = gl.getExtension('KHR_parallel_shader_compile')
+    const check = () => {
+      if (parallel && gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) === false) {
+        compiling = window.setTimeout(check, 50)
+        return
+      }
+      uniforms = prepare(gl, program, values)
+      update()
+    }
+    // Without the extension nobody can ask whether the compiler is done; it nearly always is by then.
+    compiling = window.setTimeout(check, parallel ? 50 : 300)
+  }
+  start()
+
   const size = new ResizeObserver(() => {
-    const density = Math.min(window.devicePixelRatio, 1.5)
-    canvas.width = Math.round(canvas.clientWidth * density)
-    canvas.height = Math.round(canvas.clientHeight * density)
-    // A new size empties the canvas, also while paused.
-    if ('drawn' in canvas.dataset && canvas.width) draw()
+    // Also while paused.
+    if (fitCanvas(canvas) && 'drawn' in canvas.dataset && canvas.width) draw()
   })
   size.observe(canvas)
   const view = new IntersectionObserver((entries) => {
@@ -234,21 +275,25 @@ export function startSparkles(
   window.addEventListener(
     'pointermove',
     (event) => (pointer.goal = event.clientX / window.innerWidth - 0.5),
-    {
-      signal,
-    },
+    { signal },
   )
   window.addEventListener('scroll', () => (scroll.goal = window.scrollY), { signal, passive: true })
+  document.fonts.addEventListener('loadingdone', redraw, { signal })
+  // The parts of a hero that has just opened may still be on their way.
+  document.addEventListener('animationend', redraw, { signal })
   canvas.addEventListener(
     'webglcontextlost',
     (event) => {
       // Asks the browser to bring it back.
       event.preventDefault()
       delete canvas.dataset.drawn
+      uniforms = null
+      clearTimeout(compiling)
+      update()
     },
     { signal },
   )
-  canvas.addEventListener('webglcontextrestored', () => (uniforms = prepare(gl, values)), { signal })
+  canvas.addEventListener('webglcontextrestored', start, { signal })
 
   const set = (next: boolean) => {
     playing = next
@@ -259,6 +304,8 @@ export function startSparkles(
     pause: () => set(false),
     stop() {
       set(false)
+      clearTimeout(compiling)
+      content.disconnect()
       size.disconnect()
       view.disconnect()
       listeners.abort()
