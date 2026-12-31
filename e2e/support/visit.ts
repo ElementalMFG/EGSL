@@ -4,16 +4,19 @@ import { expect, type Page } from '@playwright/test'
 export async function visit(page: Page, path: string, size?: { width: number; height: number }) {
   if (size) await page.setViewportSize(size)
   expect((await page.goto(path))?.status(), `the answer for ${path}`).toBe(200)
-  await page.waitForFunction(() =>
-    [...document.querySelectorAll('a, button, input')].every((element) =>
+  await page.waitForFunction(() => {
+    const controls = [...document.querySelectorAll('a, button, input')]
+    // A page that is still empty has none.
+    return (
+      controls.length > 0 &&
       // React marks each element it has taken over.
-      Object.keys(element).some((key) => key.startsWith('__reactProps$')),
-    ),
-  )
+      controls.every((element) => Object.keys(element).some((key) => key.startsWith('__reactProps$')))
+    )
+  })
   await settled(page)
 }
 
-/** Waits until nothing fades or slides any more. The scroll position drives some, and placeholders never stop. */
+/** Waits until nothing fades or slides any more. Left out is what the scroll position drives or what never stops. */
 export async function settled(page: Page) {
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),

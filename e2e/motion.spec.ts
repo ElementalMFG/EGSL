@@ -206,16 +206,30 @@ const WATCH = 6_000
 /** Whether the page still changes its looks after five seconds, however it is drawn. */
 async function keepsChanging(page: Page): Promise<boolean> {
   const look = () => page.screenshot({ fullPage: true, scale: 'css' })
-  // A picture of the whole page can fetch images from further down. This one gives them the time to arrive.
+  // A picture of the whole page can fetch images from further down. They must have arrived before one counts.
   await look()
   await page.waitForTimeout(BY_ITSELF)
+  await page.evaluate(() =>
+    Promise.all(
+      [...document.images].map((image) => {
+        image.loading = 'eager'
+        // A broken image does not change any more either.
+        return image.decode().catch(() => undefined)
+      }),
+    ),
+  )
   const first = await look()
   const end = Date.now() + WATCH
   // Only a difference that was seen counts, so a slow machine takes longer but does not judge otherwise.
   for (let more = 0; more < 3 || Date.now() < end; more++) {
     // Uneven rests, or what flips to and fro could be in the same place in every picture.
     await page.waitForTimeout(200 + ((more * 170) % 500))
-    if (!(await look()).equals(first)) return true
+    const next = await look()
+    if (next.equals(first)) continue
+    // So that a failure shows what moved.
+    await test.info().attach('before the change', { body: first, contentType: 'image/png' })
+    await test.info().attach('after the change', { body: next, contentType: 'image/png' })
+    return true
   }
   return false
 }
@@ -585,6 +599,7 @@ test.describe('without scripts', () => {
 
   for (const { path } of PAGES) {
     test(`${path} shows everything, and nothing moves for ever`, async ({ page }) => {
+      test.skip(path === '/design/faults/page', 'Next.js sends a failed page empty; only scripts fill it')
       expect((await page.goto(path))?.status()).toBe(200)
       await expect(page.locator('h1').first()).toBeVisible()
       // Not settled(): it needs scripts itself.
@@ -756,6 +771,20 @@ test.describe('the check itself', () => {
       setInterval(() => (box.style.marginLeft = `${++steps * 10}px`), 2_000)
     })
     expect(await keepsChanging(page), 'a box that steps every 2 seconds').toBe(true)
+  })
+
+  test('does not take an image that arrives late for movement', async ({ page }) => {
+    test.setTimeout(60_000)
+    let late = 0
+    await page.route('**/_next/image*', async (route) => {
+      late++
+      // Longer than the wait before the first picture that counts.
+      await new Promise((resolve) => setTimeout(resolve, BY_ITSELF + 1_500))
+      await route.continue()
+    })
+    await visit(page, '/design/faults/page')
+    expect(await keepsChanging(page)).toBe(false)
+    expect(late, 'images that came late').toBeGreaterThan(0)
   })
 
   test('names a picture that flips to and fro in step with the pictures taken of it', async ({ page }) => {
