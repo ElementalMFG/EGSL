@@ -31,7 +31,15 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
@@ -368,6 +376,18 @@ export default function DesignPage() {
               </CardContent>
             </Card>
           </div>
+          <Card>
+            <CardHeader>
+              <CardTitle render={<h3 />}>Sample reservations</CardTitle>
+              <CardDescription>
+                With buttons beside the title, or below it where there is no room.
+              </CardDescription>
+              <CardAction>
+                <Button variant="outline">Card one</Button>
+                <Button variant="outline">Card two</Button>
+              </CardAction>
+            </CardHeader>
+          </Card>
         </Section>
 
         <Section

@@ -135,6 +135,28 @@ const layoutFaults = (root: Locator): Promise<string[]> =>
     return [...faults]
   })
 
+/** Ordinary words that are broken in the middle. A hyphen, dot or slash is a fair place for a break. */
+const brokenWords = (page: Page): Promise<string[]> =>
+  page.locator('body').evaluate((body) => {
+    const broken = new Set<string>()
+    const texts = document.createTreeWalker(body, NodeFilter.SHOW_TEXT)
+    while (texts.nextNode()) {
+      const text = texts.currentNode as Text
+      const parent = text.parentElement!
+      if (!parent.checkVisibility() || parent.closest('script, style')) continue
+      // Words for screen readers only sit in a box of one pixel.
+      if (parent.getBoundingClientRect().width <= 1 || getComputedStyle(parent).hyphens === 'auto') continue
+      for (const word of text.data.matchAll(/[\p{L}\p{N}]+/gu)) {
+        const range = document.createRange()
+        range.setStart(text, word.index)
+        range.setEnd(text, word.index + word[0].length)
+        const lines = new Set([...range.getClientRects()].map(({ top }) => Math.round(top)))
+        if (lines.size > 1) broken.add(word[0])
+      }
+    }
+    return [...broken]
+  })
+
 async function expectFits(page: Page, how: string) {
   await expectNoSidewaysScroll(page)
   expect.soft(await layoutFaults(page.locator('body')), how).toEqual([])
@@ -180,6 +202,10 @@ for (const { path } of PAGES) {
     for (const size of [...WIDTHS, ...ZOOMED]) {
       await page.setViewportSize(size)
       await expectFits(page, at(size))
+      // The one word of this title is wider than the smallest window.
+      const allowed = path === '/design/sparkle' && size.width === 320 ? ['movement'] : []
+      const broken = (await brokenWords(page)).filter((word) => !allowed.includes(word))
+      expect.soft(broken, `${at(size)}: broken words`).toEqual([])
     }
   })
 
