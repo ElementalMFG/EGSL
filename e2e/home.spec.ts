@@ -325,6 +325,24 @@ test.describe('the home page', () => {
     })
   }
 
+  for (const size of [DESKTOP, PHONE]) {
+    test(`Tab goes down the hero as it is seen, from the pause button to the cue, at ${size.width}`, async ({
+      page,
+    }) => {
+      await visit(page, '/', size)
+      const pause = heroOf(page).getByRole('button', { name: 'Pause effects' })
+      const seen = [pause, contactOf(page), exploreOf(page), cueOf(page)]
+      const tops = await topsOf(seen)
+      expect(tops, 'from top to bottom').toEqual(tops.toSorted((a, b) => a - b))
+
+      await page.getByRole('banner').locator('a, button').filter({ visible: true }).last().focus()
+      for (const stop of seen) {
+        await page.keyboard.press('Tab')
+        await expect(stop).toBeFocused()
+      }
+    })
+  }
+
   test('has none of the old claims', async ({ page }) => {
     await visit(page, '/')
     // It must be the finished page: an empty one has no claims either.
