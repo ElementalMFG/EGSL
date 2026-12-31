@@ -21,6 +21,7 @@ export default function GlobalError({ error, retry }: Pick<ErrorInfo, 'error' | 
         <div aria-hidden="true" className="haze pointer-events-none absolute inset-0 -z-10" />
         <main className="flex flex-1 flex-col">
           <MessageCard
+            alert
             title="Something went wrong"
             description="Sorry, we cannot show our site right now. Please try again in a moment."
             above={

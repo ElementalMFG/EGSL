@@ -10,6 +10,7 @@ import { buttonVariants } from '@/components/ui/button'
 export default function PageError({ error, retry }: Pick<ErrorInfo, 'error' | 'retry'>) {
   return (
     <MessageCard
+      alert
       title="Something went wrong"
       description="Sorry, we cannot show this page right now. Please try again, or contact us."
     >

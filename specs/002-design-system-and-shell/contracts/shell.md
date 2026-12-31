@@ -31,6 +31,7 @@ What later features may rely on. Changed on 2026-12-31 to the original look (dec
 - `SectionHeading` and `EquipmentTypeBadge` take the three gradients through `Tone` (`lib/design/tones.ts`).
 - Buttons: `variant` is `default` (neon gradient, black text), `outline` (green outline that fills on hover), `ghost` (plain), `link` or `destructive`. Default height is 44 px below 768 px wide and 40 px above.
 - `ContactBand` always links to `/contact`, and shows the phone number when there is one.
+- `<SectionBoundary title fallback?>` goes in a `<section>`, below its heading: `title` says what is missing, `fallback` is the placeholder of a part that waits for data. The boundary brings the `<Suspense>` itself.
 - `OwnerTodo` renders `TODO(owner): <what>` as plain text, never a link.
 
 ## Pages

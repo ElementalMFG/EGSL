@@ -13,7 +13,7 @@ export default async function FaultyFramePage() {
   await failUnlessFixed()
 
   return (
-    <main className="px-4 py-20 md:px-8 md:py-28">
+    <main tabIndex={-1} className="px-4 py-20 outline-none md:px-8 md:py-28">
       <h1 className="heading-gradient">It works again</h1>
     </main>
   )

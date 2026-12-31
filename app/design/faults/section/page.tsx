@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import { Suspense } from 'react'
 import { failUnlessFixed } from '@/app/design/faults/fault'
 import { SectionBoundary } from '@/components/blocks/section-boundary'
 import { SectionHeading } from '@/components/blocks/section-heading'
@@ -28,10 +27,11 @@ export default async function FaultySectionPage() {
         <h1 className="heading-gradient">Failed section</h1>
         <section aria-labelledby="failing" className="flex flex-col gap-6">
           <SectionHeading id="failing" title="Failing section" />
-          <SectionBoundary title="This section cannot be shown right now">
-            <Suspense fallback={<Skeleton className="h-36" />}>
-              <FaultyPart />
-            </Suspense>
+          <SectionBoundary
+            title="This section cannot be shown right now"
+            fallback={<Skeleton className="h-36" />}
+          >
+            <FaultyPart />
           </SectionBoundary>
         </section>
         <section aria-labelledby="working">
