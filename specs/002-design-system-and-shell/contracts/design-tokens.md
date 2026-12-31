@@ -124,6 +124,7 @@ the second `foreground`. Other titles are not in capitals.
   arrive over `--duration-reveal`, each 80ms after the one before by `--i`, at most 400ms. Without scripts, in print
   and under reduced motion nothing is ever marked or hidden. No scroll timeline.
 - **Growing and pressing** happen only under `prefers-reduced-motion: no-preference`; glow and colours stay.
+- **Dots and sparkle points stay off the words.** One dot behind the title drops its contrast to 1.29:1.
 - **Endless movement** (`title-breath`, `cue`, the sparkle) runs only while `<html data-effects="playing">` is set, which
   only a ready pause button does.
 - **Forced colours:** gradients, haze, glows, `title-breath`, `title-shade` and `title-gap` disappear; text and edges take system colours.
