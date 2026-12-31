@@ -51,15 +51,15 @@
 - [x] T017 [US2] Implement parsing, flags and defaults per contracts/inventory-review-csv.md in `scripts/inventory/parse.ts`; extend the ESLint `parseFloat` ban to `scripts/inventory/**` in `eslint.config.mjs`
 - [x] T018 [US2] Copy the owner's sheet into `data/inventory/source/eg-2025-inventory.xlsx` (prices may be public, O10) and implement `npm run inventory:review` (input path overridable) writing `data/inventory/review.csv`, in `scripts/inventory/build-review.ts`
 - [x] T019 [US2] Generate and commit `data/inventory/review.csv`; verify all 100 item lines are accounted for: 94 item rows and 6 embedded headings (SC-003) and that a second run gives no diff (SC-004)
-- [ ] T020 [P] [US2] Write failing Vitest tests for seed generation in `tests/inventory/build-seed.test.ts`, using `tests/fixtures/inventory/approved.sample.csv`:
+- [x] T020 [P] [US2] Write failing Vitest tests for seed generation in `tests/inventory/build-seed.test.ts`, using `tests/fixtures/inventory/approved.sample.csv`:
   - it rejects unknown columns, invalid values, duplicate keys and a remaining `split-mismatch`
   - it skips `package` rows and lists them in a comment
   - it emits upserts with `where (…) is distinct from excluded`
   - it creates `<KEY>-NN` units for serialized rows (status `repair` when flagged)
   - it retires missing items and escapes SQL literals
   - its output for the fixture equals the committed `tests/fixtures/inventory/approved.sample.sql`
-- [ ] T021 [P] [US2] Hand-write the expected `tests/fixtures/inventory/approved.sample.sql` for the fixture CSV (T022 must reproduce it exactly), and write failing pgTAP in `supabase/tests/database/060_seed_idempotency.test.sql` that inlines that SQL verbatim (a Vitest check in `tests/inventory/build-seed.test.ts` asserts the inlined copy matches the file), applies it twice, and checks that row counts, `updated_at` values and the `audit_log` count are unchanged after the second run, and that a retired item still exists
-- [ ] T022 [US2] Implement `npm run inventory:seed` (`--input`, `--output`; defaults `data/inventory/approved.csv` → `supabase/seed/20-inventory.sql`, which is an empty commented file when no approved file exists) in `scripts/inventory/build-seed.ts`
+- [x] T021 [P] [US2] Hand-write the expected `tests/fixtures/inventory/approved.sample.sql` for the fixture CSV (T022 must reproduce it exactly), and write failing pgTAP in `supabase/tests/database/060_seed_idempotency.test.sql` that inlines that SQL verbatim (a Vitest check in `tests/inventory/build-seed.test.ts` asserts the inlined copy matches the file), applies it twice, and checks that row counts, `updated_at` values and the `audit_log` count are unchanged after the second run, and that a retired item still exists
+- [x] T022 [US2] Implement `npm run inventory:seed` (`--input`, `--output`; defaults `data/inventory/approved.csv` → `supabase/seed/20-inventory.sql`, which is an empty commented file when no approved file exists) in `scripts/inventory/build-seed.ts`
 - [x] T040 [P] [US2] Write failing pgTAP in `supabase/tests/database/015_categories_seed.test.sql`: after seeding, exactly the 15 category slugs and names in data-model.md exist and are active
 - [x] T023 [US2] Write `supabase/seed/15-categories.sql`: upserts for the 15 category slugs and names (data-model.md equipment_categories)
 
@@ -91,7 +91,7 @@
 - [x] T029 [US4] Call `parseEnv(process.env)` from `lib/env/schema.ts` in `next.config.ts` so `next build` validates the configuration
 - [x] T030 [P] [US4] Write a failing Vitest test in `tests/supabase/clients.test.ts`: the server, browser and admin factories return clients typed with `Database`; `lib/supabase/admin.ts` imports `server-only`; the browser factory uses only client env
 - [x] T031 [US4] Implement typed Supabase clients in `lib/supabase/server.ts` (cookies via `@supabase/ssr`), `lib/supabase/client.ts` and `lib/supabase/admin.ts` (secret key; `server-only`)
-- [ ] T032 [P] [US4] Write a regression-guard Vitest test in `tests/data/no-mock-data.test.ts` (FR-014, R-135); prove it fails first by running it against a temporary seed file containing `(555) 555-0100`:
+- [x] T032 [P] [US4] Write a regression-guard Vitest test in `tests/data/no-mock-data.test.ts` (FR-014, R-135); prove it fails first by running it against a temporary seed file containing `(555) 555-0100`:
   - `data/inventory/approved.csv`, if present, isn't identical to the test fixture
   - the seed files contain only approved inventory, the static categories, business-facts.md values or `TODO(owner)`
   - there are no `(555)` phone numbers or "lorem" text

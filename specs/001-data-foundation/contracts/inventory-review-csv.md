@@ -16,7 +16,7 @@ Files: `data/inventory/review.csv` (written by `npm run inventory:review`) and `
 | flags        | `;`-separated codes          | `no-price`, `no-quantity`, `repair`, `package`, `split-mismatch`, `default:tracking`, `default:booking`, `misspelling?` |
 | source_row   | integer                      | the sheet row, for traceability                                                                                         |
 
-The seed rejects an approved file that has an unknown column, an invalid value, a duplicate `import_key`, or a `split-mismatch` flag still present.
+The seed rejects an approved file that has an unknown column, an invalid value, a duplicate `import_key`, a `split-mismatch` flag still present, a `repair` flag on a pooled item (pooled items have no units to mark), or more than 999 units of a serialized item.
 
 Embedded headings: when the first line of an item cell is `Mics`, `Lighting`, `Video Wall`, `Dome`, `Hazers` or `Projection stages`, that line sets the category and is not an item; a leading `QTY` / `PRICE` line in the same row is dropped with it. Line counts are compared after this, so a heading never causes `split-mismatch`.
 
