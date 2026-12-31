@@ -81,7 +81,7 @@
 **Goal**: one admin layout for later features, reachable only on the reference page.
 **Independent test**: `/design/admin` passes at 1440, 768 and 390 pixels wide.
 
-- [ ] T033 [P] [US5] Write failing Playwright tests in `e2e/admin-frame.spec.ts` for US5 scenarios 1 to 3: exactly one side menu, the current section marked, folding below 1024 pixels with focus handled, tables that fit a 390-pixel screen, `/admin` answering 404, and a plain black page without the haze, with its picture (FR-007, FR-026)
+- [x] T033 [P] [US5] Write failing Playwright tests in `e2e/admin-frame.spec.ts` for US5 scenarios 1 to 3: exactly one side menu, the current section marked, folding below 1024 pixels with focus handled, tables that fit a 390-pixel screen, `/admin` answering 404, and a plain black page without the haze, with its picture (FR-007, FR-026)
 - [ ] T034 [US5] Build `components/shell/admin-frame.tsx` and `app/design/admin/page.tsx` with sample tiles, tabs and a table (FR-016)
 
 ## Phase 8: Polish and cross-cutting
