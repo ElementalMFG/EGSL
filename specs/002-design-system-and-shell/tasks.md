@@ -125,7 +125,7 @@ execution-plan.md says for each file what is taken over.
 
 ### Blocks, motion set and style guide
 
-- [ ] T052 [P] [US2] Write failing tests in `tests/blocks/blocks.test.tsx` and `e2e/components.spec.ts` (FR-019, FR-024, FR-025): `StatTile` in four accent colours, each readable; and on `/design` every colour, gradient, text style, button, card, table and toast, each motion preset that ends by itself, a list that rises in turn and stays, and four stat tiles in four colours
+- [x] T052 [P] [US2] Write failing tests in `tests/blocks/blocks.test.tsx` and `e2e/components.spec.ts` (FR-019, FR-024, FR-025): `StatTile` in four accent colours, each readable; and on `/design` every colour, gradient, text style, button, card, table and toast, each motion preset that ends by itself, a list that rises in turn and stays, and four stat tiles in four colours
 - [ ] T053 [US2] Restyle the blocks in `components/blocks/` (contact band, equipment badge, filter panel, notice, stat tile with its `accent`, step indicator, table) and `components/shell/auth-frame.tsx`, and complete the style guide in `app/design/page.tsx` and its sample files
 
 ### Checks
