@@ -159,6 +159,21 @@ describe('StatTile', () => {
     expect(within(tile).getByText('Sample hint')).toBeInTheDocument()
     expectIconsHidden(tile)
   })
+
+  // Which colour each one is, and that it can be read, is measured in e2e/components.spec.ts.
+  it('looks different in each of its four accents, and is green unless told otherwise', () => {
+    const draw = (props: { accent?: string }) => {
+      const { container, unmount } = render(
+        <StatTile label="Sample count" value="12" {...(props as object)} />,
+      )
+      const drawn = container.innerHTML.replace(/ (id|aria-labelledby)="[^"]*"/g, '')
+      unmount()
+      return drawn
+    }
+    const tiles = ['green', 'cyan', 'purple', 'orange'].map((accent) => draw({ accent }))
+    expect(new Set(tiles).size).toBe(4)
+    expect(draw({})).toBe(tiles[0])
+  })
 })
 
 describe('StepIndicator', () => {
