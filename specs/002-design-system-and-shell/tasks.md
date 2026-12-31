@@ -8,13 +8,13 @@
 
 ## Phase 1: Setup
 
-- [X] T001 Set up the browser tests (research R10, R11) in `playwright.config.ts`, `e2e/support/settings-server.mjs`, `e2e/support/pages.ts` and `package.json`:
+- [x] T001 Set up the browser tests (research R10, R11) in `playwright.config.ts`, `e2e/support/settings-server.mjs`, `e2e/support/pages.ts` and `package.json`:
   - projects `desktop`, `mobile`, `firefox` and `safari`; Firefox and Safari run only `shell`, `keyboard` and `errors`; `settings-change` runs last, in Chromium only
   - the stand-in settings server starts with the public values of `supabase/seed/10-settings.sql`, no phone number, and has a way for a test to change a value
   - the site builds and starts against it with `ENABLE_REFERENCE_PAGE=1`, started without an `npx` wrapper so it stops at once
   - `e2e:install` installs Chromium, Firefox and WebKit; `e2e/support/pages.ts` lists the pages to check, starting with `/`
-- [X] T002 [P] Write failing Vitest tests for `ENABLE_REFERENCE_PAGE` (`1` or unset, blank counts as unset, any other value is refused, never in the client schema) in `tests/env/env.test.ts`
-- [X] T003 Add `ENABLE_REFERENCE_PAGE` to `lib/env/schema.ts`, `.env.example` and `specs/001-data-foundation/contracts/env.md`
+- [x] T002 [P] Write failing Vitest tests for `ENABLE_REFERENCE_PAGE` (`1` or unset, blank counts as unset, any other value is refused, never in the client schema) in `tests/env/env.test.ts`
+- [x] T003 Add `ENABLE_REFERENCE_PAGE` to `lib/env/schema.ts`, `.env.example` and `specs/001-data-foundation/contracts/env.md`
 
 ## Phase 2: Foundational (blocks all stories)
 
