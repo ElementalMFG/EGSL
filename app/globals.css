@@ -2,43 +2,72 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * The look of the whole site: specs/002-design-system-and-shell/contracts/design-tokens.md.
+ * Colours are written here and nowhere else (eslint.config.mjs refuses them in app/ and components/).
+ */
+
+/* There is one theme and it is dark, so the dark: styles inside shadcn components always apply. */
+@custom-variant dark (&);
+
+@theme {
+  /*
+   * Body sizes are Tailwind's own: text-base 16px, text-sm 14px, text-xs 12px (badges only).
+   * Heading sizes keep Tailwind's names, because cn() mistakes new ones (text-h1) for colours and
+   * drops them. The smallest values keep long words in the wide heading typeface inside 320px.
+   */
+  --text-2xl: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
+  --text-2xl--line-height: 1.3;
+  --text-3xl: clamp(1.375rem, 1.225rem + 0.75vw, 1.875rem);
+  --text-3xl--line-height: 1.25;
+  --text-4xl: clamp(1.5rem, 1.25rem + 1.25vw, 2.375rem);
+  --text-4xl--line-height: 1.2;
+  --text-5xl: clamp(1.75rem, 1.35rem + 2vw, 3.25rem);
+  --text-5xl--line-height: 1.15;
+  --text-6xl: clamp(1.875rem, 1.2rem + 3.375vw, 4.5rem);
+  --text-6xl--line-height: 1.1;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
 
 @theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-orbitron), ui-sans-serif, system-ui, sans-serif;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand: var(--brand);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-from: var(--primary-from);
+  --color-primary-to: var(--primary-to);
+  --color-heading-from: var(--heading-from);
+  --color-heading-to: var(--heading-to);
+  --color-glow: var(--glow);
+  --color-type-audio: var(--type-audio);
+  --color-type-lighting: var(--type-lighting);
+  --color-type-staging: var(--type-staging);
+  --color-type-video: var(--type-video);
+  --color-type-effects: var(--type-effects);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --color-info: var(--info);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -46,85 +75,258 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* The classes duration-fast, duration-base and duration-reveal. */
+  --transition-duration-fast: var(--duration-fast);
+  --transition-duration-base: var(--duration-base);
+  --transition-duration-reveal: var(--duration-reveal);
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
+  color-scheme: dark;
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #05060a;
+  --foreground: #f4f6fb;
+  --card: #0d1222;
+  --card-foreground: var(--foreground);
+  --popover: #0d1222;
+  --popover-foreground: var(--foreground);
+  --muted: #151c33;
+  --muted-foreground: #a9b3cc;
+  --secondary: #151c33;
+  --secondary-foreground: var(--foreground);
+  --accent: #151c33;
+  --accent-foreground: var(--foreground);
+  --border: #26304f;
+  --input: #6b7bab;
+  --ring: #a9bbff;
+
+  /* The logo's own blue: fills and glows, never text. */
+  --brand-deep: #203898;
+  --brand: #8ea6ff;
+  --primary: #2f50d8;
+  --primary-foreground: #ffffff;
+  --primary-from: #2443c0;
+  --primary-to: #3a5cf0;
+  --heading-from: #ffffff;
+  --heading-to: #7f9aff;
+  /* The brightest colour allowed behind text on a glow. */
+  --glow: #16235c;
+
+  /* Equipment types: small accents, always beside the type's name. */
+  --type-audio: #b794ff;
+  --type-lighting: #ff9a3d;
+  --type-staging: #5cc8ff;
+  --type-video: #ff85c8;
+  --type-effects: #3fd6c2;
+
+  /* Status: always with an icon and words. */
+  --success: #4ade80;
+  --warning: #facc15;
+  --destructive: #ff8080;
+  --info: #7cc4ff;
+
+  --radius: 0.625rem;
+
+  --duration-fast: 150ms;
+  --duration-base: 250ms;
+  --duration-reveal: 500ms;
+
+  /* Jump targets stop below the sticky header. */
+  --header-height: 4rem;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground;
+    @apply border-border outline-ring;
   }
   html {
     @apply font-sans;
+    scroll-padding-top: calc(var(--header-height) + 1rem);
+  }
+  body {
+    @apply bg-background text-foreground text-base;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading font-bold text-balance;
+  }
+  h1 {
+    @apply text-5xl;
+  }
+  h2 {
+    @apply text-4xl;
+  }
+  h3 {
+    @apply text-2xl;
+  }
+  :focus-visible {
+    outline-width: 2px;
+    outline-style: solid;
+    outline-offset: 2px;
+  }
+  ::selection {
+    @apply bg-brand-deep text-foreground;
+  }
+}
+
+/*
+ * Stage light behind a section: two beams from above and a pool of light where they land. Nothing in it
+ * is brighter than --glow, the colour that text contrast is measured on. It fades out at the top and
+ * bottom, so sections join without a seam.
+ */
+@utility section-glow {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      conic-gradient(
+        from 142deg at 18% -12%,
+        transparent,
+        color-mix(in srgb, var(--glow) 75%, transparent) 10deg,
+        transparent 22deg
+      ),
+      conic-gradient(
+        from 196deg at 82% -12%,
+        transparent,
+        color-mix(in srgb, var(--glow) 75%, transparent) 12deg,
+        transparent 22deg
+      ),
+      radial-gradient(
+        ellipse 75% 65% at 50% 50%,
+        var(--glow),
+        color-mix(in srgb, var(--glow) 65%, transparent) 35%,
+        color-mix(in srgb, var(--glow) 20%, transparent) 70%,
+        transparent
+      );
+    mask-image: linear-gradient(transparent, black 20%, black 70%, transparent);
+  }
+
+  @media (forced-colors: active) {
+    &::before {
+      background-image: none;
+    }
+  }
+}
+
+/* White to blue, like light falling on the logo. Plain light text where the clip is not supported. */
+@utility heading-gradient {
+  color: var(--heading-from);
+
+  @supports (background-clip: text) or (-webkit-background-clip: text) {
+    background-image: linear-gradient(var(--heading-from) 25%, var(--heading-to));
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+
+    &::selection {
+      -webkit-text-fill-color: var(--foreground);
+    }
+  }
+
+  @media (forced-colors: active) {
+    color: CanvasText;
+    background-image: none;
+    -webkit-text-fill-color: CanvasText;
+  }
+}
+
+/*
+ * A card lit from above that lights up when pointed at, or when it or anything inside it has keyboard
+ * focus. For an element with a one-pixel border; overflow-hidden would cut the outer light off.
+ */
+@utility card-glow {
+  position: relative;
+  isolation: isolate;
+  background-image: linear-gradient(var(--muted), transparent 60%);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    pointer-events: none;
+    border: 1px solid var(--brand);
+    border-radius: inherit;
+    background-image: radial-gradient(ellipse 90% 80% at 50% 0%, var(--glow), transparent);
+    box-shadow:
+      0 0 1.5rem -0.25rem var(--brand-deep),
+      0 1rem 3rem -0.5rem var(--brand-deep);
+    opacity: 0;
+    transition: opacity var(--duration-base) var(--ease-out);
+  }
+
+  /* Only where a pointer can hover: a tap would leave the card lit. */
+  @media (hover: hover) {
+    &:hover::before {
+      opacity: 1;
+    }
+  }
+  &:focus-visible::before {
+    opacity: 1;
+  }
+  &:has(:focus-visible)::before {
+    opacity: 1;
+  }
+
+  @media (forced-colors: active) {
+    background-image: none;
+
+    &::before {
+      border-color: Highlight;
+      background-image: none;
+      box-shadow: none;
+    }
+  }
+}
+
+/*
+ * Rises into place as it scrolls into view. The hidden start exists only where the browser can also
+ * finish it, so content never depends on motion; it is also left out of print.
+ */
+@utility reveal {
+  @supports (animation-timeline: view()) {
+    @media screen and (prefers-reduced-motion: no-preference) {
+      animation: reveal var(--duration-reveal) var(--ease-out) both;
+      animation-timeline: view();
+      /* Never later than fully in view, so the last block of a page always finishes. */
+      animation-range: entry 0% entry min(100%, 14rem);
+    }
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* For gradients built from classes, such as the main button's. */
+@media (forced-colors: active) {
+  :root {
+    --primary-from: ButtonFace;
+    --primary-to: ButtonFace;
+    --heading-from: CanvasText;
+    --heading-to: CanvasText;
+    --glow: Canvas;
+    --brand-deep: Canvas;
   }
 }

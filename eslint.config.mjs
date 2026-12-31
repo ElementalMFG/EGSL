@@ -2,6 +2,21 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 import nextVitals from 'eslint-config-next/core-web-vitals'
 import nextTs from 'eslint-config-next/typescript'
 
+// Colours typed by hand (specs/002-design-system-and-shell/research.md R3). Page text is not checked.
+const COLOUR_CLASS =
+  '(?:bg|text|border(?:-[xytrblse]|-b[se])?|divide|outline|(?:inset-)?ring|ring-offset|(?:inset-|text-|drop-)?shadow|from|via|to|fill|stroke|accent|caret|decoration|placeholder)'
+const PALETTE =
+  '(?:black|white|(?:slate|gray|zinc|neutral|stone|mauve|olive|mist|taupe|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]{2,3})'
+const RAW_COLOURS = [
+  // #fff, #ffff, #ffffff, #ffffffff
+  '#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})(?![\\w-])',
+  '(?<![\\w-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\(',
+  // bg-zinc-50, hover:text-white, var(--color-zinc-50)
+  `(?<![\\w-])(?:${COLOUR_CLASS}|--color)-${PALETTE}(?![\\w-])`,
+  // bg-[red]: an arbitrary value of letters only is a named colour
+  `(?<![\\w-])${COLOUR_CLASS}-\\[(?:color:)?[a-z]+\\]`,
+].join('|')
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -24,6 +39,20 @@ const eslintConfig = defineConfig([
       'no-restricted-properties': [
         'error',
         { object: 'Number', property: 'parseFloat', message: 'Money is integer cents.' },
+      ],
+    },
+  },
+  {
+    files: ['app/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...[`Literal[value=/${RAW_COLOURS}/i]`, `TemplateElement[value.raw=/${RAW_COLOURS}/i]`].map(
+          (selector) => ({
+            selector,
+            message: 'Use a colour token from app/globals.css (bg-card, text-brand), not a raw colour.',
+          }),
+        ),
       ],
     },
   },
