@@ -20,6 +20,7 @@ What is not carried over: the old code, invented facts and numbers, fake data sh
 | `design-guide.md`                             | how every screen looks, moves and behaves                                    |
 | `architecture.md`                             | how the parts fit together, and on which technology                          |
 | `operating-model.md`                          | how it stays simple, how payments work, and how one person runs it           |
+| `core-flows.md`                               | the most important flows step by step, and the build order to launch         |
 | `requirements-register.md`, `backlog.md`      | every requirement and the feature that delivers it                           |
 | `legacy-review/public-design.md`              | the old public site, page by page                                            |
 | `legacy-review/customer-admin.md`             | the old customer and admin sides, flows and faults                           |
@@ -65,7 +66,8 @@ Each stage ends with something the owner can use and judge. A feature starts onl
 | G. AI and marketing     | AI platform, sales help, content tools, operations help, social media, campaigns                                                                                       | 027, 028, 029, 030, 031, 032                                |
 | H. Later                | Chat, market watch, generated media, predictions, experiments, recurring billing, international, partner interface                                                     | 045 to 051, 055                                             |
 
-A feature may move to an earlier stage when the owner asks. Each move into A to D delays the launch.
+**Up to launch, `core-flows.md` section 4 sets the order:** finding equipment, free dates, booking, contact and quotes
+come first (owner, 2026-12-31). A feature may move to an earlier stage when the owner asks. Each move into A to D delays the launch.
 
 ## 5. What happens to the work already done
 

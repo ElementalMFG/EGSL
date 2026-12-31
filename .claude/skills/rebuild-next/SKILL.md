@@ -19,7 +19,8 @@ This skill never skips the owner's approval of a spec, and merges only as consti
 
 ## 1. Find where we are
 
-1. Read the backlog's stage tables in order, A to H, and each feature's section. Ignore "Left out or replaced".
+1. Up to launch, take the features in the order of `docs/rebuild/core-flows.md` section 4; after
+   launch, in the backlog's stage tables, E to H. Read each feature's section. Ignore "Left out or replaced".
    Features listed there as "built together" are one spec, one branch and one PR. Read
    `docs/rebuild/operating-model.md`: every spec names the simplest complete version.
 2. For each row `NNN-name`, work out its state:

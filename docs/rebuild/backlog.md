@@ -9,7 +9,8 @@ it, and rebuild the code.
 
 How to read it:
 
-- **Order:** the stages A to H, and inside a stage the order of its table. Numbers are names, not the order. Each row
+- **Order:** up to launch, the build order in `core-flows.md` section 4 (the core flows first, owner, 2026-12-31).
+  After launch, the stages E to H and inside a stage the order of its table. Numbers are names, not the order. Each row
   becomes one Spec Kit feature (`specs/NNN-name/`), created with `/speckit-specify` and its own number (`--number N`).
 - **Deps:** a feature starts only when these are merged. All of them come earlier in the order.
 - **R-ids:** requirements in `requirements-register.md`. Each has exactly one home feature, which makes it complete.
