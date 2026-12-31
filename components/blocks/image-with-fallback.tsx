@@ -24,7 +24,7 @@ export function ImageWithFallback({ src, alt, width, height, className, style, .
       <div
         {...(alt ? { role: 'img', 'aria-label': alt } : { 'aria-hidden': true })}
         className={cn(
-          'from-glow to-card text-brand flex aspect-(--ratio) w-(--width) max-w-full items-center justify-center bg-radial-[at_50%_100%] to-75%',
+          'from-muted to-card text-brand flex aspect-(--ratio) w-(--width) max-w-full items-center justify-center bg-radial-[at_50%_100%] to-75%',
           className,
         )}
         style={{ '--ratio': `${width} / ${height}`, '--width': `${width}px`, ...style } as CSSProperties}

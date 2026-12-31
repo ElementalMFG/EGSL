@@ -16,15 +16,13 @@ export default async function FramePage() {
 
   return (
     <SiteFrame nav={sampleNav} settings={await readPublicSettings()}>
-      <div className="section-glow -mt-(--header-height)">
-        <div className="mx-auto flex max-w-5xl flex-col items-start gap-6 px-4 pt-36 pb-28 md:px-8 md:pt-48">
-          <Badge variant="outline">Sample menu only</Badge>
-          <h1 className="heading-gradient">Public frame</h1>
-          <p className="text-muted-foreground max-w-prose text-lg">
-            The header, menu and footer of every public page, with sample sections. Most of their pages do not
-            exist yet.
-          </p>
-        </div>
+      <div className="mx-auto flex w-full max-w-5xl flex-col items-start gap-6 px-4 py-20 md:px-8 md:py-28">
+        <Badge variant="outline">Sample menu only</Badge>
+        <h1 className="heading-gradient">Public frame</h1>
+        <p className="text-muted-foreground max-w-prose text-lg">
+          The header, menu and footer of every public page, with sample sections. Most of their pages do not
+          exist yet.
+        </p>
       </div>
     </SiteFrame>
   )

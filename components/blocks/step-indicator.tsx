@@ -35,7 +35,7 @@ export function StepIndicator({
                   className={cn(
                     'flex size-9 shrink-0 items-center justify-center rounded-full border-2 font-semibold tabular-nums sm:size-10',
                     isDone && 'border-primary bg-primary text-primary-foreground',
-                    isCurrent && 'border-brand bg-glow shadow-brand-deep shadow-[0_0_1.5rem_0.25rem]',
+                    isCurrent && 'border-brand bg-card shadow-brand shadow-[0_0_20px]',
                     !isDone && !isCurrent && 'border-input bg-card text-muted-foreground',
                   )}
                 >

@@ -98,7 +98,7 @@ function FieldLabel({ className, ...props }: React.ComponentProps<typeof Label>)
     <Label
       data-slot="field-label"
       className={cn(
-        'group/field-label peer/field-label group-data-[disabled=true]/field:text-muted-foreground has-[>[data-slot=field]]:border-input has-[>[data-slot=field]]:bg-card has-[>[data-slot=field]]:not-has-data-disabled:hover:border-brand has-[>[data-slot=field]]:has-data-checked:border-brand has-[>[data-slot=field]]:has-data-checked:bg-muted flex w-fit gap-2 leading-snug has-[>[data-slot=field]]:rounded-lg has-[>[data-slot=field]]:border has-[>[data-slot=field]]:has-data-disabled:border-dashed *:data-[slot=field]:p-4',
+        'group/field-label peer/field-label group-data-[disabled=true]/field:text-muted-foreground has-[>[data-slot=field]]:border-input has-[>[data-slot=field]]:bg-card has-[>[data-slot=field]]:not-has-data-disabled:hover:border-brand has-[>[data-slot=field]]:has-data-checked:border-brand has-[>[data-slot=field]]:has-data-checked:bg-muted flex w-fit gap-2 leading-snug has-[>[data-slot=field]]:rounded-md has-[>[data-slot=field]]:border has-[>[data-slot=field]]:has-data-disabled:border-dashed *:data-[slot=field]:p-4',
         'has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col',
         className,
       )}

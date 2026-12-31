@@ -21,7 +21,7 @@ const tabsListVariants = cva(
   {
     variants: {
       variant: {
-        default: 'rounded-xl border bg-card p-1',
+        default: 'rounded-md border bg-card p-1',
         line: 'border-b group-data-vertical/tabs:border-b-0 group-data-vertical/tabs:border-l',
       },
     },
@@ -51,7 +51,7 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "hover:text-foreground data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:bg-secondary aria-disabled:hover:text-muted-foreground aria-disabled:border-input relative inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-transparent px-4 text-base font-medium whitespace-nowrap group-data-vertical/tabs:justify-start aria-disabled:cursor-not-allowed aria-disabled:border-dashed md:h-10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "hover:text-foreground data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:bg-secondary aria-disabled:hover:text-muted-foreground aria-disabled:border-input relative inline-flex h-11 items-center justify-center gap-2 rounded-sm border border-transparent px-4 text-base font-medium whitespace-nowrap group-data-vertical/tabs:justify-start aria-disabled:cursor-not-allowed aria-disabled:border-dashed md:h-10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         'after:border-brand after:duration-fast after:pointer-events-none after:absolute after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-4 group-data-horizontal/tabs:after:bottom-0 group-data-horizontal/tabs:after:border-b-2 group-data-vertical/tabs:after:inset-y-2 group-data-vertical/tabs:after:left-0 group-data-vertical/tabs:after:border-l-2 data-active:after:opacity-100',
         className,
       )}

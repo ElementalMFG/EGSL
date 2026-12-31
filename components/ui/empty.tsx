@@ -8,7 +8,7 @@ function Empty({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="empty"
       className={cn(
-        'border-input flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-6 rounded-xl border border-dashed p-8 text-center text-balance',
+        'border-input flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-6 rounded-md border border-dashed p-8 text-center text-balance',
         className,
       )}
       {...props}
@@ -32,7 +32,7 @@ const emptyMediaVariants = cva(
     variants: {
       variant: {
         default: 'bg-transparent',
-        icon: "size-14 rounded-xl border bg-linear-to-b from-glow to-card text-brand [&_svg:not([class*='size-'])]:size-6",
+        icon: "tint-panel size-14 rounded-lg text-brand [&_svg:not([class*='size-'])]:size-6",
       },
     },
     defaultVariants: {

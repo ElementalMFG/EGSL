@@ -4,11 +4,11 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
 
 const badgeVariants = cva(
-  'group/badge inline-flex h-6 w-fit shrink-0 items-center justify-center gap-1 rounded-4xl border border-transparent px-2.5 text-xs font-medium whitespace-nowrap aria-invalid:border-destructive [&>svg]:pointer-events-none [&>svg]:size-3!',
+  'group/badge inline-flex h-6 w-fit shrink-0 items-center justify-center gap-1 rounded-full border border-transparent px-2.5 text-xs font-semibold whitespace-nowrap aria-invalid:border-destructive [&>svg]:pointer-events-none [&>svg]:size-3!',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground [a]:hover:bg-primary-from',
+        default: 'bg-primary text-primary-foreground [a]:hover:bg-foreground',
         secondary: 'border-border bg-secondary text-secondary-foreground [a]:hover:border-brand',
         destructive: 'border-destructive bg-card text-destructive [a]:hover:bg-muted',
         outline: 'border-input text-foreground [a]:hover:border-brand [a]:hover:bg-muted',

@@ -22,7 +22,7 @@ function Sections({ nav, pathname, onChoose }: SectionsProps) {
       aria-current={current ? 'page' : undefined}
       onClick={onChoose}
       className={cn(
-        'hover:bg-muted flex items-center rounded-lg border-l-2 border-transparent px-4 -outline-offset-2',
+        'hover:bg-muted flex items-center rounded-sm border-l-2 border-transparent px-4 -outline-offset-2',
         'aria-[current]:border-brand aria-[current]:bg-muted aria-[current]:text-brand',
         className,
       )}

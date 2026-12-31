@@ -12,7 +12,7 @@ const LINK = 'inline-flex min-h-11 items-center text-xl'
 
 function Detail({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
   return (
-    <section className="card-glow bg-card flex flex-col items-start gap-4 rounded-xl border p-6 md:p-8">
+    <section className="card-glow flex flex-col items-start gap-4 rounded-md p-6 md:p-8">
       <Icon aria-hidden="true" className="text-brand size-7" />
       <h2 className="text-2xl">{title}</h2>
       {children}
@@ -58,20 +58,18 @@ async function Details() {
 /** The contact details (FR-004). 005 adds the inquiry form. */
 export default function ContactPage() {
   return (
-    <div className="section-glow -mt-(--header-height) flex-1">
-      <div className="mx-auto flex max-w-5xl flex-col gap-10 px-4 pt-36 pb-20 md:px-8 md:pt-44 md:pb-28">
-        <h1 className="heading-gradient text-center">Contact us</h1>
-        <Suspense
-          fallback={
-            <div className={GRID}>
-              <Skeleton className="h-48 rounded-xl" />
-              <Skeleton className="h-48 rounded-xl" />
-            </div>
-          }
-        >
-          <Details />
-        </Suspense>
-      </div>
+    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-4 py-20 md:px-8 md:py-28">
+      <h1 className="heading-gradient text-center">Contact us</h1>
+      <Suspense
+        fallback={
+          <div className={GRID}>
+            <Skeleton className="h-48 rounded-md" />
+            <Skeleton className="h-48 rounded-md" />
+          </div>
+        }
+      >
+        <Details />
+      </Suspense>
     </div>
   )
 }

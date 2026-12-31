@@ -4,8 +4,8 @@ import { useRender } from '@base-ui/react/use-render'
 import { cn } from 'cn'
 
 /**
- * A card lit from above. Add `card-glow` when the card leads somewhere, so it lights up on hover and
- * keyboard focus. The card must not clip its overflow: that would cut the light off.
+ * Add `card-glow` when the card leads somewhere, so it grows and glows on hover and keyboard focus; it
+ * brings its own edge. The card must not clip its overflow: that would cut the glow off.
  */
 function Card({
   className,
@@ -17,7 +17,7 @@ function Card({
       data-slot="card"
       data-size={size}
       className={cn(
-        'group/card bg-card from-muted to-card text-card-foreground flex flex-col gap-(--card-spacing) rounded-xl border bg-linear-to-b to-60% py-(--card-spacing) text-base [--card-spacing:--spacing(6)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(4)] *:[img:first-child]:rounded-t-[inherit] *:[img:last-child]:rounded-b-[inherit]',
+        'group/card bg-card text-card-foreground shadow-card flex flex-col gap-(--card-spacing) rounded-md py-(--card-spacing) text-base [--card-spacing:--spacing(6)] not-[.card-glow]:border has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(4)] *:[img:first-child]:rounded-t-[inherit] *:[img:last-child]:rounded-b-[inherit]',
         className,
       )}
       {...props}

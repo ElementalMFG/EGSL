@@ -51,7 +51,7 @@ function NavigationMenuItem({
 }
 
 const navigationMenuTriggerStyle = cva(
-  'group/navigation-menu-trigger relative inline-flex h-11 w-max items-center justify-center gap-1 rounded-lg px-3 text-base font-medium not-data-disabled:hover:bg-muted data-popup-open:bg-muted data-disabled:cursor-not-allowed data-disabled:text-muted-foreground data-disabled:[&>svg]:hidden data-active:no-underline data-active:after:opacity-100 data-active:text-brand after:inset-x-3 after:bottom-1 after:border-b-2 after:pointer-events-none after:absolute after:border-brand after:opacity-0 after:transition-opacity after:duration-fast',
+  'group/navigation-menu-trigger relative inline-flex h-11 w-max items-center justify-center gap-1 rounded-sm px-3 text-base font-medium not-data-disabled:hover:bg-muted data-popup-open:bg-muted data-disabled:cursor-not-allowed data-disabled:text-muted-foreground data-disabled:[&>svg]:hidden data-active:no-underline data-active:after:opacity-100 data-active:text-brand after:inset-x-3 after:bottom-1 after:border-b-2 after:pointer-events-none after:absolute after:border-brand after:opacity-0 after:transition-opacity after:duration-fast',
 )
 
 function NavigationMenuTrigger({ className, children, ...props }: NavigationMenuPrimitive.Trigger.Props) {
@@ -104,7 +104,7 @@ function NavigationMenuPositioner({
         )}
         {...props}
       >
-        <NavigationMenuPrimitive.Popup className="border-input bg-popover from-muted to-popover text-popover-foreground shadow-brand-deep duration-fast relative h-(--popup-height) w-(--popup-width) origin-(--transform-origin) rounded-xl border bg-linear-to-b to-60% shadow-[0_1.5rem_5rem_-1rem] transition-[opacity,scale] data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+        <NavigationMenuPrimitive.Popup className="border-neon-green/30 bg-popover text-popover-foreground shadow-card duration-spring ease-spring data-ending-style:duration-fast relative h-(--popup-height) w-(--popup-width) origin-(--transform-origin) rounded-md border-2 transition-[opacity,scale] data-ending-style:scale-95 data-ending-style:opacity-0 data-ending-style:ease-out data-starting-style:scale-95 data-starting-style:opacity-0">
           <NavigationMenuPrimitive.Viewport className="relative size-full overflow-hidden" />
         </NavigationMenuPrimitive.Popup>
       </NavigationMenuPrimitive.Positioner>
@@ -117,7 +117,7 @@ function NavigationMenuLink({ className, ...props }: NavigationMenuPrimitive.Lin
     <NavigationMenuPrimitive.Link
       data-slot="navigation-menu-link"
       className={cn(
-        "hover:bg-secondary data-active:text-brand flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-base -outline-offset-2 data-active:underline data-active:underline-offset-4 [&_svg:not([class*='size-'])]:size-5",
+        "hover:bg-secondary data-active:text-brand flex min-h-11 items-center gap-2 rounded-sm px-3 py-2 text-base -outline-offset-2 data-active:underline data-active:underline-offset-4 [&_svg:not([class*='size-'])]:size-5",
         className,
       )}
       {...props}

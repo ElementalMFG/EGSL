@@ -36,7 +36,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "border-input bg-background not-data-disabled:hover:border-brand aria-invalid:border-destructive aria-invalid:inset-ring-destructive aria-invalid:hover:border-destructive data-disabled:border-input data-disabled:bg-muted data-disabled:text-muted-foreground data-placeholder:text-muted-foreground data-popup-open:border-brand flex w-fit items-center justify-between gap-2 rounded-lg border px-3 text-base whitespace-nowrap select-none aria-invalid:inset-ring data-disabled:cursor-not-allowed data-disabled:border-dashed data-[size=default]:h-11 data-[size=sm]:h-9 data-[size=sm]:text-sm *:data-[slot=select-value]:flex *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 md:data-[size=default]:h-10 md:data-[size=sm]:h-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "border-input bg-background not-data-disabled:hover:border-brand aria-invalid:border-destructive aria-invalid:inset-ring-destructive aria-invalid:hover:border-destructive data-disabled:border-input data-disabled:bg-muted data-disabled:text-muted-foreground data-placeholder:text-muted-foreground data-popup-open:border-brand flex w-fit items-center justify-between gap-2 rounded-sm border px-3 text-base whitespace-nowrap select-none aria-invalid:inset-ring data-disabled:cursor-not-allowed data-disabled:border-dashed data-[size=default]:h-11 data-[size=sm]:h-9 data-[size=sm]:text-sm *:data-[slot=select-value]:flex *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 md:data-[size=default]:h-10 md:data-[size=sm]:h-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}
@@ -82,7 +82,7 @@ function SelectContent({
           data-slot="select-content"
           data-align-trigger={alignItemWithTrigger}
           className={cn(
-            'border-input bg-popover text-popover-foreground shadow-brand-deep duration-fast relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-40 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border shadow-[0_1.5rem_5rem_-1rem] transition-[opacity,scale] data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 data-[align-trigger=true]:transition-none',
+            'border-neon-green/30 bg-popover text-popover-foreground shadow-card duration-spring ease-spring data-ending-style:duration-fast relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-40 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-md border-2 transition-[opacity,scale] data-ending-style:scale-95 data-ending-style:opacity-0 data-ending-style:ease-out data-starting-style:scale-95 data-starting-style:opacity-0 data-[align-trigger=true]:transition-none',
             className,
           )}
           {...props}
@@ -111,7 +111,7 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "data-disabled:text-muted-foreground data-highlighted:bg-brand-deep data-highlighted:text-foreground relative flex min-h-11 w-full cursor-default items-center gap-2 rounded-md py-1.5 pr-10 pl-3 text-base -outline-offset-2 select-none data-disabled:pointer-events-none data-disabled:line-through md:min-h-10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "data-disabled:text-muted-foreground data-highlighted:bg-accent data-highlighted:text-brand relative flex min-h-11 w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-10 pl-3 text-base -outline-offset-2 select-none data-disabled:pointer-events-none data-disabled:line-through md:min-h-10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}

@@ -28,7 +28,7 @@ export function FilterPanel({
   const Heading = level === 2 ? 'h2' : 'h3'
 
   return (
-    <section aria-labelledby={id} className={cn('bg-card rounded-xl border', className)}>
+    <section aria-labelledby={id} className={cn('bg-card rounded-md border', className)}>
       <div className="from-muted to-card flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 rounded-t-[inherit] border-b bg-linear-to-b px-5 py-3">
         <SlidersHorizontalIcon aria-hidden="true" className="text-brand size-5" />
         <Heading id={id} className="text-lg">

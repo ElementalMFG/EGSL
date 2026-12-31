@@ -194,31 +194,29 @@ export default function DesignPage() {
 
   return (
     <main>
-      <div className="section-glow">
-        <header className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-20 md:px-8 md:py-32">
-          <Badge variant="outline">Sample content only</Badge>
-          <h1 className="heading-gradient">Reference</h1>
-          <p className="text-muted-foreground max-w-prose">
-            Every building block of the site, in each of its states. Point at them, press them and move
-            through them with the Tab key.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Button size="lg">
-              Main button <ArrowRightIcon aria-hidden="true" />
-            </Button>
-            <Button size="lg" variant="outline">
-              Second button
-            </Button>
-          </div>
-        </header>
-      </div>
+      <header className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-20 md:px-8 md:py-32">
+        <Badge variant="outline">Sample content only</Badge>
+        <h1 className="heading-gradient">Reference</h1>
+        <p className="text-muted-foreground max-w-prose">
+          Every building block of the site, in each of its states. Point at them, press them and move through
+          them with the Tab key.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <Button size="lg">
+            Main button <ArrowRightIcon aria-hidden="true" />
+          </Button>
+          <Button size="lg" variant="outline">
+            Second button
+          </Button>
+        </div>
+      </header>
 
       <div className="mx-auto max-w-6xl px-4 md:px-8">
         <Section id="colours" title="Colours" intro="The named set. Nothing on the site uses another colour.">
           <ColourSamples />
         </Section>
 
-        <Section id="text" title="Text styles" intro="Two typefaces: one for headings, one for all the rest.">
+        <Section id="text" title="Text styles" intro="One typeface, Inter, with very heavy titles.">
           <TextSamples />
         </Section>
 
@@ -314,7 +312,7 @@ export default function DesignPage() {
         <Section
           id="cards"
           title="Cards"
-          intro="Cards that lead somewhere light up when pointed at or focused."
+          intro="Cards that lead somewhere grow and glow when pointed at or focused."
         >
           <div className="grid gap-6 md:grid-cols-3">
             {[
@@ -362,18 +360,18 @@ export default function DesignPage() {
         >
           <div className="grid gap-6 sm:grid-cols-2">
             <ImageWithFallback
-              src="/samples/stage.svg"
+              src="/samples/photo.svg"
               alt="Sample photo"
               width={1200}
               height={800}
-              className="w-full rounded-xl border"
+              className="w-full rounded-md border"
             />
             <ImageWithFallback
               src="/samples/missing.png"
               alt="Sample missing photo"
               width={1200}
               height={800}
-              className="w-full rounded-xl border"
+              className="w-full rounded-md border"
             />
           </div>
         </Section>

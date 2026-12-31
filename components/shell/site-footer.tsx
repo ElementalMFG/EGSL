@@ -46,7 +46,7 @@ export function SiteFooter({
   const profiles = settings ? socialProfiles(settings) : []
 
   return (
-    <footer className="footer-light relative">
+    <footer className="border-neon-green/20 border-t">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 md:px-8 md:py-16 lg:flex lg:justify-between lg:gap-16">
         <div className="flex max-w-sm flex-col gap-4 sm:col-span-2">
           <Wordmark alt="" sizes="288px" className="h-auto w-72" />

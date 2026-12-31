@@ -28,7 +28,7 @@ export function ResponsiveTable({
       role="region"
       aria-label={caption}
       tabIndex={0}
-      className={cn('bg-card overflow-x-auto rounded-xl border', className)}
+      className={cn('bg-card overflow-x-auto rounded-md border', className)}
     >
       <table role="table" data-slot="table" className="w-full max-sm:block">
         {/* Sticky, so it stays in place while the columns below it move. */}
