@@ -200,19 +200,23 @@ const lasting = (page: Page) =>
     return [...new Set(names)]
   }, BY_ITSELF)
 
-/** Whether the page still looks different from one moment to the next after five seconds, however it is drawn. */
+/** How long a page is watched after those five seconds: movement that rests for less than this is seen. */
+const WATCH = 6_000
+
+/** Whether the page still changes its looks after five seconds, however it is drawn. */
 async function keepsChanging(page: Page): Promise<boolean> {
   const look = () => page.screenshot({ fullPage: true, scale: 'css' })
-  const start = Date.now()
-  let [before, still] = [await look(), 0]
-  while (Date.now() - start < BY_ITSELF + 1_000) {
+  // A picture of the whole page can fetch images from further down. This one gives them the time to arrive.
+  await look()
+  await page.waitForTimeout(BY_ITSELF)
+  const first = await look()
+  const end = Date.now() + WATCH
+  // Only a difference that was seen counts, so a slow machine takes longer but does not judge otherwise.
+  for (let more = 0; more < 2 || Date.now() < end; more++) {
     await page.waitForTimeout(300)
-    const now = await look()
-    still = now.equals(before) ? still + 1 : 0
-    if (still === 2) return false
-    before = now
+    if (!(await look()).equals(first)) return true
   }
-  return true
+  return false
 }
 
 /** What moves by itself for more than five seconds, in the style sheet or drawn by a script. */
@@ -223,10 +227,10 @@ const moving = async (page: Page) => [
 
 const pauseButton = (page: Page) => page.getByRole('button', { name: /pause/i }).filter({ visible: true })
 
-/** The same, unless one visible pause button stops it. */
-async function unstoppable(page: Page): Promise<string[]> {
+/** The same, unless one visible pause button stops it. On a page that `mustMove`, standing still is a fault too. */
+async function unstoppable(page: Page, mustMove = false): Promise<string[]> {
   const before = await moving(page)
-  if (before.length === 0) return []
+  if (before.length === 0) return mustMove ? ['nothing moves, so there is nothing to pause'] : []
   if ((await pauseButton(page).count()) !== 1) return before
   await pauseButton(page).click()
   return moving(page)
@@ -408,11 +412,9 @@ test.describe('for everyone', () => {
     test(`${path} has a pause button for whatever moves for more than five seconds`, async ({ page }) => {
       test.setTimeout(60_000)
       await visit(page, path)
-      if (ENDLESS.includes(path)) {
-        await expect(pauseButton(page)).toHaveCount(1)
-        expect(await moving(page), 'nothing moves, so there is nothing to pause').not.toEqual([])
-      }
-      expect(await unstoppable(page)).toEqual([])
+      const endless = ENDLESS.includes(path)
+      if (endless) await expect(pauseButton(page)).toHaveCount(1)
+      expect(await unstoppable(page, endless)).toEqual([])
     })
 
     test(`${path} hides only lists that wait below the screen, and each of them rises`, async ({ page }) => {
@@ -498,7 +500,11 @@ test.describe('with reduced motion', () => {
       expect.soft(await fadedText(page), 'text that is not there yet').toEqual([])
       await useThePage(page, isMobile)
       expect.soft(await movements(page)).toEqual([])
-      expect.soft(await keepsChanging(page), 'drawn by a script').toBe(false)
+    })
+
+    test(`${path} has nothing that a script moves`, async ({ page }) => {
+      await visit(page, path)
+      expect(await keepsChanging(page)).toBe(false)
     })
 
     test(`${path} neither moves nor grows when pointed at, pressed or focused`, async ({
@@ -595,6 +601,9 @@ test('the header is dark from the start in a browser without scroll timelines', 
 })
 
 test.describe('the check itself', () => {
+  /** Two tests look at a page five times, for five to eleven seconds each. */
+  const FIVE_WATCHES = 90_000
+
   /** Buttons with styles of their own on a real page. */
   async function plantButtons(page: Page, css: Record<string, string>) {
     await visit(page, '/contact')
@@ -658,7 +667,7 @@ test.describe('the check itself', () => {
   })
 
   test('names endless movement without a pause button, or with one that does nothing', async ({ page }) => {
-    test.setTimeout(60_000)
+    test.setTimeout(FIVE_WATCHES)
     const spin = '@keyframes spin-planted { to { rotate: 1turn } }'
     await plantButtons(page, {
       endless: `${spin} .endless { animation: spin-planted 1s infinite }`,
@@ -688,8 +697,7 @@ test.describe('the check itself', () => {
   })
 
   test('names movement that a script draws, until a button stops it', async ({ page }) => {
-    // It is watched for more than five seconds, four times.
-    test.setTimeout(60_000)
+    test.setTimeout(FIVE_WATCHES)
     await visit(page, '/contact')
     await page.locator('h1').evaluate((heading) => {
       heading.insertAdjacentHTML('afterend', '<canvas width="60" height="20"></canvas><button>Pause</button>')
@@ -715,6 +723,30 @@ test.describe('the check itself', () => {
     expect(await unstoppable(page), 'with a dead button').not.toEqual([])
     await button.evaluate((element) => element.setAttribute('data-works', 'yes'))
     expect(await unstoppable(page), 'with a button that works').toEqual([])
+  })
+
+  test('names a picture that steps on now and then, and has time for a still one on a slow machine', async ({
+    page,
+  }) => {
+    // Its slow pictures alone take 15 seconds.
+    test.setTimeout(60_000)
+    await visit(page, '/contact')
+    const quick = page.screenshot.bind(page)
+    page.screenshot = async (options) => {
+      await page.waitForTimeout(2_900)
+      return quick(options)
+    }
+    expect(await keepsChanging(page), 'a still page').toBe(false)
+    page.screenshot = quick
+    await page.locator('h1').evaluate((heading) => {
+      heading.insertAdjacentHTML(
+        'afterend',
+        '<div id="box" style="width:9px;height:9px;background:red"></div>',
+      )
+      const box = document.querySelector<HTMLElement>('#box')!
+      setInterval(() => (box.style.marginLeft = box.style.marginLeft ? '' : '40px'), 2_000)
+    })
+    expect(await keepsChanging(page), 'a box that steps every 2 seconds').toBe(true)
   })
 
   test('names text that is see-through, but not the halo of a title', async ({ page }) => {
