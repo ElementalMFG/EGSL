@@ -19,7 +19,9 @@ This skill never skips the owner's approval of a spec, and merges only as consti
 
 ## 1. Find where we are
 
-1. Read the backlog tables in order: Launch, then 1.1, then AI. Ignore Parked.
+1. Read the backlog's stage tables in order, A to H, and each feature's section. Ignore "Left out or replaced".
+   Features listed there as "built together" are one spec, one branch and one PR. Read
+   `docs/rebuild/operating-model.md`: every spec names the simplest complete version.
 2. For each row `NNN-name`, work out its state:
    - **merged:** a commit on `main` with tasks.md fully `[X]` (`git log main -- specs/NNN-*`), or a
      merged PR (`gh pr list --state merged --search NNN-`).

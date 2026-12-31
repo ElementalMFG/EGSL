@@ -76,7 +76,7 @@ a quote.
 ## 6. Search, content and media
 
 - Catalog search uses Postgres full-text and similar-word search; filters live in the page address.
-- Service pages start as files in the project (003) and become owner-editable in 026.
+- Page content is in the database from 003 on, and the operator edits it in admin from 056 (before launch).
 - Photos keep source, rights and description. Large uploads go straight to storage through signed links.
 - Private files (IDs, insurance, contracts) open only through short-lived links.
 

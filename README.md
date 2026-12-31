@@ -27,7 +27,7 @@ CI runs all of them, plus a secret scan of the full history, on every pull reque
 
 Claude Code does most of the implementation; the owner approves every spec. Pull requests are merged once CI and review pass; production stays with the owner (constitution XI).
 
-- **What to build:** `docs/rebuild/backlog.md` maps every requirement and feature of the legacy app to 32 features. `npm run check:backlog` proves nothing was dropped.
+- **What to build:** `docs/rebuild/backlog.md` maps every requirement and feature of the legacy app to 56 features. `npm run check:backlog` proves nothing was dropped.
 - **Rules:** `.specify/memory/constitution.md`.
 - **Workflow:** [Spec Kit](https://github.com/github/spec-kit) writes each feature's spec, plan and tasks in `specs/NNN-name/`. [Superpowers](https://github.com/obra/superpowers) builds it test-first in an isolated worktree, with review.
 - **Start or continue:** run `/rebuild-next` in Claude Code.
