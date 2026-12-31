@@ -21,6 +21,7 @@ What is not carried over: the old code, invented facts and numbers, fake data sh
 | `architecture.md`                             | how the parts fit together, and on which technology                          |
 | `operating-model.md`                          | how it stays simple, how payments work, and how one person runs it           |
 | `core-flows.md`                               | the most important flows step by step, and the build order to launch         |
+| `operations-map.md`                           | who uses the platform, the daily work, and what happens when things go wrong |
 | `requirements-register.md`, `backlog.md`      | every requirement and the feature that delivers it                           |
 | `legacy-review/public-design.md`              | the old public site, page by page                                            |
 | `legacy-review/customer-admin.md`             | the old customer and admin sides, flows and faults                           |
