@@ -97,15 +97,18 @@ legacy feature (F-01…) in `docs/rebuild/legacy-app-inventory.md`.
 ### XI. Gated merge, owner-only production
 
 Agents plan, code, test, open PRs and fix CI. By the owner's standing permission (2026-12-30), the
-agent also merges, only when every condition holds:
+agent also merges its own PRs and Dependabot PRs, only when every condition holds:
 
-- **Its own PRs:** all four required CI checks passed, and the `reviewer` agent found nothing blocking.
-- **Dependabot patch and minor updates:** all four required CI checks passed. For a major version, the
-  agent first tells the owner what changes and waits for an answer.
-- **Every merge:** squash, pinned to the head commit that passed (`--match-head-commit`).
+- All four required CI checks passed.
+- The `reviewer` agent found nothing blocking.
+- The merge is a squash, pinned to the head commit that passed (`--match-head-commit`).
+- A Dependabot update is a patch or minor version. For a major version, the agent first tells the owner
+  what changes and waits for an answer.
 
 Only the owner approves feature specs, constitution amendments, production deploys, production
-database migrations, live Stripe keys, DNS, deleting data or repositories, and paid services.
+database migrations, live Stripe keys, DNS, deleting data or repositories, paid services, and changes
+to the agent's own settings, hooks or CI workflows. A merge to `main` must never deploy to production
+by itself.
 
 The owner can withdraw this permission at any time, and the agent then stops merging.
 

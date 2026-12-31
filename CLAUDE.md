@@ -87,13 +87,13 @@ Small changes that alter no acceptance criterion skip Spec Kit: copy, typos, dep
 - **Commits:** `git add` and `git commit` as separate commands, with explicit paths
   (`git commit -m "…" -- <paths>`). Never push to `main`.
 - **Backpressure:** at three open `agent` PRs, stop starting features.
-- **Merging (constitution XI):** squash your own PRs once the 4 required checks pass and `reviewer`
-  finds nothing blocking; Dependabot patch and minor updates once the checks pass. Always pin the
-  commit that passed: `gh pr merge <N> --squash --match-head-commit <sha>`. For a Dependabot major
-  version, tell the owner what changes first.
-- **Owner-only:** approving specs, production deploys and migrations, live Stripe keys, DNS, deleting
+- **Merging (constitution XI):** merge your own PRs, and Dependabot patch and minor updates, once the 4
+  required checks pass and `reviewer` finds nothing blocking. Squash, and pin the commit that passed:
+  `gh pr merge <N> --squash --match-head-commit <sha>`. For a Dependabot major version, tell the owner
+  what changes first.
+- **Owner-only:** approving specs and constitution amendments, production deploys and migrations, live Stripe keys, DNS, deleting
   data or repositories, paid services, and changes to `.claude/settings.json`, `.claude/hooks/` or CI.
-  For those files the owner creates `.claude/ALLOW_CONFIG_EDITS`; delete it once the change is committed.
+  The owner unlocks those files for one task with `.claude/ALLOW_CONFIG_EDITS`.
 
 ## Owner preferences (standing decisions)
 

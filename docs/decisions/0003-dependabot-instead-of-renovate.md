@@ -23,7 +23,8 @@ Use **Dependabot** (`.github/dependabot.yml`), with Dependabot alerts and groupe
 
 - It needs no extra app or secret. That removes the largest supply-chain risk in the Renovate options.
 - Cooldown holds a release back (14/7/3 days for major/minor/patch; 7 days for Actions), so a malicious or broken publish is usually caught first. Security updates skip the cooldown.
-- Every update PR goes through the four required checks, and a human merges it.
+- Every update PR goes through the four required checks, and a human merges it. _(Changed 2026-12-30: the
+  agent merges patch and minor updates under constitution XI; the owner hears about majors first.)_
 - CI also runs `npm audit signatures`, which checks registry signatures and provenance on every install.
 
 ## Consequences
