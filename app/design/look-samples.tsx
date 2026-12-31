@@ -95,9 +95,9 @@ export function TextSamples() {
       {TEXT_STYLES.map(({ use, look }) => (
         <li
           key={use}
-          className="grid items-baseline gap-x-8 gap-y-1 border-b py-5 first:pt-0 md:grid-cols-[minmax(0,1fr)_18rem]"
+          className="grid grid-cols-1 items-baseline gap-x-8 gap-y-1 border-b py-5 first:pt-0 md:grid-cols-[minmax(0,1fr)_18rem]"
         >
-          <span className={look}>{use}</span>
+          <span className={cn('wrap-break-word', look)}>{use}</span>
           <span className="text-muted-foreground text-sm wrap-anywhere">{look}</span>
         </li>
       ))}

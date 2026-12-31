@@ -615,27 +615,12 @@ export default function DesignPage() {
             </Reveal>
           </Sample>
           <p className="text-muted-foreground max-w-prose">
-            <a href="#cards" className="text-brand underline underline-offset-4">
-              Cards
-            </a>
-            ,{' '}
-            <a href="#gradients" className="text-brand underline underline-offset-4">
-              tiles
-            </a>{' '}
-            and{' '}
-            <a href="#buttons" className="text-brand underline underline-offset-4">
-              buttons
-            </a>{' '}
-            grow and glow.{' '}
-            <a href="#overlays" className="text-brand underline underline-offset-4">
-              Dialogs and sheets
-            </a>{' '}
-            open with a spring. What moves without end has{' '}
-            <Link href="/design/sparkle" className="text-brand underline underline-offset-4">
-              a page of its own
-            </Link>
-            , with a pause button.
+            Cards, tiles and buttons grow and glow, and dialogs and sheets open with a spring: see their own
+            sections. What moves without end has a page of its own.
           </p>
+          <Link href="/design/sparkle" className={buttonVariants({ variant: 'outline', className: 'w-fit' })}>
+            Endless movement
+          </Link>
         </Section>
 
         <Section id="overlays" title="Dialogs, sheets and toasts" intro="Each has a close button.">
