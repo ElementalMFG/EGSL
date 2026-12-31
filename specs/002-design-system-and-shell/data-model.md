@@ -24,20 +24,38 @@ The phone link is `tel:` followed by the digits, with a leading `+` only when th
 
 ## NavEntry (`lib/navigation/site-nav.ts`)
 
-| Field         | Rule                                                         |
-| ------------- | ------------------------------------------------------------ |
-| `label`       | the name shown                                               |
-| `href`        | a path on this site                                          |
-| `description` | required on sub-entries, at most 80 characters               |
-| `children`    | optional; one level only; the section's own page comes first |
+| Field         | Rule                                                                                            |
+| ------------- | ----------------------------------------------------------------------------------------------- |
+| `label`       | the name shown                                                                                  |
+| `href`        | a path on this site                                                                             |
+| `description` | required on sub-entries, at most 80 characters                                                  |
+| `children`    | optional; one level only; the section's own page comes first and is drawn as the gradient panel |
+| `tone`        | optional; `neon`, `audio` or `lighting`: the gradient of the panel; `neon` when missing         |
 
 `siteNav` holds only sections whose pages exist: in 002, Contact. A later feature adds its entry in the
-same change as its page. `sampleNav` (Equipment, Services with five sub-entries, Projects, Brands, About,
-Contact) is used only by the reference page.
+same change as its page. `sampleNav` is used only by the reference pages: Audio Equipment
+(audio; PA Systems, Microphones, Mixers, Speakers), Lighting Systems (lighting; LED Fixtures, Moving Heads, Control
+Systems, Special Effects), Stage & DJ (neon; Staging, Rigging, Curtains & Drapes), Services with five sub-entries, About
+(Projects, Brands) and Contact. Its descriptions begin with "Sample:".
 
 An entry is current when the path equals its `href` or sits below it. `/` is current only on the home page.
 
 ## EquipmentType (`lib/design/equipment-type.ts`)
 
-`audio`, `lighting`, `staging`, `video`, `effects`, `other`. Each has a label and an accent token;
-`other` is neutral. 004 maps categories to types.
+`audio`, `video` (tone `audio`); `lighting`, `rigging` (tone `lighting`); `staging`, `effects` (tone `neon`); `other`
+(neutral, no tone). Each has a label, an accent text class and a tone. 004 maps categories to types.
+
+## Tone (`lib/design/tones.ts`)
+
+`neon`, `audio`, `lighting`. Whole class names for each: fill, text and `--edge` colour.
+
+## HomeContent (`lib/content/home.ts`)
+
+| Field      | Rule                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------- |
+| `facts`    | four short services named in `business-facts.md`                                                        |
+| `stats`    | four of `{ label, value }`; `value` is `null` until the owner confirms it, and then shows `TODO(owner)` |
+| `tiles`    | Audio, Lighting, Staging, Video, Effects, Rigging: type and optional `href`                             |
+| `services` | Equipment Rentals, Art Installations, Event Production: title, confirmed text or none, optional `href`  |
+
+A tile or service without `href` is not a link. 003 and 004 add the addresses with their pages.

@@ -3,17 +3,17 @@
 Sources: the installed Next.js guides (`node_modules/next/dist/docs`), the installed Base UI docs
 (`node_modules/@base-ui/react/docs`), the shadcn registry (4.24.1), the legacy app, and trials on this machine.
 
-## R1: Heading and body typefaces
+## R1: Typeface (changed 2026-12-31)
 
-- **Decision**: Orbitron (variable, 700 to 900, capitals for the largest headings) for headings; Inter for body text and for all numbers. Both through `next/font/google`, which downloads them at build time and serves them from the site.
-- **Rationale**: eleven free typefaces were rendered beside the logo. Orbitron has the same wide, squared capitals and comes in several weights. Its zero has a slash, so prices and phone numbers use Inter. R-025 already names Inter for body text. Both use the Open Font License.
-- **Alternatives considered**: Zen Dots (close, one weight only), Michroma and Bruno Ace (too thin), Oxanium, Chakra Petch, Saira and Tektur (narrower than the logo).
+- **Decision**: Inter for everything, variable weight, through `next/font/google`, which downloads it at build time and serves it from the site.
+- **Rationale**: the original used Inter only, and the owner chose the original look. Heavy weights (700 to 900) give the titles their force. It uses the Open Font License.
+- **Replaced**: Orbitron for headings (2026-12-30), chosen for its likeness to the logo.
 
-## R2: Colours
+## R2: Colours (changed 2026-12-31)
 
 - **Decision**: the values in [contracts/design-tokens.md](./contracts/design-tokens.md), defined once in `app/globals.css`. One dark theme: the tokens sit on `:root`, with `color-scheme: dark`. The `dark` variant is redefined to always apply, so the `dark:` styles inside shadcn components take effect.
-- **Rationale**: the logo's own blue is only 2:1 on black, so it fills shapes and glows, while a lighter blue of the same hue is used for text (8.7:1 on the page, 6.3:1 on the brightest glow). Every pairing was calculated.
-- **Alternatives considered**: a `.dark` class on `<html>` (a second, unused light set would remain and could leak).
+- **Rationale**: the original palette. Calculated: neon green is 15.7:1 on black, cyan 8.7:1, orange 8.6:1. Purple is 4.96:1 on black but 3.35:1 on the brightest haze, so small text uses `#b39bff` (6.1:1 there). The three glows of the haze, all at full strength on one spot, give at most `#0f2f37`, on which quiet text is still 5.6:1. Painted twice, as in the prototype's hero, it would fall to 3.5:1 in that worst case, so the haze is painted once.
+- **Replaced**: the blue palette taken from the logo (2026-12-30).
 
 ## R3: Rejecting hand-typed colours
 
@@ -49,10 +49,12 @@ Sources: the installed Next.js guides (`node_modules/next/dist/docs`), the insta
 - **Decision**: `app/design/**`, switched on by `ENABLE_REFERENCE_PAGE=1` when the site is built. Without it, every page there returns "not found". The pages are marked `noindex`. E2E builds with the switch on; a second test proves the default is off.
 - **Rationale**: the checks need a production build, and FR-010 needs the page off by default.
 
-## R9: Motion
+## R9: Motion (changed 2026-12-31)
 
-- **Decision**: CSS only: transitions, plus scroll-driven reveals (`animation-timeline: view()`) inside `@supports` and `@media (prefers-reduced-motion: no-preference)`. Only `transform` and `opacity` move; glows fade through the opacity of a pseudo-element. Browsers without scroll timelines show the content at once.
-- **Rationale**: it needs no script and can't hide content if a script fails. The constitution names Motion as the animation library; nothing in 002 needs a library, so it is added by the first feature that does.
+- **Decision**: CSS for everything but the sparkle (R13). Scroll-driven reveals (`animation-timeline: view()`) inside `@supports` and `@media (prefers-reduced-motion: no-preference)`. Only transform and opacity move; a glow is the shadow of a pseudo-element that fades by opacity. Colours of text, edges and fills may fade for up to 0.3 seconds. A `linear()` curve gives the spring of dialogs and drawers. Browsers without scroll timelines show the content at once.
+- **Endless movement** runs only while `<html data-effects="playing">` is set by the pause button's component. So without scripts nothing moves for ever, and one attribute stops it all (WCAG 2.2.2).
+- **Rationale**: no script can leave content hidden. Animating a shadow or filter repaints in every frame. No library is needed: Motion waits for a gesture or layout animation.
+- **Replaced**: the rule that allowed short reveals only (2026-12-30).
 
 ## R10: Testing in three browser engines
 
@@ -68,3 +70,24 @@ Sources: the installed Next.js guides (`node_modules/next/dist/docs`), the insta
 
 - **Decision**: a Playwright test in Chromium with a 4x slower processor and a slow-4G connection measures largest contentful paint, layout shift and the delay after opening the menu, against 2.5 s, 0.1 and 200 ms.
 - **Rationale**: no new tool or service. 018 owns field monitoring and Lighthouse budgets.
+
+## R13: The sparkle (2026-12-31)
+
+- **Decision**: one small WebGL2 canvas of our own, loaded with `import()` after the page's `load` event. It joins the original's rising dots and its turning cloud of sparkles. Starting positions come from a fixed seed, so the still picture is the same each time. Pointer and scroll shift the cloud slightly by depth.
+- **Rationale**: `docs/rebuild/legacy-review/technology.md` measured 1.6 kB for a small canvas against 257 kB more for React Three Fiber, for the same picture. The prototype proves the shader.
+- **Without WebGL2** still dots in CSS stay in place.
+- **Alternatives considered**: three.js or React Three Fiber (kept for the 3D tools of 052); a 2D canvas (more work for the processor per dot).
+
+## R14: Picture tests (2026-12-31)
+
+- **Decision**: Playwright's own `toHaveScreenshot`, in the `desktop` and `mobile` projects (Chromium), under reduced motion, with the sparkle canvas masked and the pictures kept in git beside the test.
+- **Rationale**: no new tool or service, and the required E2E job already runs it and keeps the pictures of a failure. No workflow change.
+- **Open**: the workstation and CI may draw text slightly differently. A small allowed difference is set after the first CI run; it must still catch a changed colour token, which a planted change proves. If they differ more, the approved pictures are taken from CI's report.
+
+## R15: The prototype (2026-12-31)
+
+A scratch copy of the project showed the approved direction. Its look, order and shader are the model; its files
+are not merged as a whole. Measured on it: no axe violations and no sideways scrolling on `/` and `/contact`; 22 of
+34 links on `/` lead nowhere (`#`); cards and buttons still grow under reduced motion; the sparkle draws 30
+pictures a second, not 60; it does not respond to pointer or scroll; without scripts the pause button is there but
+dead while CSS effects run on. `execution-plan.md` says for each file what is taken over.

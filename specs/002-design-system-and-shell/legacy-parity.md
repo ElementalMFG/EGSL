@@ -4,24 +4,28 @@ The old app was run from a scratch copy (no `.env` files, no database, login red
 2026-12-30. 26 addresses were captured at 1440 and 390 pixels wide, and 6 were checked with axe. Data
 screens were seen empty or with the old app's mock data. "Beat" says how 002 does better.
 
+**2026-12-31:** the old app is now the model for look and motion (decision 0005). The rows that had replaced its colours, type and motion are corrected. The measured values are in `docs/rebuild/legacy-review/public-design.md`.
+
 ## Keep, and do better
 
-| Old app                                                                               | 002                                                                                                                                                             |
-| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Black base with soft coloured glows behind sections (`mesh-dark`)                     | Keep the depth, in the brand blues (FR-018)                                                                                                                     |
-| Large bold headings with a colour gradient and glow                                   | Keep, in brand blue and a display typeface; the old app used Inter for everything (FR-008, FR-018)                                                              |
-| Filled gradient main button, outlined second button, quiet third                      | Keep the three levels (FR-009, FR-018)                                                                                                                          |
-| A colour per equipment type: audio purple, lighting orange, staging blue              | Keep as small accents, staging in sky blue so it differs from the brand; a label always says the same thing (FR-019)                                            |
-| Glowing card borders, lift on hover                                                   | Keep, for mouse and keyboard focus alike (FR-018)                                                                                                               |
-| Stat tiles, icon feature cards, tabs, chips, filter panel, step indicator, accordions | Keep as shared building blocks (FR-009)                                                                                                                         |
-| Loading placeholders, pop-up notices, empty states, error panels                      | Keep as shared building blocks (FR-009, FR-015)                                                                                                                 |
-| Header clear at the top, solid with blur after scrolling                              | Keep (FR-002)                                                                                                                                                   |
-| Drop-down menu with short descriptions and a feature panel                            | Built now and shown on the reference page; filled by 003 (Services) and 004 (Equipment) (FR-003). The feature panel is not carried over: it only repeated links |
-| Header places for basket, sign-in and account                                         | Places reserved; 006 and 011 fill them (FR-020)                                                                                                                 |
-| Four-column footer                                                                    | Keep the layout, with real facts only (FR-006)                                                                                                                  |
-| "Ready to start?" band at the end of pages                                            | Keep (FR-009)                                                                                                                                                   |
-| Admin side menu with icons, tiles, tabs and tables                                    | Keep (FR-016)                                                                                                                                                   |
-| Section fade-ins, hover and press responses                                           | Keep, and respect reduced motion (FR-011, FR-012)                                                                                                               |
+| Old app                                                                                                         | 002                                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Black base with soft coloured glows behind sections (`mesh-dark`)                                               | Keep: the haze over the whole page, same colours and places (FR-007, FR-018)                                                         |
+| Large bold headings with a colour gradient and glow                                                             | Keep, in Inter, with the colour changing from section to section (FR-008, FR-018)                                                    |
+| Filled gradient main button, outlined second button, quiet third                                                | Keep, in neon green and cyan (FR-009, FR-018)                                                                                        |
+| A colour per equipment type: audio and video purple, lighting and rigging orange, staging and effects green     | Keep all; a label always says the same thing (FR-019)                                                                                |
+| Glowing card borders, cards grow on hover                                                                       | Keep, for mouse and keyboard focus alike (FR-018, FR-024)                                                                            |
+| Stat tiles, icon feature cards, tabs, chips, filter panel, step indicator, accordions                           | Keep as shared building blocks (FR-009)                                                                                              |
+| Loading placeholders, pop-up notices, empty states, error panels                                                | Keep as shared building blocks (FR-009, FR-015)                                                                                      |
+| Header clear at the top, dark blurred glass with a green line after scrolling; gradient "EG" tile with the name | Keep, without the unconfirmed strapline (FR-002)                                                                                     |
+| Drop-down menu with short descriptions and a tall gradient panel                                                | Keep. The panel now opens the section's own page. Shown on the reference page; filled by 003 (Services) and 004 (equipment) (FR-003) |
+| Header places for basket, sign-in and account                                                                   | Places reserved; 006 and 011 fill them (FR-020)                                                                                      |
+| Four-column footer                                                                                              | Keep the layout, with real facts only (FR-006)                                                                                       |
+| "Ready to start?" band at the end of pages                                                                      | Keep (FR-009)                                                                                                                        |
+| Admin side menu with icons, tiles, tabs and tables                                                              | Keep (FR-016)                                                                                                                        |
+| Hero parts arriving in turn, breathing title glow, list items rising in turn, hover and press responses         | Keep, softer, and still under reduced motion (FR-011, FR-012, FR-024)                                                                |
+| Home page order: hero, six equipment tiles, three service cards, closing call                                   | Keep order, look and proportions (FR-017)                                                                                            |
+| 50 rising dots, and the switched-off 3D cloud of 100 sparkles                                                   | One sparkle effect that joins both, with a pause button (FR-023)                                                                     |
 
 ## Faults found, not to be repeated
 
@@ -42,24 +46,29 @@ screens were seen empty or with the old app's mock data. "Beat" says how 002 doe
 | "Page not found" is the framework's plain black page                                                                 | Branded page with ways onward (FR-015)                  |
 | A debug box covers content on every page, and the home page shows "Live System Status"                               | No debug or system information on any page (FR-015)     |
 | Emoji used as icons, broken images                                                                                   | One icon set; an image stand-in when one fails (FR-009) |
+| 53 endless animations on the home page and no way to stop them                                                       | One pause button (FR-011, FR-023)                       |
+| White text on bright gradients, down to 1.07:1                                                                       | Black text on every bright gradient (FR-013)            |
+| The scroll cue covers the number tiles and is not a link                                                             | A link below them (FR-017)                              |
+| "Get Started" cut off at 820 pixels wide                                                                             | The row never overflows (FR-002)                        |
 
 ## Belongs to a later feature
 
-| Old screen or flow                                        | Feature      |
-| --------------------------------------------------------- | ------------ |
-| Home hero, services, events, structures, projects, brands | 003          |
-| Catalog filters, cards, search                            | 004          |
-| Contact form with inquiry types and budget                | 005          |
-| Sign-in, sign-up, password reset                          | 006          |
-| Admin inventory                                           | 007          |
-| Basket, booking and checkout                              | 011          |
-| Quote steps and customer quotes                           | 013          |
-| Customer dashboard, rentals and quick actions             | 014          |
-| Admin orders, rentals, customers and dashboard            | 016          |
-| 3D hero, AI and marketing panels                          | v2 or parked |
+| Old screen or flow                                                     | Feature      |
+| ---------------------------------------------------------------------- | ------------ |
+| Remaining home content, services, events, structures, projects, brands | 003          |
+| Catalog filters, cards, search                                         | 004          |
+| Contact form with inquiry types and budget                             | 005          |
+| Sign-in, sign-up, password reset                                       | 006          |
+| Admin inventory                                                        | 007          |
+| Basket, booking and checkout                                           | 011          |
+| Quote steps and customer quotes                                        | 013          |
+| Customer dashboard, rentals and quick actions                          | 014          |
+| Admin orders, rentals, customers and dashboard                         | 016          |
+| AI and marketing panels                                                | v2 or parked |
 
 ## Not carried over
 
-- Green as the main colour: the real brand is blue.
+- "Watch Demo", which did nothing, and "Live System Status".
+- The endless pulse on "Get Started"; it glows on hover instead.
 - Invented claims: "10K+ events", "500+ clients", "24/7 support", ratings, certifications, dealer
   status, team members and case studies (constitution VIII).

@@ -18,11 +18,11 @@
 
 ## Phase 2: Foundational (blocks all stories)
 
-- [x] T004 [P] Write a failing Vitest test in `tests/design/contrast.test.ts` that reads the values in `app/globals.css` and proves every token and rule of contracts/design-tokens.md, including gradient stops and the brightest glow (SC-008), and that no light theme is left
+- [x] T004 [P] Write a failing Vitest test in `tests/design/contrast.test.ts` that reads the values in `app/globals.css` and proves every token and rule of contracts/design-tokens.md, including gradient stops and the brightest glow (SC-008), and that no light theme is left _(Replaced 2026-12-31 by T039: new values and rules.)_
 - [x] T005 [P] Write a failing Vitest test in `tests/design/colour-lint.test.ts` that runs the project's ESLint configuration on samples: hex, `rgb()`, `hsl()`, `oklch()`, palette classes and arbitrary colour classes are refused in `app/` and `components/`; token classes pass
-- [x] T006 Define the tokens and utilities of contracts/design-tokens.md in `app/globals.css` (research R2, R9), including reduced motion and forced colours; load Orbitron and Inter and set the title template and dark `color-scheme` in `app/layout.tsx` (research R1)
+- [x] T006 Define the tokens and utilities of contracts/design-tokens.md in `app/globals.css` (research R2, R9), including reduced motion and forced colours; load Orbitron and Inter and set the title template and dark `color-scheme` in `app/layout.tsx` (research R1) _(Replaced 2026-12-31 by T041: neon colours, Inter only.)_
 - [x] T007 Add the colour rule to `eslint.config.mjs` (research R3)
-- [x] T008 Add the shadcn components listed in contracts/shell.md to `components/ui/` with the shadcn CLI, then raise text and control sizes to FR-021, use the three button levels and the gradient main button, and remove any raw colour
+- [x] T008 Add the shadcn components listed in contracts/shell.md to `components/ui/` with the shadcn CLI, then raise text and control sizes to FR-021, use the three button levels and the gradient main button, and remove any raw colour _(Stands; look and button levels replaced by T043.)_
 - [x] T009 [P] Write failing Vitest tests in `tests/design/reference-page.test.ts`: with the switch unset every page under `app/design/` ends in `notFound()`, and all of them are marked `noindex`
 - [x] T010 Implement the switch in `lib/design/reference-page.ts` and the reference layout in `app/design/layout.tsx` (research R8)
 
@@ -33,14 +33,14 @@
 
 - [x] T011 [P] [US1] Write failing Vitest tests in `tests/settings/public-settings.test.ts`: every rule and fallback of PublicSettings in data-model.md, malformed values (a number as a phone, a `javascript:` profile) count as missing, one retry, the 3-second limit, a failed read returns `{ ok: false }` and never throws, and the cache lifetime of research R6
 - [x] T012 [P] [US1] Write failing Vitest tests in `tests/shell/site-nav.test.ts`: the current-entry rule, sub-entries have descriptions, the section's own page comes first, and every `siteNav` address has a page file under `app/(site)/`
-- [x] T013 [P] [US1] Write failing Vitest tests in `tests/shell/contact-details.test.tsx`: the phone is a call link when set, plain `TODO(owner)` when missing, and absent when settings can't be read, while the contact button always shows; the same for the email; profiles show only when valid; the account and basket places draw nothing when empty and show what they are given (FR-020)
-- [x] T014 [P] [US1] Write failing Playwright tests in `e2e/shell.spec.ts` for US1 scenarios 1 to 8 and the edge cases (menu open while the window widens, a phone on its side, no JavaScript), at 1440, 768, 390, 360 and 320 pixels wide; on `/design/frame` for the menus and on `/` and `/contact` for the real frame. Also: the home page shows the logo, tagline and contact button, and no starter page, icon, title or file is left (FR-017)
+- [x] T013 [P] [US1] Write failing Vitest tests in `tests/shell/contact-details.test.tsx`: the phone is a call link when set, plain `TODO(owner)` when missing, and absent when settings can't be read, while the contact button always shows; the same for the email; profiles show only when valid; the account and basket places draw nothing when empty and show what they are given (FR-020) _(Stands; the home part is replaced by T040 and T048.)_
+- [x] T014 [P] [US1] Write failing Playwright tests in `e2e/shell.spec.ts` for US1 scenarios 1 to 8 and the edge cases (menu open while the window widens, a phone on its side, no JavaScript), at 1440, 768, 390, 360 and 320 pixels wide; on `/design/frame` for the menus and on `/` and `/contact` for the real frame. Also: the home page shows the logo, tagline and contact button, and no starter page, icon, title or file is left (FR-017) _(Stands; the menu parts are changed by T045, the home part is replaced by T040 and T048.)_
 - [x] T015 [P] [US1] Write failing Playwright tests in `e2e/links.spec.ts`: every header and footer link on every listed page answers with a real page (SC-003)
 - [x] T016 [US1] Implement `lib/settings/public-settings.ts` and `lib/settings/contact.ts` (data-model.md PublicSettings.name, PublicSettings.tagline, PublicSettings.phone, PublicSettings.email, PublicSettings.facebook, PublicSettings.instagram)
-- [x] T017 [US1] Implement `siteNav`, `sampleNav` and the current-entry rule in `lib/navigation/site-nav.ts` (data-model.md NavEntry.label, NavEntry.href, NavEntry.description, NavEntry.children)
-- [x] T018 [US1] Add the wordmark as `public/brand/eg-wordmark.png` and build the header in `components/shell/site-header.tsx`, `desktop-nav.tsx` and `mobile-nav.tsx`: sticky, clear at the top and solid after scrolling, one row on phones (FR-002), places for account and basket (FR-020), menus per research R5
-- [x] T019 [US1] Build `components/shell/site-footer.tsx`, `components/blocks/owner-todo.tsx`, and `components/shell/site-frame.tsx` with the skip link and the `<noscript>` menu link
-- [x] T020 [US1] Create `app/(site)/layout.tsx`, the simple branded home page `app/(site)/page.tsx`, `app/(site)/contact/page.tsx`, and the frame reference page `app/design/frame/page.tsx`; delete `app/page.tsx`, `app/favicon.ico` and the starter files in `public/`; add `app/icon.png` and `app/apple-icon.png` ("EG" in the brand typeface) (FR-004, FR-017)
+- [x] T017 [US1] Implement `siteNav`, `sampleNav` and the current-entry rule in `lib/navigation/site-nav.ts` (data-model.md NavEntry.label, NavEntry.href, NavEntry.description, NavEntry.children) _(Stands; `sampleNav` replaced by T046.)_
+- [x] T018 [US1] Add the wordmark as `public/brand/eg-wordmark.png` and build the header in `components/shell/site-header.tsx`, `desktop-nav.tsx` and `mobile-nav.tsx`: sticky, clear at the top and solid after scrolling, one row on phones (FR-002), places for account and basket (FR-020), menus per research R5 _(Behaviour stands; the look is replaced by T047.)_
+- [x] T019 [US1] Build `components/shell/site-footer.tsx`, `components/blocks/owner-todo.tsx`, and `components/shell/site-frame.tsx` with the skip link and the `<noscript>` menu link _(Behaviour stands; the look of the footer is replaced by T047.)_
+- [x] T020 [US1] Create `app/(site)/layout.tsx`, the simple branded home page `app/(site)/page.tsx`, `app/(site)/contact/page.tsx`, and the frame reference page `app/design/frame/page.tsx`; delete `app/page.tsx`, `app/favicon.ico` and the starter files in `public/`; add `app/icon.png` and `app/apple-icon.png` ("EG" in the brand typeface) (FR-004, FR-017) _(Stands, except the home page, replaced by T042 and T049, and the icons, replaced by T047.)_
 - [x] T021 [US1] Write and pass `e2e/settings-change.spec.ts`: a phone number added to the settings appears as a call link without a new build (FR-005)
 
 ## Phase 4: User Story 2 - The site looks like EG (P1)
@@ -49,11 +49,15 @@
 **Independent test**: `/design` shows each block in each state; contrast, lint and look tests pass.
 
 - [x] T022 [P] [US2] Write failing Vitest tests in `tests/blocks/blocks.test.tsx` for the blocks in contracts/shell.md: heading levels, names and states announced; the type badge always says the type in words and falls back to neutral; the image stand-in appears when an image fails; the step indicator marks the current step; the table names its cells on small screens; the contact band always links to `/contact`
-- [x] T023 [P] [US2] Write failing Playwright tests in `e2e/look.spec.ts`: near-black page and light text with a light-theme device; Orbitron headings and Inter body; glow, gradient heading, and cards and main buttons that light up on hover and on keyboard focus (FR-018); no green as a brand colour; text at least 12 px and body 16 px; controls at least 24 px and main controls 44 px on phones (FR-021); every building block of FR-009 present on `/design`
-- [x] T024 [US2] Implement `lib/design/equipment-type.ts` (data-model.md EquipmentType) and the blocks of contracts/shell.md in `components/blocks/`, except `OwnerTodo` and `SectionBoundary`
-- [x] T025 [US2] Build `app/design/page.tsx` with every colour, text style, `components/ui` and `components/blocks` piece in its normal, hover, focus, disabled and error states, and the sign-in frame in `components/shell/auth-frame.tsx` with `app/design/sign-in/page.tsx` (FR-010, FR-020)
+- [x] T023 [P] [US2] Write failing Playwright tests in `e2e/look.spec.ts`: near-black page and light text with a light-theme device; Orbitron headings and Inter body; glow, gradient heading, and cards and main buttons that light up on hover and on keyboard focus (FR-018); no green as a brand colour; text at least 12 px and body 16 px; controls at least 24 px and main controls 44 px on phones (FR-021); every building block of FR-009 present on `/design` _(Replaced 2026-12-31 by T040, except the size rules, which stand.)_
+- [x] T024 [US2] Implement `lib/design/equipment-type.ts` (data-model.md EquipmentType) and the blocks of contracts/shell.md in `components/blocks/`, except `OwnerTodo` and `SectionBoundary` _(Stands; equipment colours and the look of the blocks replaced by T044 and T053.)_
+- [x] T025 [US2] Build `app/design/page.tsx` with every colour, text style, `components/ui` and `components/blocks` piece in its normal, hover, focus, disabled and error states, and the sign-in frame in `components/shell/auth-frame.tsx` with `app/design/sign-in/page.tsx` (FR-010, FR-020) _(Stands; the page is extended by T053.)_
 
 ## Phase 5: User Story 3 - Everyone can use the site (P1)
+
+> 2026-12-31: the four suites are written (98359a5) and their faults fixed (d306ff2), but the review found two
+> weak checks, so T026 to T030 stay open. T054 repairs the suites for the original look; they are ticked when all
+> pages pass them after T058.
 
 **Goal**: WCAG 2.2 AA by keyboard, screen reader, zoom and reduced motion.
 **Independent test**: the four suites below pass on every listed page.
@@ -82,23 +86,76 @@
 
 ## Phase 8: Polish and cross-cutting
 
-- [ ] T035 [P] Write `e2e/performance.spec.ts` (research R12) and meet its limits on `/`, `/contact` and `/design/frame` (SC-005), also when the typefaces are slow or fail to load
-- [ ] T036 Compare the new screens with the old ones at 1440 and 390 pixels wide, and record a result and place for every row in the "Keep" and "Faults" tables of `specs/002-design-system-and-shell/legacy-parity.md`; fix every row not met (FR-022, SC-009)
-- [ ] T037 [P] Update `docs/rebuild/backlog.md` (what 002 leaves for 003 to 007, 011, 017 and 018), `.claude/agents/ui-builder.md` (the token and shell contracts, and `e2e/support/pages.ts` instead of `PUBLIC_PAGES`), and `README.md` (the reference page)
+- [ ] T035 [P] Write `e2e/performance.spec.ts` (research R12) and meet its limits on `/`, `/contact` and `/design/frame` (SC-005), also when the typeface is slow or fails to load; on `/` with the sparkle running, 60 frames a second (FR-023)
+- [ ] T036 Compare the new screens with the old ones at 1440, 768 and 390 pixels wide, and record a result and place for every row in the "Keep" and "Faults" tables of `specs/002-design-system-and-shell/legacy-parity.md`; fix every row not met (FR-022, SC-009)
+- [ ] T037 [P] Update `docs/rebuild/backlog.md` (what 002 leaves for 003 to 007, 011, 017 and 018), `.claude/agents/ui-builder.md` (the token and shell contracts instead of the blue brand colour, and `e2e/support/pages.ts` instead of `PUBLIC_PAGES`), and `README.md` (the reference page)
 - [ ] T038 Run quickstart.md from start to finish, including the real-settings check against the local stack and `/design` being off without the switch
+
+## Phase 9: The original look (added 2026-12-31, decision 0005)
+
+**Goal**: the shell and the home page in the look of the original site (US2 scenarios 1 to 10).
+**Independent test**: `/` stands beside the old home page at 1440, 768 and 390 pixels, and every suite passes.
+**Order**: this phase comes before the open tasks of Phases 5 to 8. The prototype is a model to read, not to merge:
+execution-plan.md says for each file what is taken over.
+
+### Theme (first; everything else builds on it)
+
+- [ ] T039 [US2] Rewrite the failing Vitest tests in `tests/design/contrast.test.ts`, `tests/design/layout.test.ts` and `tests/design/colour-lint.test.ts` for contracts/design-tokens.md: values, contrast rules, `glow` as the calculated peak of the haze, black on every gradient stop, 3:1 for gradient headings, Inter alone, corners, forced colours, endless movement only under `data-effects="playing"`, no animated shadow or filter; and no `stage-`, `section-glow`, `footer-light`, `brand-deep` or Orbitron left in `app/` and `components/`
+- [ ] T040 [P] [US2] Rewrite the failing Playwright tests in `e2e/look.spec.ts` (FR-007, FR-008, FR-018): black page with the haze painted once, Inter everywhere, neon links, main button and focus ring, no blue brand accent outside the logo picture, cards and buttons that grow and glow on hover and on keyboard focus, no growing under reduced motion. Move the home tests out of `e2e/shell.spec.ts` and `tests/shell/contact-details.test.tsx` into `e2e/home.spec.ts` and `tests/home/home-page.test.tsx`, and run `home` in all three engines (`playwright.config.ts`)
+- [ ] T041 [US2] Define the tokens, gradients and utilities of contracts/design-tokens.md in `app/globals.css`, and load Inter alone in `app/layout.tsx` (research R1, R2, R9)
+- [ ] T042 [US2] Remove the stage, beams, reflection and section glow: `app/(site)/stage.tsx`, every `stage-*` utility, `section-glow`, `footer-light` and `e2e/stage-contrast.spec.ts`; the home page keeps name, tagline and contact button until T049
+- [ ] T043 [US2] Move every user of the old tokens in `components/` and `app/` to the new ones: the three button levels, card, badge, select, dialog, sheet, drop-down and toast with the spring, `SectionHeading` with a `tone`, the haze in `components/shell/site-frame.tsx`; and keep the finished fix in `components/ui/label.tsx` (a label takes no `id` of its own)
+- [ ] T044 [US2] Add `lib/design/tones.ts`, add `rigging` and the tones to `lib/design/equipment-type.ts` with failing tests first in `tests/design/tones.test.ts`, and add an empty `app/design/sparkle/page.tsx` to `e2e/support/pages.ts` (data-model.md)
+
+### Header, menus and footer
+
+- [ ] T045 [US1] Write failing tests in `tests/shell/site-nav.test.ts`, `tests/shell/contact-details.test.tsx`, `e2e/shell.spec.ts`, `e2e/keyboard.spec.ts` and `e2e/links.spec.ts`: the new `sampleNav` and `tone`; the gradient panel is the first entry and opens the section's own page; the wide menu shows whole at 1440 pixels with a phone number and with its `TODO(owner)`, and is never cut off from 320 to 1920; the "EG" tile and name; the footer has the logo picture and every section and sub-page; every existing case still holds
+- [ ] T046 [US1] Implement `tone` and the new `sampleNav` in `lib/navigation/site-nav.ts` (data-model.md NavEntry.tone)
+- [ ] T047 [US1] Build `components/blocks/logo.tsx`, restyle `components/shell/site-header.tsx`, `desktop-nav.tsx`, `mobile-nav.tsx` and `site-footer.tsx` with the gradient panels, and render `app/icon.png` and `app/apple-icon.png` from the tile (FR-002, FR-003, FR-006)
+
+### Home page
+
+- [ ] T048 [P] [US2] Write failing tests in `e2e/home.spec.ts`, `tests/home/home-page.test.tsx` and `tests/home/home-content.test.ts` (FR-017, US2 scenario 8, SC-012): sections in order, title sizes at 1440 and 390, one main heading, name and tagline from the settings, `TODO(owner)` in each number tile without a value, no link for a tile without a page, no button that leads nowhere, the first screen readable at 1366 by 768, and none of the old claims in the page (a list in the test)
+- [ ] T049 [US2] Implement `lib/content/home.ts` and `components/blocks/truss-icon.tsx`, and build `app/(site)/page.tsx` after the prototype (data-model.md HomeContent)
+
+### Sparkle
+
+- [ ] T050 [P] [US2] Write failing Playwright tests in `e2e/sparkle.spec.ts` on `/design/sparkle` (FR-023, SC-010): it loads after the `load` event; draws in every frame while it runs; stops when paused, off screen and in a hidden tab, and goes on afterwards; the button is named, 44 pixels and works by keyboard; pointer and scroll shift it, not while paused; under reduced motion one still picture, the same each time, and no button; still dots without WebGL2; no endless movement and no dead button without scripts; a lost drawing context comes back; no console errors
+- [ ] T051 [US2] Implement `components/effects/sparkle-scene.tsx` and `components/effects/sparkles.ts`, shown on `app/design/sparkle/page.tsx` (research R13)
+
+### Blocks, motion set and style guide
+
+- [ ] T052 [P] [US2] Write failing tests in `tests/blocks/blocks.test.tsx` and `e2e/components.spec.ts` (FR-019, FR-024, FR-025): the seven equipment types with name and tone, list items rising one after the other and once, the spring on dialog and sheet, and on `/design` every colour, gradient, text style, button, card, table, motion preset and toast
+- [ ] T053 [US2] Restyle the blocks in `components/blocks/` (contact band, equipment badge, filter panel, notice, stat tile, step indicator, table) and `components/shell/auth-frame.tsx`, and complete the style guide in `app/design/page.tsx` and its sample files
+
+### Checks
+
+- [ ] T054 [P] [US3] Repair the suites of Phase 5: in `e2e/accessibility.spec.ts` the exceptions for gradient text also check full opacity and an allowed gradient, know the new utilities and no longer the stage; in `e2e/support/overlays.ts` a toast cannot close by itself while it is checked; in `e2e/motion.spec.ts` the new rule (position, size and opacity; colours of text, edges and fills up to 0.3 seconds; endless movement only with a pause button) and nothing growing under reduced motion. Show for each change that it can fail
+- [ ] T055 [P] Write a failing Vitest test in `tests/repo/editor-settings.test.ts` (FR-027): the shared settings format on save with Prettier, use ESLint's fixes and the workspace TypeScript; the recommended extensions cover ESLint, Prettier, Tailwind, Vitest and Playwright; git does not ignore either file
+- [ ] T056 Add `.vscode/settings.json` and `.vscode/extensions.json`, and allow the first in `.gitignore`
+
+### Joining
+
+- [ ] T057 [US2] Write failing tests: in `e2e/home.spec.ts` the hero has the sparkle, and its button stops every endless movement on the page; in `e2e/pictures.spec.ts` (FR-026, research R14) pictures of every page in `e2e/support/pages.ts`, the open drop-down and the open phone menu
+- [ ] T058 [US2] Put `<SparkleScene />` into the hero in `app/(site)/page.tsx`, run every suite in every project, and fix what they find in `app/` and `components/`
+- [ ] T059 [US2] Show the owner the home page beside the old one at 1440, 768 and 390 pixels; after the owner's yes, commit the approved pictures in `e2e/pictures.spec.ts-snapshots/` and prove that a changed colour token fails the test (FR-026)
 
 ## Dependencies
 
 - Phase 1, then Phase 2, then the stories. US1 comes first: every other story uses its frame.
 - US2 needs T018 to T020. US3 needs US1 and US2. US4 and US5 need US1; US5 also uses US2's table and tiles.
+- Phase 9 comes before the open tasks of Phases 5 to 7. Inside it: T039 to T044 first; then the header, home, sparkle, blocks and checks groups in any order; then T057 to T059.
+- After Phase 9: T026 to T030 are closed, then Phases 6 and 7. Their pages join the picture tests.
 - Phase 8 comes last.
 
 ## Parallel work
 
 - Tests marked [P] in one phase touch different files and can be written together: T004, T005 and T009; T011 to T015; T022 and T023; T026 to T029.
-- Implementation runs one task at a time, because the pieces share `app/globals.css` and `components/`.
+- Until 2026-12-31 implementation ran one task at a time, because the pieces share `app/globals.css` and `components/`.
+- In Phase 9 only the theme group writes `app/globals.css`. After it, five groups share no file and can be built at the same time: T045 to T047, T048 and T049, T050 and T051, T052 and T053, and T054 to T056. Browser tests run one at a time.
 
 ## Strategy
 
 - **MVP**: Phases 1 to 3 give a branded site with a working frame, home page and contact page.
+- Phase 9 gives the owner the first screen to judge; nothing after it starts before that.
 - Each later phase adds one story and leaves every earlier test passing.

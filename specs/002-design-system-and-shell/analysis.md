@@ -1,4 +1,4 @@
-# Analysis: spec, plan and tasks (2026-12-30)
+# Analysis: spec, plan and tasks (2026-12-30, extended 2026-12-31)
 
 | ID  | Category | Severity | Location   | Finding                                                               | Outcome                         |
 | --- | -------- | -------- | ---------- | --------------------------------------------------------------------- | ------------------------------- |
@@ -30,3 +30,18 @@
 | SC-001    | T026  | SC-004    | T028  | SC-007    | T029  |
 | SC-002    | T014  | SC-005    | T035  | SC-008    | T004  |
 | SC-003    | T015  | SC-006    | T027  | SC-009    | T036  |
+
+## Correction of 2026-12-31 (decision 0005)
+
+The tables above describe the state of 2026-12-30. FR-023 to FR-027 and SC-010 to SC-012 were added, and T039 to T059.
+`/speckit-analyze` has not been run again on the corrected documents.
+
+| Requirement | Tasks            | Requirement or criterion | Tasks            |
+| ----------- | ---------------- | ------------------------ | ---------------- |
+| FR-002, 003 | T045 to T047     | FR-023                   | T050, T051, T057 |
+| FR-007, 008 | T039 to T043     | FR-024                   | T040, T052, T053 |
+| FR-011, 012 | T039, T040, T054 | FR-025                   | T052, T053       |
+| FR-017      | T042, T048, T049 | FR-026, SC-011           | T057, T059       |
+| FR-018      | T040, T041, T043 | FR-027                   | T055, T056       |
+| FR-019      | T044, T052, T053 | SC-010                   | T050, T057       |
+| FR-006      | T045, T047       | SC-012                   | T048             |

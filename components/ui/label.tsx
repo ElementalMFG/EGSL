@@ -16,7 +16,8 @@ function labelledBy(control: { id?: string; 'aria-label'?: string; 'aria-labelle
   return labelIdOf(control.id)
 }
 
-function Label({ className, htmlFor, ...props }: React.ComponentProps<'label'>) {
+/** It takes no `id` of its own: the control it names looks for the one made here. */
+function Label({ className, htmlFor, ...props }: Omit<React.ComponentProps<'label'>, 'id'>) {
   return (
     <label
       data-slot="label"
