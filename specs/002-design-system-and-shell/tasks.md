@@ -115,8 +115,8 @@ execution-plan.md says for each file what is taken over.
 
 ### Home page
 
-- [ ] T048 [P] [US2] Write failing tests in `e2e/home.spec.ts`, `tests/home/home-page.test.tsx` and `tests/home/home-content.test.ts` (FR-017, US2 scenario 8, SC-012): sections in order; the title in capitals on two lines, the first in the neon gradient and the second white, at least 96 pixels at 1440 and 44 at 390, with its halo, where every pixel up to 2 pixels outside the first line's letters leaves the nearest letter colour at 3:1 or more at the halo's strongest; the brightest pixel behind the badge, tagline and facts, at the halo's strongest, no brighter than `glow`; home cards that grow 5%; one main heading, name and tagline from the settings, `TODO(owner)` in each number tile without a value, no link for a tile without a page, no button that leads nowhere, the first screen readable at 1366 by 768, and none of the old claims in the page (a list in the test); the hero's second haze and its brightest spot measured as contracts/design-tokens.md says
-- [ ] T049 [US2] Implement `lib/content/home.ts` and `components/blocks/truss-icon.tsx`, and build `app/(site)/page.tsx` after the prototype (data-model.md HomeContent.facts, HomeContent.stats, HomeContent.tiles, HomeContent.services); the hero carries the `haze` a second time (contracts/design-tokens.md), and `title-shade` lies under the first title line only
+- [x] T048 [P] [US2] Write failing tests in `e2e/home.spec.ts`, `tests/home/home-page.test.tsx` and `tests/home/home-content.test.ts` (FR-017, US2 scenario 8, SC-012): sections in order; the title in capitals on two lines, the first in the neon gradient and the second white, at least 96 pixels at 1440 and 44 at 390, with its halo, where every pixel up to 2 pixels outside the first line's letters leaves the nearest letter colour at 3:1 or more at the halo's strongest; the brightest pixel behind the badge, tagline and facts, at the halo's strongest, no brighter than `glow`; home cards that grow 5%; one main heading, name and tagline from the settings, `TODO(owner)` in each number tile without a value, no link for a tile without a page, no button that leads nowhere, the first screen readable at 1366 by 768, and none of the old claims in the page (a list in the test); the hero's second haze and its brightest spot measured as contracts/design-tokens.md says
+- [x] T049 [US2] Implement `lib/content/home.ts` and `components/blocks/truss-icon.tsx`, and build `app/(site)/page.tsx` after the prototype (data-model.md HomeContent.facts, HomeContent.stats, HomeContent.tiles, HomeContent.services); the hero carries the `haze` a second time (contracts/design-tokens.md), and `title-shade` lies under the first title line only
 
 ### Sparkle
 
@@ -126,7 +126,7 @@ execution-plan.md says for each file what is taken over.
 ### Blocks, motion set and style guide
 
 - [x] T052 [P] [US2] Write failing tests in `tests/blocks/blocks.test.tsx` and `e2e/components.spec.ts` (FR-019, FR-024, FR-025): `StatTile` in four accent colours, each readable; and on `/design` every colour, gradient, text style, button, card, table and toast, each motion preset that ends by itself, a list that rises in turn and stays, and four stat tiles in four colours
-- [ ] T053 [US2] Restyle the blocks in `components/blocks/` (contact band, equipment badge, filter panel, notice, stat tile with its `accent`, step indicator, table) and `components/shell/auth-frame.tsx`, and complete the style guide in `app/design/page.tsx` and its sample files
+- [x] T053 [US2] Restyle the blocks in `components/blocks/` (contact band, equipment badge, filter panel, notice, stat tile with its `accent`, step indicator, table) and `components/shell/auth-frame.tsx`, and complete the style guide in `app/design/page.tsx` and its sample files
 
 ### Checks
 
