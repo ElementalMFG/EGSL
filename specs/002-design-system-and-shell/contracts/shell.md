@@ -14,7 +14,8 @@ What later features may rely on. Changed on 2026-12-31 to the original look (dec
 **For 006 and 011, which fill the places:**
 
 - What does not fit the row is drawn in the phone menu instead: the basket below 390 pixels, the account below 1024.
-- A link in the phone menu closes it. A button does not: a drawer or menu opened from there closes the phone menu itself.
+- A link in the phone menu closes it. A button does not: a drawer opened from there lies over the menu, which stays open behind it, and gives the focus back when it closes.
+- A link inside a drawer opened from the header closes that drawer itself.
 - Account buttons may wrap, so that the row holds at 1280 with wider text spacing.
 - Without scripts the phone menu does not open. Give the footer a plain link to the basket and to the account page.
 
