@@ -10,7 +10,7 @@ legacy app's invented copy (inventory §6) must not fill those gaps.
 - **Name:** E.G. Sound & Lighting (also written "E.G. Sound and Lighting"; the footer typo "E.G, Sound & Lighting" is not the name).
 - **Tagline:** "Creating Experiences for People to Experience Creation"
 - **Logo:** `docs/brand/logo-legacy-site.png` (1600×180, transparent PNG). Wordmark in a squared techno typeface, royal-blue fill with black outline and white glow. A stacked "E.G. / SOUND & LIGHTING" variant inside a circle appears in event photos (e.g. `jsvisionary/EG_SL_Shot1.jpg`); there is no clean file for it yet.
-- **Visual identity in practice:** dark venues, saturated blue beams, domes lit at night. The brand colour is **blue**, not the neon green `#00ff88` the legacy app invented. Design (feature 002/003) should start from the logo's blue.
+- **Visual identity in practice:** dark venues, saturated blue beams, domes lit at night. The logo is blue. The website's own colours are the old app's neon green and cyan, by the owner's choice of 2026-12-31 (decision 0005).
 - **Social:** Facebook https://www.facebook.com/egsoundlighting (also linked as `facebook.com/EG-Sound-Lighting-101412948117714/`), Instagram https://instagram.com/e.g._sound_and_lighting/ (one site link is broken: `www.instagram/…`).
 
 ## What the business does (site wording)

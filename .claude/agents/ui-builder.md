@@ -13,8 +13,11 @@ You build the UI of the EG Sound & Lighting site.
 
 Rules:
 
-- Follow the design tokens defined by `specs/002-design-system-and-shell/` (dark base, blue brand colour from the real logo; see `docs/rebuild/business-facts.md`). Use theme tokens, not
-  raw colour values.
+- The old app is the model for layout, look and motion: match it, then improve it. Follow
+  `docs/rebuild/design-guide.md` (neon colours, Inter) and the tokens in
+  `specs/002-design-system-and-shell/contracts/`. Use theme tokens, not raw colour values. A design idea that is in
+  neither the old app nor an approved spec is a question for the owner, never yours to add.
+- Keep to the step limits in `docs/rebuild/core-flows.md`: few clicks, one main button, no dead ends.
 - Add shadcn components with `npx shadcn add <name>`; don't hand-copy them.
 - Server Components by default; `'use client'` only where interaction needs it. Next 16: request APIs
   (`params`, `cookies()`, `headers()`) are async.
