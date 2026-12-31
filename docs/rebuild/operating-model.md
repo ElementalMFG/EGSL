@@ -18,26 +18,27 @@ alone, without a developer. It guides every feature spec.
 
 Stripe does the hard parts. We build one page redirect, one message receiver and a few buttons.
 
-| Need                                   | Stripe feature                                                                               | What we build                         |
-| -------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Pay for a rental, in full or a deposit | Checkout, Stripe's own payment page                                                          | a button that sends the priced basket |
-| Cards, Apple Pay, Google Pay           | included in Checkout, switched on in Stripe                                                  | nothing                               |
-| Save a card for later charges          | Checkout, with the customer's consent                                                        | the consent text and a record of it   |
-| Pay the rest, or a custom quote        | Stripe invoice, or a Checkout link                                                           | a "send" button in admin              |
-| Customer changes a card, sees invoices | Stripe's customer portal                                                                     | a link                                |
-| Refund, late or damage charge          | refunds and saved-card charges                                                               | a button with amount and reason       |
-| Receipts                               | Stripe's receipt emails                                                                      | nothing                               |
-| Sales tax                              | Stripe Tax, if the owner's accountant wants it (it has a fee), else a fixed rate in settings | a setting                             |
-| Buying equipment (stage F)             | the same Checkout                                                                            | another type of line in the basket    |
-| Fraud checks                           | Radar, included                                                                              | nothing                               |
+| Need                                    | Stripe feature                                                                | What we build                                                       |
+| --------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Pay for a rental, in full or a deposit  | Checkout, Stripe's own payment page                                           | a button that sends the priced basket                               |
+| Cards, Apple Pay, Google Pay            | included in Checkout, switched on in Stripe                                   | nothing                                                             |
+| Save a card for damage and late charges | Checkout, with the customer's consent; a card hold only where the rental fits | the consent text and a record of it                                 |
+| Pay the rest, or a custom quote         | Stripe invoice, or a Checkout link                                            | a "send" button in admin                                            |
+| Customer changes a card, sees invoices  | Stripe's customer portal                                                      | a link                                                              |
+| Refund, late or damage charge           | refunds and saved-card charges                                                | a button with amount and reason; a payment link if the card refuses |
+| Receipts                                | Stripe's receipt page                                                         | its link in our one confirmation email and in the portal            |
+| Cash, cheque, transfer                  | an invoice marked "paid outside"                                              | a button with the amount                                            |
+| Sales tax                               | none at launch: a fixed rate, checked by the accountant                       | a setting                                                           |
+| Buying equipment (stage F)              | the same Checkout                                                             | another type of line in the basket                                  |
+| Fraud checks                            | Radar, included                                                               | nothing                                                             |
 
 **How one payment runs**
 
-1. The server prices the basket, creates the hold and opens Checkout for exactly that amount.
-2. The customer pays on Stripe's page.
-3. Stripe tells our server. The message is checked, stored once and marks the booking paid. A payment that
-   takes days to clear stays "awaiting payment" until Stripe confirms it.
-4. If a message is lost, an hourly comparison with Stripe finds the difference and repairs it.
+1. The server prices the basket, holds the gear and opens Checkout for exactly that amount.
+2. The customer pays on Stripe's page. It closes before the hold ends (`architecture.md` section 4).
+3. One function reads the payment from Stripe and makes the booking match. Stripe's message, the return page and an
+   hourly check all use it, so a lost or double message does no harm.
+4. A payment that takes days stays "awaiting payment" and keeps its gear until Stripe confirms or refuses it.
 
 One Stripe account, one receiving address, one table of received messages. No own card form, no wallet, no
 payment code in the browser.
@@ -46,10 +47,12 @@ payment code in the browser.
 
 - **Customers:** Google, Apple, Microsoft, email and password, or an email link. All through Supabase Auth. The
   same verified email always leads to the same account.
-- **Guests** can browse, ask for a quote and fill a basket without an account.
-- **Admins:** password plus authenticator code.
-- Apple's web sign-in key must be renewed every six months, or Apple sign-in stops. The system warns 30 days
-  ahead and shows the steps. Google, Microsoft and Apple each need a one-time setup under the owner's account.
+- **Guests** can browse, ask for a quote and book without an account. The booking joins the account that later signs in
+  with the same verified email.
+- **Admins:** password plus authenticator code, set up on two devices, with a tested way back.
+- **Apple** uses its own sign-in script, which needs no six-month key. 033 proves this first; if it fails, the redirect way
+  with the key and a warning 30 days ahead is used. Microsoft's secret also expires and gets the same warning. Each
+  provider needs a one-time setup under the owner's account.
 
 ## 4. What the operator does alone, in admin
 
@@ -72,28 +75,32 @@ on a phone.
 
 ## 5. What runs by itself
 
-| Automatic                                                   | Person needed  |
-| ----------------------------------------------------------- | -------------- |
-| availability, holds, expiry, turnaround time                | no             |
-| confirmations, reminders, overdue notices, quote follow-ups | no             |
-| booking an ordinary item for a known customer               | no             |
-| low-stock and maintenance alerts                            | to act on them |
-| invoices, receipts, balance reminders                       | no             |
-| daily summary for the operator                              | no             |
-| first-time renters, restricted gear, large bookings         | approve        |
-| fees, refunds, damage                                       | approve        |
-| AI drafts: replies, descriptions, posts, quotes, scores     | approve        |
+| Automatic                                                                                          | Person needed  |
+| -------------------------------------------------------------------------------------------------- | -------------- |
+| availability, holds, expiry, turnaround time                                                       | no             |
+| confirmations, reminders, overdue notices, quote follow-ups                                        | no             |
+| booking an ordinary item                                                                           | no             |
+| low-stock and maintenance alerts                                                                   | to act on them |
+| invoices, receipts, balance reminders                                                              | no             |
+| daily summary for the operator                                                                     | no             |
+| restricted gear, orders above the set amount (first-time renters only if the owner switches it on) | approve        |
+| fees, refunds, damage                                                                              | approve        |
+| AI drafts: replies, descriptions, posts, quotes, scores                                            | approve        |
 
 ## 6. Self-repair
 
-- **One job runner** in the database (Supabase Cron) starts every timed job. Each job is safe to run twice.
+- **One job runner:** one `jobs` table. Supabase Cron calls one protected route every 5 minutes, which does what is due.
+  Each job is safe to run twice.
 - **Failed messages and syncs** are saved and tried again with growing pauses. After the last try they appear in
-  admin with a Retry button.
-- **Nightly checks** compare payments with Stripe, stock with its movements, and bookings with reservations. Safe
-  differences are repaired and logged. Others are shown to the operator in plain words.
-- **A health page** shows green or red for payments, email, sign-in, jobs, backups and storage.
+  admin with a Retry button, and the operator gets one email.
+- **Checks:** hourly, payments are read again from Stripe. Nightly, stock is compared with its movements and bookings with
+  reservations. Those differences are shown in plain words, not repaired, because a silent repair hides the fault.
+- **A health page** shows green or red for payments, email, sign-in, jobs, backups and storage. Because it cannot report
+  its own failure, a free outside service watches the site and the tick and sends its own mail.
 - **If an outside service is down,** the site keeps working: the booking is saved and the rest follows later.
-- **Updates:** weekly library updates arrive as tested proposals. Backups run daily, and restoring is tested.
+- **Updates:** library updates arrive as tested proposals; after launch, one round a month and security fixes at once, by a
+  named person or agent session. Backups run daily with a copy outside Supabase, and restoring is tested. Up to a day of
+  records can be lost; payments are then read back from Stripe (R-557).
 - **AI for upkeep** may explain an error and suggest a fix. It never changes code, prices, bookings or data by
   itself.
 

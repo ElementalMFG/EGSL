@@ -33,12 +33,12 @@ Launch comes after stage D. Changing a feature's scope, or leaving something out
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ----- |
 | A. Look                 | the original design as working parts; home page approved beside the old one                                                                       | 001, 002                                                   | 18    |
 | B. Public site          | every public page, catalog, search, compare, wishlist, inquiries, accounts                                                                        | 003, 006, 033, 004, 005                                    | 83    |
-| C. Renting              | stock, availability, prices, agreement, basket, payment, instant quote, quotes                                                                    | 007, 008, 009, 010, 011, 012, 013                          | 66    |
-| D. Running the business | customer portal, messages, admin operations, website editing, search visibility, launch checks                                                    | 014, 015, 016, 056, 017, 018                               | 86    |
+| C. Renting              | stock, availability, prices, agreement, basket, payment, instant quote, quotes                                                                    | 007, 008, 009, 010, 011, 012, 013                          | 74    |
+| D. Running the business | customer portal, messages, admin operations, website editing, search visibility, launch checks                                                    | 014, 015, 016, 056, 017, 018                               | 99    |
 | **Launch**              |                                                                                                                                                   |                                                            |       |
-| E. Team and service     | staff roles, self-service, upkeep, projects, installs and domes, reports, tiers and offers, calendar and SMS, blog and media, notification centre | 019, 020, 021, 022, 036, 023, 024, 025, 026, 041           | 122   |
-| F. Growth               | sales, shipping, loyalty, business accounts, reviews, Google Workspace, purchasing, asset accounts, finance, 3D tools, field app, help            | 034, 035, 037, 038, 040, 039, 043, 042, 044, 052, 053, 054 | 75    |
-| G. AI and marketing     | AI platform, sales help, content tools, operations help, social media, campaigns                                                                  | 027, 028, 029, 030, 031, 032                               | 48    |
+| E. Team and service     | staff roles, self-service, upkeep, projects, installs and domes, reports, tiers and offers, calendar and SMS, blog and media, notification centre | 019, 020, 021, 022, 036, 023, 024, 025, 026, 041           | 128   |
+| F. Growth               | sales, shipping, loyalty, business accounts, reviews, Google Workspace, purchasing, asset accounts, finance, 3D tools, field app, help            | 034, 035, 037, 038, 040, 039, 043, 042, 044, 052, 053, 054 | 76    |
+| G. AI and marketing     | AI platform, sales help, content tools, operations help, social media, campaigns                                                                  | 027, 028, 029, 030, 031, 032                               | 50    |
 | H. Later                | chat, market watch, generated media, predictions, experiments, recurring billing, international, partner interface                                | 045, 046, 047, 048, 049, 050, 051, 055                     | 49    |
 
 ## Carried over from finished features
@@ -116,22 +116,22 @@ Home, events, **domes (rental and purchase)**, **art installations**, structures
 
 ### `006-auth-and-access`
 
-`proxy.ts` and `getClaims()`; customer sign-in by email link or code; admin password plus TOTP (aal2); separate public, customer and admin areas; return addresses after sign-in; sign-in limits, lock and new-device alert (the alert email goes out with 033).
+`proxy.ts` and `getClaims()`; customer sign-in by an email with a link and a six-digit code; admin password plus TOTP (aal2) on two devices, with a tested way back; separate public, customer and admin areas; return addresses after sign-in; sign-in limits, lock and new-device alert (the alert email goes out with 033).
 
 - **Simplest complete version:** Supabase Auth for email links, codes, TOTP and rate limits; we build the sign-in pages, the route guard and the screen that adds or removes an admin.
-- **R-ids:** R-120, R-137, R-138, R-141
+- **R-ids:** R-120, R-137, R-138, R-141, R-552
 - **F-ids:** F-28, F-30
 - **Also builds part of:** R-116 (account by email link), F-31 (single admin role), F-42 (admin second factor)
 - **Legacy reference:** `apps/web/middleware.ts`, `lib/auth/`, `docs/AUTH-SYSTEM.md`, stories 1.4, 2.1, 2.2, 2.4
 
 ### `033-customer-passwords-and-social-login`
 
-Email and password, email verification, reset and recovery; Google, Apple and Microsoft sign-in; the same verified email always leads to the same account; no disclosure of existing accounts; session length, sign-in history and alerts, welcome and first steps; device list with remote sign-out, customer second factor and reset figures. Warns 30 days before the Apple key expires. Introduces the email base that 005 and 015 use: Resend client, base react-email layout and send log.
+Email and password, email verification, reset and recovery; Google, Apple and Microsoft sign-in; the same verified email always leads to the same account; no disclosure of existing accounts; session length, sign-in history and alerts, welcome and first steps; device list with remote sign-out, customer second factor and reset figures. Apple through its own script, so that no six-month key is needed; a short trial proves it first, else the redirect way with a key. Warns 30 days before a provider secret expires. Introduces the email base that 005 and 015 use: Resend client, base react-email layout, send log, and the `jobs` table with its 5-minute tick.
 
 - **Simplest complete version:** Supabase Auth does passwords, verification, reset, the three providers, account linking, sessions and TOTP, and sends through Resend; we build the forms, the branded emails, the history list and the alerts.
 - **R-ids:** R-117–R-119, R-121, R-131, R-342–R-353
 - **F-ids:** F-27, F-29, F-41, F-42
-- **Also builds part of:** R-120 (new-device email), F-28 (more ways to sign in)
+- **Also builds part of:** R-120 (new-device email), F-28 (more ways to sign in), R-548 (job table and tick)
 - **May follow after the rest of this feature:** R-121, R-131, R-347, R-352
 - **Legacy reference:** `apps/web/app/(auth)/**`, `components/auth/**`, `app/api/auth/**`, stories 2.1, 2.2, 2.4
 
@@ -140,14 +140,14 @@ Email and password, email verification, reset and recovery; Google, Apple and Mi
 Categories, list, **public detail page**, filters in the address (nuqs) with specification filters and a rent/sale switch, typo-tolerant search with suggestions, ranking and highlights that also finds service and project pages, search from home; quick view with photos, compare, recently viewed, wishlist; kits, quote-only flag, availability badge; manuals, spec sheets, related items, compatibility and setup needs on the item page; image pipeline and admin uploads.
 
 - **Simplest complete version:** Postgres full-text and trigram search in one database function, Supabase Storage with next/image, shadcn/ui dialog, table and command parts; compare and recently viewed live in the address and the browser, with no extra tables.
-- **R-ids:** R-021, R-028, R-031–R-034, R-037, R-040, R-042, R-045, R-175, R-176, R-182, R-263–R-269
+- **R-ids:** R-021, R-028, R-031–R-034, R-037, R-040, R-042, R-045, R-175, R-176, R-182, R-263–R-268
 - **F-ids:** F-03, F-04, F-05, F-64
-- **Also builds part of:** R-035 (badge; dates work once 008 exists), R-039 (save and share a list), R-043 (quote-only flag), R-273 (guest and signed-in list, merged at sign-in), F-19 (badge), F-48 (save an item)
+- **Also builds part of:** R-035 (badge; dates work once 008 exists), R-039 (save and share a list), R-043 (quote-only flag), R-273 (guest and signed-in list, merged at sign-in), F-19 (badge), F-48 (save an item), R-269 (shown on the item page)
 - **Legacy reference:** `apps/web/app/(public)/equipment/**`, `components/public/equipment-*`, `docs/stories/4.1-equipment-catalog.md`
 
 ### `005-inquiry-and-leads`
 
-One inquiry form with questions that fit the type and earlier answers (including the live form's "best time" and "best way to contact"), projects as references and proof beside the form, uploads, international phone format; bot and rate protection; acknowledgement with reference and owner alert; source (UTM) capture, rule-based priority and routing, prefill from equipment; admin lead list, detail, status and notes; lead history kept when the lead becomes a customer.
+A short contact form (three fields) and one inquiry form under Get a quote with questions that fit the type and earlier answers (including the live form's "best time" and "best way to contact"), projects as references and proof beside the form, uploads, international phone format; bot and rate protection; acknowledgement with reference and owner alert; source (UTM) capture, rule-based priority and routing, prefill from equipment; admin lead list, detail, status and notes; lead history kept when the lead becomes a customer.
 
 - **Simplest complete version:** one form component driven by a list of questions, saved by one Server Action; Vercel BotID, Supabase Storage for files, the email base from 033; the admin side is one list and one detail page.
 - **R-ids:** R-018, R-036, R-065–R-073, R-089, R-091, R-136, R-179, R-185, R-305, R-306, R-363
@@ -164,33 +164,34 @@ One inquiry form with questions that fit the type and earlier answers (including
 | 009 | `009-pricing-engine`              | 001                     |
 | 010 | `010-agreements-and-vetting`      | 001, 006                |
 | 011 | `011-booking-basket-and-checkout` | 004, 008, 009, 010      |
-| 012 | `012-payments-webhooks-refunds`   | 011                     |
+| 012 | `012-payments-webhooks-refunds`   | 011, 033                |
 | 013 | `013-quote-to-booking`            | 005, 008, 009, 010, 012 |
 
 ### `007-admin-inventory`
 
-Equipment and kits: create, edit, retire; single units and pools, repair and maintenance status, location, condition history; stock adjustment with audit, stock movement log, low-stock alerts; stock CSV out and in with a preview; the shared admin table (sort, filter, choose columns, saved filters, bulk edit, totals) that every later admin list uses.
+Equipment and kits: create, edit, retire; single units and pools, repair and maintenance status, location, condition history; stock adjustment with audit, stock movement log, low-stock alerts; stock CSV out and in with a preview; printed QR labels; accessories linked to an item; the shared admin table (sort, filter, choose columns, saved filters, bulk edit, totals) that every later admin list uses.
 
-- **Simplest complete version:** one table component (shadcn/ui table with TanStack Table) and one form pattern, reused by all admin screens; stock is the sum of its movements, kept by one database function.
-- **R-ids:** R-143, R-144, R-149, R-170, R-401, R-410, R-411
+- **Simplest complete version:** one table component (shadcn/ui table with TanStack Table) and one form pattern, reused by all admin screens; stock is the sum of its movements, kept by one database function, which alone changes `pool_quantity`; labels are a print page.
+- **R-ids:** R-143, R-144, R-149, R-170, R-401, R-410, R-411, R-572
 - **F-ids:** F-63, F-65, F-66
-- **Also builds part of:** F-67 (status only)
+- **Also builds part of:** F-67 (status only), R-269 (accessory links), R-549 (movements to compare with)
 - **Legacy reference:** `app/(admin)/admin/inventory/`, `components/admin/inventory-*`, `low-stock-alerts.tsx`, `components/blocks/enhanced-data-table.tsx`, story 4.3
 
 ### `008-availability-engine`
 
-`reservations`, gist exclusion and pooled locking, turnaround buffers, holds with SQL expiry, manual bookings, maintenance blocks; booking windows, weather and season limits, next free date, units-free calendar; concurrency and property tests.
+`reservations` with one method for every item: quantity, period, peak check in a trigger; turnaround buffers, holds with SQL expiry, manual bookings, repairs, borrowed quantities, closed days; booking windows, weather and season limits, next free date, units-free calendar; concurrency and property tests, with a control without the lock. **Waits for the owner's amendment of constitution IV.**
 
-- **Simplest complete version:** Postgres constraints and a few database functions do everything; Supabase Cron only tidies expired holds; the calendar is the shadcn/ui one.
-- **R-ids:** R-035, R-047–R-049, R-145, R-163, R-270, R-275, R-283, R-284
+- **Simplest complete version:** one trigger and a few database functions do everything, by the rules of `architecture.md` section 4; an expired hold stops counting by itself; an exclusion constraint guards only the unit chosen at hand-out; the calendar is the shadcn/ui one.
+- **R-ids:** R-035, R-047–R-049, R-145, R-163, R-270, R-275, R-283, R-284, R-569
 - **F-ids:** F-17, F-19
+- **Also builds part of:** R-269 (accessories reserved), R-558 (borrowed quantity)
 - **Legacy reference:** `app/api/rentals/check-availability/`, `lib/inventory*`, `components/rental/equipment-availability-calendar.tsx`, story 4.2
 
 ### `009-pricing-engine`
 
-Day, weekend and week rules, multi-day, deposit %, damage-waiver %, late fees with a grace period, tax hook, one owner-defined tier scheme; integer cents.
+Day, weekend and week rules, multi-day, deposit %, damage-waiver % with its terms, late fees with a grace period, fixed tax rate, one owner-defined tier scheme; integer cents.
 
-- **Simplest complete version:** one plain function in `lib/domain/pricing.ts` that reads its rules from settings; Stripe Tax or a fixed rate, by a setting.
+- **Simplest complete version:** one plain function in `lib/domain/pricing.ts` that reads its rules from settings; tax is a fixed rate in settings.
 - **R-ids:** R-050, R-051, R-062, R-101, R-115, R-286
 - **F-ids:** F-15
 - **Also builds part of:** F-16 (base price)
@@ -198,40 +199,42 @@ Day, weekend and week rules, multi-day, deposit %, damage-waiver %, late fees wi
 
 ### `010-agreements-and-vetting`
 
-Versioned rental agreement accepted by clickwrap, care instructions, renter approval queue, ID and insurance upload, restricted-gear rule. Must add the real end-to-end test that a private-file link stops working after it expires (001 US5 scenario 2; the 001 unit test mocks storage).
+Versioned rental agreement accepted by clickwrap, care instructions, approval by the owner's settings (who waits, before or after payment), ID and insurance upload, restricted-gear rule. Must add the real end-to-end test that a private-file link stops working after it expires (001 US5 scenario 2; the 001 unit test mocks storage).
 
-- **Simplest complete version:** the agreement is a versioned text record, acceptance is one row, files go to private Supabase Storage; admin gets one approval list.
+- **Simplest complete version:** the agreement is a versioned text record, acceptance is one row, files go to private Supabase Storage; admin gets one approval list with a type, used by every later feature that needs a yes.
 - **R-ids:** R-043, R-053, R-061, R-083, R-282
 - **F-ids:** F-22
+- **Also builds part of:** R-555 (upload and check), R-556 (the list), R-051 (waiver choice in the agreement)
 - **Legacy reference:** `docs/suplimentry/`, `rentals.*` columns in the legacy migrations
 
 ### `011-booking-basket-and-checkout`
 
-Rental basket for several items with drawer, quantities, undo and re-checks, kept for 30 days and merged at sign-in; calendar for dates and times, pickup places and time slots; delivery, setup, teardown and pickup priced by distance from owner rules, with time slots, while jobs that need crew go to a quote; other dates or substitute items when there is a conflict; address check; checkout steps, then hold, Stripe Checkout (full or deposit, card saved with consent) and confirmation. Guests can book.
+Rental basket for several items with drawer, quantities, undo and re-checks, kept for 30 days and merged at sign-in; calendar for dates and times, pickup places and time slots; delivery, setup, teardown and pickup priced by distance from owner rules, with time slots, while jobs that need crew go to a quote; other dates or substitute items when there is a conflict; address check; accessories that come along; checkout steps, then hold or approval, Stripe Checkout (full or deposit, card saved with consent) and confirmation. Guests can book.
 
-- **Simplest complete version:** one page redirect to Stripe Checkout with the priced basket; one basket table for guests and customers; distance from postal codes until the owner wants an address service. An expired hold also closes its Checkout session.
-- **R-ids:** R-046, R-052, R-054, R-056, R-060, R-092, R-116, R-276–R-278, R-281, R-370
+- **Simplest complete version:** one page redirect to Stripe Checkout with the priced basket; one basket table for guests and customers; distance from postal codes until the owner wants an address service. The page closes after 30 minutes, the hold ends after 35 (`architecture.md` section 4).
+- **R-ids:** R-046, R-052, R-054, R-056, R-060, R-092, R-116, R-276–R-278, R-281, R-370, R-269
 - **F-ids:** F-07, F-08, F-09, F-10, F-13, F-18
-- **Also builds part of:** F-23 (delivery choice and slots)
+- **Also builds part of:** F-23 (delivery choice and slots), R-569 (closed days in the time slots)
 - **Legacy reference:** `components/cart/`, `components/checkout/`, `components/rental/rental-booking-modal.tsx`, stories 3.1, 3.2, 4.2
 
 ### `012-payments-webhooks-refunds`
 
-Idempotent webhook (completed, expired, failed, refunded, dispute), balance invoices, receipt for every payment by email and in the portal, cancellations and refunds with a reason, deposit hold and release, off-session damage and late charges, ACH in Checkout, extra check for high-value payments, Radar.
+One function that reads the true state from Stripe, called by the webhook, the return page and the hourly check (events in `architecture-review.md` section 3); balance invoices; Stripe's receipt link in our confirmation and in the portal; slow, late and refused payments; cash, cheques and transfers recorded; cancellations and refunds with a reason, damage and late charges on the saved card, a card hold only where the rental fits, ACH in Checkout when pickup is far enough away, extra check for high-value payments, Radar. **Waits for the owner's amendment of constitution VI.**
 
-- **Simplest complete version:** Stripe does cards, bank payments, invoices, receipts, 3-D Secure, refunds and fraud checks; we build one webhook route, one table of received events, an hourly comparison with Stripe, and admin buttons with amount and reason.
-- **R-ids:** R-055, R-064, R-093–R-099, R-102, R-223, R-237, R-280, R-285, R-426
+- **Simplest complete version:** Stripe does cards, bank payments, invoices, receipts, 3-D Secure, refunds and fraud checks; we build that one function, one webhook route, one table of received events, one hourly job, and admin buttons with amount and reason.
+- **R-ids:** R-055, R-064, R-093–R-099, R-102, R-223, R-237, R-280, R-285, R-426, R-553, R-554, R-577
 - **F-ids:** F-11
-- **Also builds part of:** F-12 (payment record), F-22 (deposits and fees)
+- **Also builds part of:** F-12 (payment record), F-22 (deposits and fees), R-549 (hourly check)
 - **Legacy reference:** `app/api/webhooks/stripe/route.ts` (stub: 16 TODOs), story 3.3
 
 ### `013-quote-to-booking`
 
-Visitor instant quote with up to three packages, and an event job request in steps; admin quote builder (catalog items, kits, labor, crew, travel and sale lines, internal cost and margin), templates, expiry, emailed link, questions thread on each quote, quote request from the portal, accept or decline, PDF, phased deposits, conversion into reservations.
+Visitor instant quote with up to three packages, and an event job request in steps; admin quote builder (catalog items, kits, labor, crew, travel and sale lines, internal cost and margin), templates, expiry, emailed link, kept versions with new acceptance after a change, optional lines, a warning when quotes want the same gear and a button to hold it, borrowed gear, questions thread on each quote, quote request from the portal, accept or decline, PDF, phased deposits, conversion into reservations.
 
-- **Simplest complete version:** both visitor forms and the staff builder write the same draft quote; packages are owner-edited rules, no AI; payment is a Checkout link or a Stripe invoice; the PDF comes from `@react-pdf/renderer`.
-- **R-ids:** R-076–R-081, R-172, R-301–R-303, R-314
+- **Simplest complete version:** both visitor forms and the staff builder write the same draft quote; packages are owner-edited rules, no AI; payment is a Checkout link or a Stripe invoice; the PDF is the print view of the quote page.
+- **R-ids:** R-076–R-081, R-172, R-301–R-303, R-314, R-575, R-576
 - **F-ids:** F-24, F-25
+- **Also builds part of:** R-558 (borrowed line on a quote), R-300 (total weight, power and volume)
 - **Legacy reference:** `app/(public)/quote/`, `components/customer/*quote*`, `components/blocks/equipment-booking-form.tsx`, `app/api/ai/quote/route.ts`
 
 ## Stage D: Running the business
@@ -257,20 +260,20 @@ Own portal menu that works on phones; dashboard with greeting, alerts, totals an
 
 ### `015-notifications-and-reminders`
 
-Templates on the 033 email base for bookings, quotes, payments and admin alerts, with a calendar picture in confirmations; reminders 3 days, 1 day and on the day; overdue notices; timed quote follow-up; message by hand from a record; send log with retry; SPF, DKIM and DMARC.
+Templates on the 033 email base for bookings, quotes, payments and admin alerts, with a calendar picture in confirmations; reminders 3 days, 1 day and on the day; overdue notices; timed quote follow-up; message by hand from a record; send log with retry; "Need more time?" in the return reminder; SPF, DKIM and DMARC.
 
-- **Simplest complete version:** Resend with react-email; one outbox table and one job started by Supabase Cron send everything, retry with growing pauses and show the last failures with a Retry button.
-- **R-ids:** R-057, R-183, R-184, R-186, R-191, R-224, R-248, R-304, R-391, R-528
+- **Simplest complete version:** Resend with react-email; every message is a job in the one `jobs` table of 033, with growing pauses between tries; this feature adds the list of failures with a Retry button.
+- **R-ids:** R-057, R-183, R-184, R-186, R-191, R-224, R-248, R-304, R-391, R-528, R-548
 - **F-ids:** F-87, F-89
-- **Also builds part of:** R-082 (quote reminder without AI)
+- **Also builds part of:** R-082 (quote reminder without AI), R-569 (reply promises and reminders on closed days)
 - **Legacy reference:** `lib/integrations/email-service.ts`, `notification-queue.ts`, story 5.1
 
 ### `016-admin-operations`
 
-Today page with the next 48 hours; admin menu, search, alert bell and quick actions; bookings list and detail, edit with repricing; calendar with drag-and-drop and keyboard rescheduling, re-checked by the availability engine; **QR check-out and check-in** with photos and condition, packing and delivery checklists, partial returns, missing items, return receipt, cleaning fee and fee waiver, damage; customer list and record, account status, bulk status updates, CSV export; **settings screen** (contact details, hours, policies, alert recipients; owner decision 2026-12-30, so it exists before launch) and each admin's own alerts; short visual feedback.
+Today page with the next 48 hours; admin menu, search, alert bell and quick actions; bookings list and detail, edit with repricing; calendar with drag-and-drop and keyboard rescheduling, re-checked by the availability engine; **QR check-out and check-in** with photos and condition, a Scan button that finds the booking, unit swap, shortages of the next 14 days, not collected, not returned, event moved or called off, borrowed gear, proof of insurance at hand-out, approvals that remind and lapse, daily summary; packing and delivery checklists, partial returns, missing items, return receipt, cleaning fee and fee waiver, damage; customer list and record, account status, bulk status updates, CSV export; **settings screen** (contact details, hours, policies, alert recipients; owner decision 2026-12-30, so it exists before launch) and each admin's own alerts; short visual feedback.
 
-- **Simplest complete version:** lists use the 007 table, scanning uses the phone camera in the browser, charges use the 012 buttons, settings are one form per group; we build the today page, the calendar and the check-in screen.
-- **R-ids:** R-142, R-146–R-148, R-150–R-154, R-254, R-287–R-291, R-300, R-400, R-402, R-403, R-405–R-407
+- **Simplest complete version:** lists use the 007 table, scanning uses the phone camera in the browser, charges use the 012 buttons, settings are one form per group; we build the today page, the calendar (first a grid by item and day with a date form, dragging after it) and the check-in screen.
+- **R-ids:** R-142, R-146–R-148, R-150–R-154, R-254, R-287–R-291, R-300, R-400, R-402, R-403, R-405–R-407, R-551, R-555, R-556, R-558, R-566–R-568, R-570
 - **F-ids:** F-21, F-61, F-62, F-68–F-70, F-85
 - **Also builds part of:** F-60 (full admin menu)
 - **May follow after the rest of this feature:** R-254
@@ -280,7 +283,7 @@ Today page with the next 48 hours; admin menu, search, alert bell and quick acti
 
 The operator edits the website without a developer: texts of every public page, projects and case studies, services, questions and answers, testimonials, brand details, trust facts with their evidence and confirmation, policies, and photos (upload, order, alt text, source and rights, where used). Draft, preview, publish, and restore of an earlier version. Unconfirmed facts stay hidden. Moved here from 026 by the owner, 2026-12-31 (`operating-model.md` section 4).
 
-- **Simplest complete version:** 003 already stores page content in one content table; this feature adds versions and the editing screens: one shadcn/ui form per kind of content, with a plain rich-text field, not a page builder; photos use the 004 upload; publishing refreshes the page at once.
+- **Simplest complete version:** 003 already stores page content in one content table; this feature adds versions and the editing screens: one form component that draws itself from the Zod schema of each kind of content, with a plain rich-text field, not a page builder; photos use the 004 upload; publishing refreshes the page at once.
 - **R-ids:** R-212, R-547
 - **F-ids:** —
 - **Also builds part of:** R-014 (edit projects), R-015 (edit case studies), R-024 (edit policy texts), R-030 (edit questions), R-177 (photo list with rights and "where used"), R-202 (enter and approve testimonials), R-261 (confirm trust facts), F-52 (editing)
@@ -288,20 +291,20 @@ The operator edits the website without a developer: texts of every public page, 
 
 ### `017-seo-and-analytics`
 
-Metadata and OG, sitemap and robots, typed JSON-LD (LocalBusiness, Product, Service, FAQ, Breadcrumb), `llms.txt`, entity-rich copy guide, 301 map from the live Joomla site's URLs (`/events.html`, `/domes.html`, `/equipment.html`, `/art-installations.html`, `/about.html`, `/about-us.html`, `/contact.html`, `/contact-us.html`, `/our-policies.html`, plus any indexed `index.php?…` paths from Search Console), Search Console and Google Business Profile, analytics events, starting figure for qualified leads, cookie consent when needed.
+Metadata and OG, sitemap and robots, typed JSON-LD (LocalBusiness, Product, Service, FAQ, Breadcrumb), `llms.txt`, entity-rich copy guide, 301 map from the live Joomla site's URLs (`/events.html`, `/domes.html`, `/equipment.html`, `/art-installations.html`, `/about.html`, `/about-us.html`, `/contact.html`, `/contact-us.html`, `/our-policies.html`, plus any indexed `index.php?…` paths from Search Console), Search Console and Google Business Profile, weekly site check for broken links and missing titles, analytics events, starting figure for qualified leads, cookie consent when needed.
 
 - **Simplest complete version:** the Next.js metadata, sitemap and redirect features and Vercel Analytics, which needs no cookies; we build one JSON-LD helper and the redirect list.
-- **R-ids:** R-044, R-192–R-197, R-216, R-219, R-232, R-239
+- **R-ids:** R-044, R-192–R-197, R-216, R-219, R-232, R-239, R-561
 - **F-ids:** F-59
 - **Also builds part of:** F-77 (part without AI)
 - **Legacy reference:** story 7.1, `docs/MARKETING-AUTOMATION-SPEC.md`
 
 ### `018-launch-hardening`
 
-Nonce CSP and security headers, BotID and firewall rules, upload policy, Sentry alerts, logs in one place, database and file backups with a restore drill, load and memory tests, performance budgets, health page, runbook, privacy notice, retention and data-request handling, removal of all `TODO(owner)`. Cutover, run by the owner: production database and hosting per the O13 decision, Vercel project and env, Stripe live keys, Resend domain verification, DNS cutover preserving MX, Search Console and GBP update, archive the old site's media to owner storage first.
+Nonce CSP and security headers, BotID and firewall rules, upload policy, Sentry alerts, logs in one place, database and file backups with a copy outside Supabase, a stated limit of loss and a restore drill, load and memory tests, performance budgets, nightly comparison of stock and bookings, health page, outside alarm, runbook, privacy notice, retention and data-request handling, removal of all `TODO(owner)`. Cutover, run by the owner: production database and hosting per the O13 decision, Vercel project and env, Stripe live keys, Resend domain verification, DNS cutover preserving MX, Search Console and GBP update, archive the old site's media to owner storage first.
 
-- **Simplest complete version:** hosting and Supabase provide TLS, logs and daily backups, Sentry the alerts, k6 the load test; we build the headers, the health page, the file copy job, the nightly checks and the runbook.
-- **R-ids:** R-173, R-233, R-234, R-236, R-238, R-240–R-244, R-249, R-473, R-543, R-545
+- **Simplest complete version:** hosting and Supabase provide TLS, logs and daily backups, Sentry the alerts, the job monitor and the uptime monitor, k6 the load test; we build the headers, the health page, the copy job (not scheduled in the public repository), the nightly checks and the runbook.
+- **R-ids:** R-173, R-233, R-234, R-236, R-238, R-240–R-244, R-249, R-473, R-543, R-545, R-549, R-550, R-557
 - **F-ids:** F-98, F-99
 - **Legacy reference:** `apps/web/vercel.json`, `apps/web/next.config.js`
 
@@ -324,10 +327,10 @@ Nonce CSP and security headers, BotID and firewall rules, upload policy, Sentry 
 
 ### `019-staff-roles-and-audit`
 
-Roles (owner, staff, viewer), permissions, staff management, lead ownership, audit log viewer, integration status panel with usage, errors and cost.
+Roles (owner, staff, viewer), permissions, staff management, lead ownership, audit log viewer, confidential inquiries, joining two customer records, integration status panel with usage, errors and cost.
 
 - **Simplest complete version:** one role column and one permission list checked by RLS and in each action; Supabase Auth invites; the audit log of 001 shown in the 007 table.
-- **R-ids:** R-139, R-140, R-155, R-307, R-409
+- **R-ids:** R-139, R-140, R-155, R-307, R-409, R-559, R-571
 - **F-ids:** F-31, F-81, F-82, F-96
 - **Legacy reference:** `components/admin/{settings-tab,integrations-tab}.tsx`, story 1.5
 
@@ -343,19 +346,19 @@ Change before pickup, extension, early return, add-ons, report a problem, disput
 
 ### `021-asset-lifecycle`
 
-Maintenance schedules and work orders with checklists, parts, technician, proof and warranty; purchase cost and lifetime cost, reliability and replacement reports; consumable reorder alerts; vendor and subcontractor directory with onboarding, agreements and renewals, performance and contact plan.
+Safety inspection dates that block booking, maintenance schedules and work orders with checklists, parts, technician, proof and warranty; purchase cost and lifetime cost, reliability and replacement reports; consumable reorder alerts; vendor and subcontractor directory with onboarding, agreements and renewals, performance and contact plan.
 
 - **Simplest complete version:** one work-order table that blocks the unit through `reservations`; due dates checked by the daily job; vendors are one list with files and expiry dates.
-- **R-ids:** R-090, R-156, R-165–R-167, R-415–R-418, R-436–R-438
+- **R-ids:** R-090, R-156, R-165–R-167, R-415–R-418, R-436–R-438, R-574
 - **F-ids:** F-67
 - **Legacy reference:** `components/admin/maintenance-tracker.tsx`, `app/api/admin/maintenance/**`, story 4.3
 
 ### `022-production-projects`
 
-Project core and event production jobs, from a won quote or by hand: templates, board, timeline, crew and gear plan, gear pull list, venue and site notes, run sheet, budget against actual, change orders, milestone invoices, risks, quality checks, event-day log, files with versions, team space, client page, review; crew and subcontractor assignment, delivery and load-in with status and proof.
+Project core and event production jobs, from a won quote or by hand: templates, board, timeline, crew and gear plan, gear pull list, venue and site notes, run sheet, budget against actual, change orders, milestone invoices, risks, quality checks, event-day log, files with versions, team space, client page, review; crew and subcontractor assignment, crew hours and expenses, delivery and load-in with status and proof.
 
 - **Simplest complete version:** one project with tasks, dates and files; the timeline is a simple bar view of the tasks; gear goes through `reservations`, invoices through Stripe, client approval through the 010 acceptance record, live updates through Supabase Realtime.
-- **R-ids:** R-171, R-297, R-439–R-456
+- **R-ids:** R-171, R-297, R-439–R-456, R-573
 - **F-ids:** F-23
 - **Also builds part of:** R-172 (production jobs), R-173 (contract and venue-layout files kept 7 years, pending owner confirmation), F-86 (site visits)
 - **May follow after the rest of this feature:** R-456
@@ -373,10 +376,10 @@ Dome and installation projects with permits: design approval, procurement, site 
 
 ### `023-reports`
 
-Lead funnel, sales dashboard, revenue, utilization, items that earn too little, quote win rate, order and delivery figures, search terms, site and portal use; drag-and-drop pipeline board with values and forecast, own stages, sales tasks; movable dashboard, customer groups.
+Lead funnel, sales dashboard, revenue, utilization, items that earn too little, quote win rate, order and delivery figures, search terms, site and portal use; drag-and-drop pipeline board with values and forecast, own stages, sales tasks; movable dashboard, customer groups, goals beside figures.
 
 - **Simplest complete version:** database views shown with shadcn/ui charts (Recharts) and a CSV button; the pipeline board is the lead list in columns.
-- **R-ids:** R-084, R-168, R-217, R-218, R-308–R-310, R-404, R-408, R-432, R-435
+- **R-ids:** R-084, R-168, R-217, R-218, R-308–R-310, R-404, R-408, R-432, R-435, R-563
 - **F-ids:** F-78
 - **Legacy reference:** `components/admin/{revenue-intelligence,marketing-intelligence,operations-analytics,sales-pipeline}.tsx`, story 8.1
 
@@ -394,17 +397,17 @@ Customer tiers (owner-defined) with progress and tier panel, tier-only products,
 
 Google Calendar for bookings and consultations, appointment booking with move and cancel in the portal, SMS reminders with consent.
 
-- **Simplest complete version:** the Google Calendar API in one direction (we write, and read only busy times), the 011 time slots for appointments, one SMS service behind the 015 outbox.
+- **Simplest complete version:** the Google Calendar API in one direction (we write, and read only busy times), the 011 time slots for appointments, one SMS service behind the 015 message sender.
 - **R-ids:** R-088, R-187, R-225, R-229, R-483
 - **F-ids:** F-86, F-88
 - **Legacy reference:** `lib/integrations/sms-service.ts`, stories 6.1, 13.1
 
 ### `026-cms-blog-media`
 
-Blog with scheduling, newsletter with double opt-in, campaign landing page builder, service-area pages, share buttons, before/after view, testimonial collection after a job; full media library: folders, tags, bulk actions, crop and focus point, batch links, readable addresses, captions and transcripts, results and storage use. Editing of pages, projects, testimonials, policies and photos is in 056.
+Blog with scheduling, newsletter with double opt-in, campaign landing page builder, service-area pages, share buttons, before/after view, testimonial collection after a job; full media library: folders, tags, bulk actions, crop and focus point, batch links, readable addresses, captions and transcripts, results and storage use, no second copy of the same file. Editing of pages, projects, testimonials, policies and photos is in 056.
 
 - **Simplest complete version:** new kinds of content on the 056 content table and editor; landing pages are chosen from ready-made blocks; Resend sends the newsletter; files stay in Supabase Storage.
-- **R-ids:** R-010, R-022, R-027, R-087, R-177, R-181, R-189, R-198, R-202, R-213, R-469–R-472, R-474, R-475, R-525
+- **R-ids:** R-010, R-022, R-027, R-087, R-177, R-181, R-189, R-198, R-202, R-213, R-469–R-472, R-474, R-475, R-525, R-562
 - **F-ids:** F-58, F-74, F-80
 - **Also builds part of:** R-212 (blog)
 - **Legacy reference:** `app/(admin)/admin/marketing/`, `components/admin/{content-management,asset-library}.tsx`, stories 6.3, 7.1
@@ -413,7 +416,7 @@ Blog with scheduling, newsletter with double opt-in, campaign landing page build
 
 In-app list with unread count, live updates, browser push, digests, quiet hours and limits, template manager with versions and preview, message results, preference suggestions.
 
-- **Simplest complete version:** the 015 outbox gets two more channels: a list read through Supabase Realtime, and standard web push; templates move from code into a table with a preview.
+- **Simplest complete version:** the 015 message sender gets two more channels: a list read through Supabase Realtime, and standard web push; templates move from code into a table with a preview.
 - **R-ids:** R-162, R-188, R-383, R-387–R-390, R-392
 - **F-ids:** F-91
 - **May follow after the rest of this feature:** R-387
@@ -440,7 +443,7 @@ In-app list with unread count, live updates, browser push, digests, quiet hours 
 
 One cart for sale and rental, sale prices, orders, order desk, changes and part-cancellation, backorders and substitutes, owned equipment, long-term and try-before-you-buy rentals. Restricted gear stays quote-only.
 
-- **Simplest complete version:** another type of line in the 011 basket, paid in the same Stripe Checkout; one orders table and the 007 table for the order desk.
+- **Simplest complete version:** another type of line in the 011 basket, paid in the same Stripe Checkout; sold rental gear is blocked until it leaves, then a stock movement ends the block; one orders table and the 007 table for the order desk.
 - **R-ids:** R-103, R-105, R-317–R-324
 - **F-ids:** F-12
 - **Also builds part of:** F-07 (sale lines), F-09 (sale path)
@@ -495,12 +498,12 @@ Meet links, meeting notes, Gmail conversations, Drive folders, contract template
 
 ### `043-purchasing-and-stock-count`
 
-Purchase orders, suppliers, spare parts, stock counts by scan.
+Purchase orders, suppliers and partners for borrowed gear, spare parts, stock counts by scan; stock by place, only if there is more than one.
 
 - **Simplest complete version:** suppliers are the 021 vendors; receiving and counting write normal stock movements; the count uses the 016 scanner.
-- **R-ids:** R-412–R-414
+- **R-ids:** R-412–R-414, R-560
 - **F-ids:** —
-- **Also builds part of:** R-167 (ordering), R-270 (restock date from a purchase order)
+- **Also builds part of:** R-167 (ordering), R-270 (restock date from a purchase order), R-558 (partner management)
 - **Legacy reference:** stories 4.3, 3.5
 
 ### `042-asset-accounts-and-claims`
@@ -517,7 +520,7 @@ Depreciation, disposal, insurance claims and premiums, deductible, risk notes on
 
 Accounting link, reconciliation and Stripe fees, dispute evidence, payment method results, business health figures, customer value, sales by area, offer results, cost per lead and attribution, scheduled reports.
 
-- **Simplest complete version:** Stripe's own reports and dispute evidence tools first; a CSV journal, then one accounting tool; more views in 023, sent by the job runner through the outbox.
+- **Simplest complete version:** Stripe's own reports and dispute evidence tools first; a CSV journal, then one accounting tool; more views in 023, sent by the job runner.
 - **R-ids:** R-231, R-315, R-335, R-425, R-427–R-431, R-433, R-434
 - **F-ids:** —
 - **Also builds part of:** R-091 (cost per lead), R-217 (finance figures)
@@ -567,10 +570,10 @@ Guided tour, screen help, knowledge base with templates, equipment and safety gu
 
 ### `027-ai-platform`
 
-One AI gateway with knowledge search over the catalog and policies, approval queue with undo, autonomy level per operation, AI Orchestrator page, prompt library, batch and streaming, tool connections, cost and quality tracking, developer guide.
+One AI gateway with knowledge search over the catalog and policies, approval queue with undo, autonomy level per operation, AI Orchestrator page, prompt library, company voice with forbidden claims, batch and streaming, tool connections, cost and quality tracking, developer guide.
 
-- **Simplest complete version:** Vercel AI SDK and pgvector; one table each for runs, prompts and approvals; one spending limit and one off switch.
-- **R-ids:** R-157–R-159, R-207, R-208, R-503–R-508
+- **Simplest complete version:** Vercel AI SDK and pgvector; one table each for runs and prompts, approvals in the one list of 010; one spending limit and one off switch.
+- **R-ids:** R-157–R-159, R-207, R-208, R-503–R-508, R-565
 - **F-ids:** F-79, F-83, F-84, F-92, F-93
 - **Also builds part of:** F-61 (AI panels)
 - **Legacy reference:** `lib/ai/**`, `app/(admin)/admin/{ai-approvals,ai-operations}/`, stories 10.1, 10.3
@@ -579,7 +582,7 @@ One AI gateway with knowledge search over the catalog and policies, approval que
 
 Lead scoring, value and summaries, company details, quote assistant, follow-up nudges and nurture sequences, limited incentives, upsell, equipment suggestions from history, consultation scripts.
 
-- **Simplest complete version:** one AI call per job that writes a draft into the lead or quote screen; suggestions start from a plain "often rented together" query; sending goes through the approval list and the outbox.
+- **Simplest complete version:** one AI call per job that writes a draft into the lead or quote screen; suggestions start from a plain "often rented together" query; sending goes through the approval list and the 015 message sender.
 - **R-ids:** R-074, R-075, R-082, R-134, R-206, R-311–R-313, R-316, R-399, R-513
 - **F-ids:** F-49, F-72, F-90, F-94
 - **Legacy reference:** `components/customer/equipment-recommender.tsx`, `lib/ai/flows/*`, stories 6.1, 10.2
@@ -605,10 +608,10 @@ Inventory optimisation, maintenance prediction, logistics and load planning, pro
 
 ### `031-social-sync-and-publishing`
 
-Social feed on home and projects, inbound sync into portfolio and media, scheduled posting to several networks, mentions and assisted replies.
+Social feed on home and projects, inbound sync into portfolio and media, scheduled posting to several networks, mentions and assisted replies, messages turned into leads.
 
 - **Simplest complete version:** the official Meta interface first, one adapter per further network; posts use the 026 schedule and the approval list; replies are sent by a person.
-- **R-ids:** R-008, R-204, R-205, R-230, R-492, R-493
+- **R-ids:** R-008, R-204, R-205, R-230, R-492, R-493, R-564
 - **F-ids:** F-76
 - **Also builds part of:** F-81 (social connections)
 - **Legacy reference:** `components/admin/social-publishing.tsx`, story 7.1, `docs/MARKETING-AUTOMATION-SPEC.md`
@@ -617,13 +620,15 @@ Social feed on home and projects, inbound sync into portfolio and media, schedul
 
 Equipment-launch and seasonal campaigns, content calendar, customer journeys, campaign and content results, downloads for contacts, event promotion, local SEO and GBP posts with review requests, directories, local event content, partners and creators.
 
-- **Simplest complete version:** a campaign is a label that joins posts, emails, landing pages and offers; journeys are timed outbox messages; Resend sends in bulk; results come from the 023 reports.
+- **Simplest complete version:** a campaign is a label that joins posts, emails, landing pages and offers; journeys are timed messages of the job runner; Resend sends in bulk; results come from the 023 reports.
 - **R-ids:** R-201, R-214, R-485–R-491, R-494
 - **F-ids:** —
 - **Also builds part of:** R-191 (bulk sends), F-90 (campaigns)
 - **Legacy reference:** stories 5.1, 7.1, `docs/MARKETING-AUTOMATION-SPEC.md`
 
 ## Stage H: Later
+
+Proposal: 048 and 049 start only when there is about a year of real bookings to learn from.
 
 | #   | Feature                             | Deps                    |
 | --- | ----------------------------------- | ----------------------- |
@@ -658,7 +663,7 @@ Keywords, positions, AI search visibility, competitors, links from other sites.
 
 Picture improvement and marked graphics, video, audio, full content sets, case study drafts, sales papers, all within the fact rules.
 
-- **Simplest complete version:** one job type per medium on the 027 gateway, stored in the 026 media library with an "AI-made" mark; sales papers reuse the quote PDF tool.
+- **Simplest complete version:** one job type per medium on the 027 gateway, stored in the 026 media library with an "AI-made" mark; sales papers reuse the print page of quotes.
 - **R-ids:** R-190, R-210, R-520–R-524, R-526
 - **F-ids:** —
 - **Legacy reference:** stories 5.1, 8.2, 10.4
@@ -686,7 +691,7 @@ A/B tests, heatmaps, price simulation, demand prices.
 
 Subscriptions, self-service, failed renewals and their figures.
 
-- **Simplest complete version:** Stripe Billing with Checkout and the customer portal does plans, changes, retries and reminders; we store the state from the webhook.
+- **Simplest complete version:** Stripe Billing with Checkout and the customer portal does plans, changes, retries and reminders; the function of 012 reads the state.
 - **R-ids:** R-114, R-531–R-533
 - **F-ids:** —
 - **Legacy reference:** story D3.7 (`Docs-dep-old/`), story 8.1
@@ -772,7 +777,7 @@ plan on 2026-12-31.
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------------- |
 | Customer tiers: the old code has at least five conflicting sets of percentages. Pick one scheme, or none at launch.                                                                                                                                                                                                                             | O5        | 009, 024                                       |
 | Rental pricing rules: multi-day/weekly/weekend, deposit %, damage-waiver %, late fee and grace period, cleaning fee, turnaround buffer per category.                                                                                                                                                                                            | O5        | 008, 009, 016                                  |
-| Rental policies: cancellation/refund, pickup/return places and times, delivery rules and prices, booking windows, season limits, renter vetting threshold, ID/insurance.                                                                                                                                                                        | O6        | 008, 010, 011, 012                             |
+| Rental policies: cancellation/refund, pickup/return places and times, delivery rules and prices, booking windows, season limits, approval amount, ID/insurance.                                                                                                                                                                                 | O6        | 008, 010, 011, 012                             |
 | Business facts: **partly answered** by the live site (`business-facts.md`: name, tagline, services, domes, mission, social, privacy notice). Still needed: phone, email, address/service area, hours, years in business, team, certifications, testimonials.                                                                                    | O1        | 003, 017, 018                                  |
 | Timezone and business hours (booking windows, reminders, "today").                                                                                                                                                                                                                                                                              | O1        | 008, 015, 016                                  |
 | Logo and photography: **found** on the live site (`docs/brand/logo-legacy-site.png`, 194 photos in `live-site-media.txt`). Colours: **answered 2026-12-31: the old neon colours**, not the logo's blue. Still needed: confirm rights to the partner-looking dome photos and project photos; any higher-resolution originals or a vector logo.   | O3        | 003, 004                                       |
@@ -791,6 +796,7 @@ plan on 2026-12-31.
 | Paid services, each optional: SMS, shipping rates, address check, call tracking, AI use.                                                                                                                                                                                                                                                        | new       | 025, 035, 011, 045, 027                        |
 | What is for sale and at what price, and the return policy.                                                                                                                                                                                                                                                                                      | new       | 034, 035                                       |
 | A 3D dome model and 360° photo sets, if they exist.                                                                                                                                                                                                                                                                                             | new       | 052                                            |
+| Rule changes, approval, damage cover, borrowed gear, places, no-shows, loss limit and the other open questions of the design update, each with a recommendation: `master-plan.md` section 8.                                                                                                                                                    | new       | 007, 008, 010, 012, 013, 016, 018              |
 
 **Answered on 2026-12-31**
 
@@ -803,4 +809,4 @@ plan on 2026-12-31.
 | Editing website content        | Before launch, in stage D (056).                                                                         |
 | How it is built                | Full function in the simplest reliable way, run by one person (`operating-model.md`).                    |
 
-See `docs/PLAN.md` section 10 for the full owner-input list, and the last column of R-251 to R-546 in the register for the inputs of each requirement.
+See `docs/PLAN.md` section 10 for the full owner-input list, and the last column of R-251 to R-577 in the register for the inputs of each requirement.

@@ -16,25 +16,30 @@ A **step** is one press or one screen. Typing in a field is not counted.
 3. **Basket:** items, dates, total. Quantities change in place.
 4. **Pickup or delivery, and contact details,** on one screen, filled in for known customers. An account is not
    needed.
-5. **Accept the agreement and pay,** which opens Stripe's page. The equipment is held meanwhile.
+5. **Accept the agreement and pay,** which opens Stripe's page. The equipment is held meanwhile. If the order needs
+   approval, the button says **Send for approval**; the gear is held, and the payment link follows the yes.
 6. **Pay.** The confirmation shows what, when, where and what happens next, and arrives by email.
 
-From an item page it is one step more. Booking again from an earlier rental takes three: Book again, check, pay.
+From an item page it is one step more. Booking again takes three: Book again, check, pay. Asking for more time takes
+three from the return reminder: open, new date, send.
 
 What can go wrong, and what the visitor sees:
 
-| Situation                               | Answer                                                                            |
-| --------------------------------------- | --------------------------------------------------------------------------------- |
-| an item is taken while they shop        | says which one, offers the next free dates or a similar item, and keeps the rest  |
-| the payment fails or the page is closed | the basket stays; the hold is kept for its set time and the way back is one press |
-| the item needs a crew or is restricted  | the button says **Get a quote** and carries the items and dates along             |
-| a first-time renter or a large booking  | "We confirm your booking by ..." before they pay, never as a surprise after       |
-| dates change in the basket              | availability and price are worked out again at once                               |
+| Situation                                     | Answer                                                                                                                      |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| an item is taken while they shop              | says which one, offers the next free dates or a similar item, and keeps the rest                                            |
+| the payment fails or the page is closed       | the basket stays; the gear is held for 35 minutes and the way back is one press; after that it is checked again             |
+| a bank payment takes days                     | "awaiting payment"; the gear stays held until Stripe answers                                                                |
+| money arrives after the hold ended            | confirmed if the gear is still free; else told at once, with other dates or a refund                                        |
+| the item needs a crew or is restricted        | the button says **Get a quote** and carries the items and dates along                                                       |
+| the order needs approval (above a set amount) | "We confirm your booking by ..." before they send it; no money is taken until the yes (owner's choice, `architecture.md` 4) |
+| dates change in the basket                    | availability and price are worked out again at once                                                                         |
 
 ### Contact: 2 steps
 
 **Contact** is on every page. One short form: name, email or phone, message. Nothing else is required. Phone and
-email can be pressed directly. The answer shows a reference and when to expect a reply; staff get an alert.
+email can be pressed directly. The screen shows a reference and when to expect a reply, also by email if one was given;
+staff get an alert. Questions that branch belong to **Get a quote**.
 
 ### Get a quote: at most 4 steps
 
@@ -42,7 +47,7 @@ email can be pressed directly. The answer shows a reference and when to expect a
 2. **The event:** type, date, number of guests, place. "Not sure yet" is always an answer.
 3. **What is needed:** picture tiles (sound, lighting, stage, video, dome, crew) and a free text.
 4. **Contact details and send.** Where the owner's package rules cover it, up to three packages with prices appear
-   at once; otherwise a person replies.
+   at once; otherwise, and always until 013 is built, a person replies.
 
 Nothing typed is ever lost: a mistake is shown beside its field, and the form survives a reload. The customer
 accepts a quote and pays its deposit from the email in three steps.
@@ -54,16 +59,16 @@ can be shared. "Nothing found" offers a quote instead of a dead end.
 
 ### The operator's day, in admin
 
-| Task                                     | Steps from Today                         |
-| ---------------------------------------- | ---------------------------------------- |
-| hand out a booking                       | 3: open, scan or tick the items, confirm |
-| take it back                             | 3, plus photos if something is wrong     |
-| answer an inquiry                        | 2: open, reply                           |
-| turn an inquiry into a quote and send it | 4                                        |
-| approve a booking                        | 1                                        |
-| enter a booking taken by phone           | 4                                        |
-| refund or charge a fee                   | 3, with the amount and reason            |
-| add an item with a photo and a price     | 3                                        |
+| Task                                     | Steps from Today                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------ |
+| hand out a booking                       | 3: open, scan or tick the items, confirm                           |
+| take it back                             | 3: scan any unit, tick, confirm; plus photos if something is wrong |
+| answer an inquiry                        | 2: open, reply                                                     |
+| turn an inquiry into a quote and send it | 4                                                                  |
+| approve a booking                        | 1                                                                  |
+| enter a booking taken by phone           | 4                                                                  |
+| refund or charge a fee                   | 3, with the amount and reason                                      |
+| add an item with a photo and a price     | 3                                                                  |
 
 ## 2. Rules for every flow
 
@@ -79,9 +84,10 @@ can be shared. "Nothing found" offers a quote instead of a dead end.
 
 - Availability and prices come from one place, so the card, basket, payment and admin always agree.
 - The database itself refuses a double booking, whatever the screens do.
+- Paid state is read from Stripe itself, by one function, however the news arrives.
 - Tests run many people booking the last item at the same moment, and thousands of random date and price cases.
 - Each flow runs in the browser tests on phone and desktop in three browsers, including lost connections, closed
-  pages, failed payments and double presses.
+  pages, failed, slow and late payments and double presses.
 - Someone who has never seen the site should finish a booking without help. The owner tries each flow before it is
   called ready.
 

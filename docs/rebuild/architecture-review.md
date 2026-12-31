@@ -208,3 +208,98 @@ Added at launch: Resend $0 (3,000 a month, **100 a day**, sign-in mail included)
 One Next.js application on Vercel. One Supabase project for data, files, sign-in and the clock. One `reservations` table with one rule. One pricing function. One Stripe sync function. One `jobs` table with one tick. One generated content form. Stripe, Resend and Sentry are the only other services at launch.
 
 **Not verified:** Apple's script flow in practice; `proxy.ts` on Netlify; Stripe's current card-security questionnaire for hosted Checkout; the prototype on Supabase's hosted hardware; Booqable and Louez beyond their own pages.
+
+## 12. Where every finding went
+
+Added on 2026-12-31, when the four reviews were merged into the plan. Sections 1 to 11 stay as written; where they
+differ from the plan documents, the plan documents count.
+
+**Conflicts between the reviews, and the choice made**
+
+| Subject                       | The reviews said                                                                                        | Chosen                                                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Broken, lost or late gear     | the trigger refuses every overbooking, repairs too (section 2); mark C needs the fact recorded          | facts are always recorded and list the bookings they harm; only bookings, holds and lowering stock by choice are refused |
+| Hold and payment page         | hold outlives the page (section 2); close the page when the hold ends (F-04, backlog)                   | both: page 30 minutes, hold 35, cancelling closes the page first                                                         |
+| Lost payment message          | replay the event through the same handler (R-549, F-05); one function that reads the object (section 3) | the function; undelivered events only tell it what to read                                                               |
+| Money after the hold          | refund (section 2); alert staff (R-553)                                                                 | confirm if still free, else staff offer dates or a refund, because an unusual refund needs a person                      |
+| Slow bank payment             | hold up to a set time (R-553); hold until Stripe answers (section 2)                                    | until Stripe answers; the limit is on when it is offered                                                                 |
+| Repairing differences         | safe ones are repaired (operating model); report only (F-12)                                            | only Stripe state is read again; stock and bookings are shown                                                            |
+| Damage cover for long rentals | refundable charge (R-285, market 6); saved card (section 3)                                             | saved card and agreement; no refundable charge unless the owner asks                                                     |
+| Apple sign-in                 | later or never (complexity list); at launch without the key (section 4)                                 | at launch, as the owner asked; the way with a key is the fallback                                                        |
+| Quote PDF                     | PDF library (architecture); print page (section 7)                                                      | print page                                                                                                               |
+| Cash and transfers            | move R-380 to 012 (map, market); it also holds credit terms                                             | recording is R-577 at launch; terms stay in R-380                                                                        |
+| Borrowed gear                 | temporary stock (market); same engine, after launch (R-558)                                             | at launch: a borrowed quantity on one line, not counted against own stock                                                |
+| Comfort functions             | launch does not wait for them (complexity list); all of A to D is finished (`master-plan.md` 4)         | the master plan counts; they come last inside a feature, and only an approved spec may let one follow                    |
+
+**Marks A to J of `operations-map.md`**
+
+| Mark | Went to     | Mark | Went to                                               |
+| ---- | ----------- | ---- | ----------------------------------------------------- |
+| A    | R-566 (016) | F    | R-570 (016)                                           |
+| B    | R-558 (016) | G    | R-571 (019), after launch: not in a critical part     |
+| C    | R-568 (016) | H    | R-572 (007)                                           |
+| D    | R-569 (008) | I    | R-573 (022), after launch: comes with event jobs      |
+| E    | R-567 (016) | J    | R-574 (021), after launch: blocked by hand until then |
+
+**The 12 gaps of `market-review.md` section 4**
+
+| Gap                       | Went to                      | Gap                         | Went to                     |
+| ------------------------- | ---------------------------- | --------------------------- | --------------------------- |
+| 1 Borrowed gear           | R-558                        | 7 Damage waiver terms       | R-051 extended; proof R-555 |
+| 2 Accessories             | R-269 extended, home now 011 | 8 Return without a job      | R-148 extended              |
+| 3 Quotes wanting the same | R-575                        | 9 QR labels                 | R-572                       |
+| 4 Harm to next booking    | R-568                        | 10 Extending before launch  | R-057 extended              |
+| 5 Changed quote           | R-576                        | 11 Power, weight and volume | R-300 extended              |
+| 6 Deposit limits          | R-055 and R-285 rewritten    | 12 Cash, check and transfer | R-577                       |
+
+Its checkpoint "buy or build before 008" is question 3 in `master-plan.md` section 8.
+
+**The 18 proposals of `legacy-review/original-architecture.md`** keep their numbers.
+
+| Launch                                                                                                                                                                    | Later                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| R-548 (015), R-549 (018), R-550 (018), R-551 (016), R-552 (006), R-553 (012), R-554 (012), R-555 (016), R-556 (016), R-557 (018), R-558 (016, moved forward), R-561 (017) | R-559 (019), R-560 (043; to 008 if there are several places), R-562 (026), R-563 (023), R-564 (031), R-565 (027) |
+
+Its gap G-06 (setup minutes) is in R-269. Paid advertising: nothing is built, R-315 accepts the figures.
+
+**The 20 faults**
+
+| Fault | Result                                                                                                                            |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------- |
+| F-01  | R-061: a setting, recommended off for first-time renters; owner question 2 and an amendment of VII                                |
+| F-02  | R-061, `architecture.md` 4: approve first, then the payment link; owner question 2                                                |
+| F-03  | `architecture.md` 4: three separate facts; "overdue" is calculated                                                                |
+| F-04  | R-049, `architecture.md` 4: the page closes before the hold ends                                                                  |
+| F-05  | R-094, R-549: one function; amendment of VI                                                                                       |
+| F-06  | `architecture.md` 5, 009: fixed tax rate, no Stripe Tax at launch                                                                 |
+| F-07  | R-322, R-410, `architecture.md` 3. The same fault was in R-410 for rentals: "out" and "in" no longer change stock                 |
+| F-08  | `architecture.md` 3: records added; case studies and event jobs separated                                                         |
+| F-09  | `architecture.md` 1: no email check before paying                                                                                 |
+| F-10  | `architecture.md` 9, `operating-model.md` 6: one table, one tick, one route                                                       |
+| F-11  | R-550                                                                                                                             |
+| F-12  | R-549, `operating-model.md` 6                                                                                                     |
+| F-13  | `architecture.md` 7: fixed templates go out, AI text waits                                                                        |
+| F-14  | R-096, `operating-model.md` 2: one confirmation with Stripe's receipt link                                                        |
+| F-15  | `architecture.md` 8: 033                                                                                                          |
+| F-16  | R-098, `architecture.md` 5: each refund names its lines                                                                           |
+| F-17  | R-376, `architecture.md` 9: codes deleted after the job, never in the audit log. Where the key is kept is decided in the 014 plan |
+| F-18  | R-306, `core-flows.md` 1                                                                                                          |
+| F-19  | `core-flows.md` 1: until 013 a person replies                                                                                     |
+| F-20  | R-557; owner question 12                                                                                                          |
+
+"Needless complexity" there: Apple and comfort, see the conflicts above; team tools stay in their features, and an admin
+area appears only when it works (R-405); 048 and 049 got a starting condition in `backlog.md`; one approval list is R-556.
+
+**The verdicts of this review**
+
+| Verdict             | Went to                                                                                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 Booking engine    | R-163, R-049, `architecture.md` 4, 008; amendment of IV waits for the owner                                                                                     |
+| 2 Payments          | R-094, R-096, R-055, R-285, R-553, R-554, 012; amendment of VI waits                                                                                            |
+| 3 Sign-in           | R-345 (Apple, Microsoft), R-116 (earlier bookings), R-552, 006 (link and code)                                                                                  |
+| 4 Jobs              | R-548, R-550, 033 and 015; amendment of VII waits. It must also name the payment return page, which section 10 forgot                                           |
+| 5 Content           | 056: one form drawn from a schema                                                                                                                               |
+| 6 Admin             | 016: grid with date form first; print pages (`architecture.md` 8). No bought admin tool                                                                         |
+| 7 Hosting           | stays question O13 before 018; copy outside Supabase R-240, R-473; monthly updates question 14                                                                  |
+| 8 Expertise         | `master-plan.md` 4, proof 6: lawyer, accountant and insurer required; security test and screen-reader session recommended. Payments self-check: in the 018 spec |
+| Limits of the tests | 008 repeats them on its real functions, with the control without a lock                                                                                         |

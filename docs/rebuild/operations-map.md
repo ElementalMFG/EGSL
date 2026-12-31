@@ -28,23 +28,23 @@ At first the operator may be several of these people at once, so no task may dep
 | 1 Find        | search engine, social media, referral                     | page descriptions, site map      | 003, 017           |
 | 2 Look        | gear with free dates and prices; projects; services       | availability, prices             | 003, 004, 008, 009 |
 | 3 Ask or book | contact, quote or basket                                  | reference, alert, hold           | 005, 011           |
-| 4 Agree       | agreement, approval where needed, deposit or full payment | confirmation, invoice            | 010, 012, 013      |
+| 4 Agree       | agreement, approval where needed, deposit or full payment | confirmation with receipt        | 010, 012, 013      |
 | 5 Prepare     | pick list, packing, spare parts, transport, crew          | reminders, shortage warning      | 015, 016           |
 | 6 Hand out    | scan, check, photos, signature                            | status, thank-you and care notes | 016                |
 | 7 Event       | help on the day, faults, changes                          | urgent alert to the operator     | 015, 020           |
-| 8 Take back   | scan, check, clean, repair, missing parts                 | receipt, deposit release         | 016                |
+| 8 Take back   | scan, check, clean, repair, missing parts                 | receipt, release of a card hold  | 016                |
 | 9 Settle      | balance, fees, refund                                     | balance invoice, reminders       | 012                |
 | 10 Return     | thanks, review request, book again                        | one friendly email               | 014, 015, 040      |
 
 ## 3. The five ways of doing business
 
-| Way                               | Starts with            | Special points                                           | Features        |
-| --------------------------------- | ---------------------- | -------------------------------------------------------- | --------------- |
-| Rent equipment (dry hire)         | catalog                | books itself; first-time and large rentals need approval | 004, 008 to 012 |
-| Rent with crew or delivery        | catalog or quote       | transport, setup and strike times, crew, power on site   | 005, 013, 016   |
-| Produce an event                  | quote                  | plan, crew, gear list, run sheet, staged payments        | 013, 022        |
-| Domes, stages, art, installations | quote                  | site visit, design approval, permits, safety, warranty   | 013, 036        |
-| Sell equipment                    | quote; cart in stage F | condition, ownership, delivery, returns                  | 013, 034, 035   |
+| Way                               | Starts with            | Special points                                            | Features        |
+| --------------------------------- | ---------------------- | --------------------------------------------------------- | --------------- |
+| Rent equipment (dry hire)         | catalog                | books itself; orders above a set amount wait for approval | 004, 008 to 012 |
+| Rent with crew or delivery        | catalog or quote       | transport, setup and strike times, crew, power on site    | 005, 013, 016   |
+| Produce an event                  | quote                  | plan, crew, gear list, run sheet, staged payments         | 013, 022        |
+| Domes, stages, art, installations | quote                  | site visit, design approval, permits, safety, warranty    | 013, 036        |
+| Sell equipment                    | quote; cart in stage F | condition, ownership, delivery, returns                   | 013, 034, 035   |
 
 All five use the same customers, calendar, stock, prices, payments and messages. That is what keeps it one simple
 system: gear on an event job cannot be booked twice by a web customer.
@@ -63,51 +63,51 @@ system: gear on an event job cannot be booked twice by a web customer.
 
 ## 5. When things do not go to plan
 
-| Situation                                | What the platform does                                                    | Covered by                  |
-| ---------------------------------------- | ------------------------------------------------------------------------- | --------------------------- |
-| two people want the last item            | first valid hold wins; the other gets the next dates or a similar item    | 008, 011                    |
-| paid, but Stripe's message is lost       | the hourly comparison finds and repairs it                                | 012                         |
-| customer changes dates or items          | new check and price, difference paid or refunded                          | 016 (staff), 020 (customer) |
-| customer cancels                         | the policy sets the refund, the gear is free again                        | 012                         |
-| gear comes back late and is booked next  | early warning, list of affected bookings, substitutes                     | 016, **new C**              |
-| gear breaks before or at handover        | swap for a free unit in one step; else similar item or refund             | **new C**                   |
-| gear fails during the event              | "I need help now" reaches the operator; swap or credit                    | 020                         |
-| something is missing, dirty, damaged     | proposed fee with photos, operator decides                                | 016                         |
-| card declined for the balance or a fee   | payment link, reminders, note on the customer                             | 012, 015                    |
-| card dispute                             | evidence from agreement, photos and messages is collected                 | 012, 044                    |
-| **not collected**                        | reminder, call, then the owner's rule: keep, charge part, release         | **new A**                   |
-| **never returned**                       | rising reminders, case file with agreement and photos, blocked customer   | **new E**                   |
-| **company does not own enough**          | borrow from a partner, with cost, return date and margin                  | **new B**                   |
-| **closed days, holiday, illness**        | no pickups offered, customers told, automatic reply                       | **new D**                   |
-| **bad weather or event called off**      | one press moves or cancels the job by the owner's rule and tells everyone | **new F**                   |
-| **customer pays in cash or by transfer** | recorded in Stripe as paid outside, so figures stay complete              | R-380, **needed at launch** |
-| same customer twice                      | accounts joined, history kept                                             | **new G**                   |
-| suspicious booking                       | Stripe's fraud check, approval for new and large rentals                  | 010, 012                    |
-| internet or a service is down            | bookings are kept, messages go out later, health page says so             | 015, 018                    |
-| operator leaves or loses the phone       | second admin, recovery codes, remote sign-out                             | 006, 019                    |
+| Situation                               | What the platform does                                                    | Covered by                  |
+| --------------------------------------- | ------------------------------------------------------------------------- | --------------------------- |
+| two people want the last item           | first valid hold wins; the other gets the next dates or a similar item    | 008, 011                    |
+| paid, but Stripe's message is lost      | the return page or the hourly check reads the payment from Stripe         | 012 (R-094, R-549)          |
+| paid after the hold ended               | confirmed if still free; else other dates or a refund                     | 012 (R-553)                 |
+| customer changes dates or items         | new check and price, difference paid or refunded                          | 016 (staff), 020 (customer) |
+| customer cancels                        | the policy sets the refund, the gear is free again                        | 012                         |
+| gear comes back late and is booked next | early warning, list of affected bookings, substitutes                     | 016 (R-568)                 |
+| gear breaks before or at handover       | swap for a free unit in one step; else similar item or refund             | 016 (R-568)                 |
+| gear fails during the event             | "I need help now" reaches the operator; swap or credit                    | 020                         |
+| something is missing, dirty, damaged    | proposed fee with photos, operator decides                                | 016                         |
+| card declined for the balance or a fee  | payment link, reminders, note on the customer                             | 012 (R-554), 015            |
+| card dispute                            | evidence from agreement, photos and messages is collected                 | 012, 044                    |
+| not collected                           | reminder, call, then the owner's rule: keep, charge part, release         | 016 (R-566)                 |
+| never returned                          | rising reminders, case file with agreement and photos, blocked customer   | 016 (R-567)                 |
+| company does not own enough             | borrow from a partner, with cost, return date and margin                  | 008, 013, 016 (R-558)       |
+| closed days, holiday, illness           | no pickups offered, customers told, automatic reply                       | 008 (R-569)                 |
+| bad weather or event called off         | one press moves or cancels the job by the owner's rule and tells everyone | 016 (R-570)                 |
+| customer pays in cash or by transfer    | recorded in Stripe as paid outside, so figures stay complete              | 012 (R-577)                 |
+| same customer twice                     | same verified email joins by itself; other records by hand after launch   | 011, 019 (R-571)            |
+| suspicious booking                      | Stripe's fraud check, approval above a set amount                         | 010, 012                    |
+| internet or a service is down           | bookings are kept, messages go out later, health page says so             | 015, 018                    |
+| operator leaves or loses the phone      | second authenticator app, tested way back, second admin                   | 006 (R-552)                 |
 
 ## 6. New requirements this map found
 
-They get their R-ids together with the results of the reviews now running.
+The wording is in `requirements-register.md`; the feature is in `backlog.md`.
 
-| Mark | Requirement                                                                                                                                                                                            | Feature | Owner's rule needed               |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- | --------------------------------- |
-| A    | **Not collected.** A booking not picked up is marked after a set time, the customer is contacted, and the operator releases the gear and charges or refunds by rule.                                   | 016     | how long to wait, what is charged |
-| B    | **Borrowed gear.** The operator adds gear from a partner to a quote or booking with supplier, cost, dates and state (asked, confirmed, received, returned). The customer sees only the item and price. | 013     | which partners, usual margin      |
-| C    | **Swap and knock-on warning.** A unit can be swapped for another free one at any time before return. A late, broken or missing unit shows every later booking it endangers.                            | 016     | —                                 |
-| D    | **Closed days.** The operator sets holidays and absences once; pickup times, reply promises and reminders follow.                                                                                      | 008     | opening hours                     |
-| E    | **Not returned.** A rental far past its end becomes a case with rising reminders, collected evidence and a blocked account.                                                                            | 016     | when it becomes a case            |
-| F    | **Event moved or called off.** A whole booking or job is moved or cancelled in one action, with new availability, money by rule and messages to everyone involved.                                     | 016     | postponement and weather rule     |
-| G    | **Join customers.** Two records of one person or company are joined, with history, and this can be undone for 30 days.                                                                                 | 016     | —                                 |
-| H    | **Labels.** The platform prints QR labels for units, cases and cables, one by one or as a sheet.                                                                                                       | 007     | label size                        |
-| I    | **Crew hours.** Crew enter hours and expenses per job on a phone; they appear in the job's cost and as an export for pay.                                                                              | 022     | pay rules                         |
-| J    | **Safety inspection dates.** Gear that needs regular inspection has a due date and proof, and cannot be booked past it.                                                                                | 021     | which gear, how often             |
+| Mark | Requirement                                  | R-id  | Feature       | Launch | Owner's rule needed               |
+| ---- | -------------------------------------------- | ----- | ------------- | ------ | --------------------------------- |
+| A    | Not collected                                | R-566 | 016           | yes    | how long to wait, what is charged |
+| B    | Borrowed gear, simplest form                 | R-558 | 008, 013, 016 | yes    | how often, from whom              |
+| C    | Swap a unit; later bookings that are at risk | R-568 | 016           | yes    | —                                 |
+| D    | Closed days                                  | R-569 | 008           | yes    | opening hours, closed days        |
+| E    | Not returned                                 | R-567 | 016           | yes    | when it becomes a case            |
+| F    | Event moved or called off                    | R-570 | 016           | yes    | postponement and weather rule     |
+| G    | Join customers                               | R-571 | 019           | no     | —                                 |
+| H    | Labels                                       | R-572 | 007           | yes    | label size                        |
+| I    | Crew hours                                   | R-573 | 022           | no     | pay rules                         |
+| J    | Safety inspection dates                      | R-574 | 021           | no     | which gear, how often             |
 
-R-380 (cash, check and transfer) moves from stage F to 012, because it can happen on the first day.
+Recording cash, cheques and transfers is R-577 in 012, because it can happen on the first day. Terms and purchase orders
+stay in R-380 (stage F).
 
-**Questions for the owner:** Is gear borrowed from partners often? Are cash or transfers accepted? Are there company
-vehicles and a delivery area? Who helps on event days? Is there one pickup place? Which days is it closed? These
-are asked in one list before the booking features are specified.
+The questions for the owner are in `master-plan.md` section 8, in one list.
 
 ## 7. What each person should feel
 
