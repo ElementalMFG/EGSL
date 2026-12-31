@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
@@ -283,17 +285,19 @@ describe('the committed review file', () => {
     expect(rows).toHaveLength(94)
   })
 
+  // Written to a temporary folder: the committed file is never touched, even if this run is cut short.
   it('is what build-review.ts writes, byte for byte', () => {
-    const committed = existsSync(REVIEW) ? readFileSync(REVIEW) : null
+    const folder = mkdtempSync(join(tmpdir(), 'review-file-'))
     try {
-      // Removed first, so that a script which writes nothing cannot pass.
-      rmSync(REVIEW, { force: true })
-      execFileSync(process.execPath, ['scripts/inventory/build-review.ts'], { cwd: ROOT, stdio: 'pipe' })
+      const output = join(folder, 'review.csv')
+      execFileSync(process.execPath, ['scripts/inventory/build-review.ts', '--output', output], {
+        cwd: ROOT,
+        stdio: 'pipe',
+      })
 
-      expect(readFileSync(REVIEW, 'utf8')).toBe(committed?.toString('utf8'))
+      expect(readFileSync(output, 'utf8')).toBe(readFileSync(REVIEW, 'utf8'))
     } finally {
-      // The test must not change the working tree, whatever the script did.
-      if (committed) writeFileSync(REVIEW, committed)
+      rmSync(folder, { recursive: true, force: true })
     }
   }, 30_000)
 })

@@ -1,7 +1,8 @@
-// `npm run inventory:review [-- <workbook.xlsx>]`: writes data/inventory/review.csv for the owner to
-// correct.
+// `npm run inventory:review [-- <workbook.xlsx>] [--output <file.csv>]`: writes the review file for the
+// owner to correct, by default data/inventory/review.csv.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
 
 import { COLUMNS, formatCsv } from './csv.ts'
 import { parseInventory } from './parse.ts'
@@ -9,14 +10,19 @@ import { readSheet } from './xlsx.ts'
 
 const inRepo = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url))
 
-const source = process.argv[2] ?? inRepo('data/inventory/source/eg-2025-inventory.xlsx')
+let source = inRepo('data/inventory/source/eg-2025-inventory.xlsx')
 
 try {
+  const { values, positionals } = parseArgs({
+    options: { output: { type: 'string' } },
+    allowPositionals: true,
+  })
+  source = positionals[0] ?? source
   const { rows, embeddedHeadings } = parseInventory(readSheet(readFileSync(source)))
   if (rows.length === 0) throw new Error('the sheet has no items')
 
   writeFileSync(
-    inRepo('data/inventory/review.csv'),
+    values.output ?? inRepo('data/inventory/review.csv'),
     formatCsv([COLUMNS, ...rows.map((row) => COLUMNS.map((column) => row[column]))]),
   )
 
