@@ -8,6 +8,7 @@ function Tabs({ className, orientation = 'horizontal', ...props }: TabsPrimitive
   return (
     <TabsPrimitive.Root
       data-slot="tabs"
+      orientation={orientation}
       data-orientation={orientation}
       className={cn('group/tabs flex gap-4 data-horizontal:flex-col', className)}
       {...props}
@@ -21,7 +22,7 @@ const tabsListVariants = cva(
     variants: {
       variant: {
         default: 'rounded-xl border bg-card p-1',
-        line: 'border-b',
+        line: 'border-b group-data-vertical/tabs:border-b-0 group-data-vertical/tabs:border-l',
       },
     },
     defaultVariants: {

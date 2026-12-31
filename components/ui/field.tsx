@@ -200,10 +200,10 @@ function FieldError({
     <div
       role="alert"
       data-slot="field-error"
-      className={cn('text-destructive flex items-start gap-1.5 text-sm font-medium', className)}
+      className={cn('text-destructive flex items-start gap-1.5 text-base font-medium', className)}
       {...props}
     >
-      <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <CircleAlertIcon aria-hidden="true" className="mt-1 size-4 shrink-0" />
       <div>{content}</div>
     </div>
   )

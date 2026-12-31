@@ -51,7 +51,7 @@ function NavigationMenuItem({
 }
 
 const navigationMenuTriggerStyle = cva(
-  'group/navigation-menu-trigger relative inline-flex h-11 w-max items-center justify-center gap-1 rounded-lg px-3 text-base font-medium hover:bg-muted data-popup-open:bg-muted data-disabled:cursor-not-allowed data-disabled:text-muted-foreground data-disabled:[&>svg]:hidden data-active:no-underline data-active:after:opacity-100 data-active:text-brand after:inset-x-3 after:bottom-1 after:border-b-2 after:pointer-events-none after:absolute after:border-brand after:opacity-0 after:transition-opacity after:duration-fast',
+  'group/navigation-menu-trigger relative inline-flex h-11 w-max items-center justify-center gap-1 rounded-lg px-3 text-base font-medium not-data-disabled:hover:bg-muted data-popup-open:bg-muted data-disabled:cursor-not-allowed data-disabled:text-muted-foreground data-disabled:[&>svg]:hidden data-active:no-underline data-active:after:opacity-100 data-active:text-brand after:inset-x-3 after:bottom-1 after:border-b-2 after:pointer-events-none after:absolute after:border-brand after:opacity-0 after:transition-opacity after:duration-fast',
 )
 
 function NavigationMenuTrigger({ className, children, ...props }: NavigationMenuPrimitive.Trigger.Props) {

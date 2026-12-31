@@ -130,7 +130,7 @@ export function FieldSamples() {
 /** Checkboxes, radio buttons and choice cards. */
 export function ChoiceSamples() {
   return (
-    <div className="grid gap-10 md:grid-cols-3">
+    <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
       <FieldSet>
         <FieldLegend>Checkboxes</FieldLegend>
         <Field orientation="horizontal">
@@ -174,6 +174,19 @@ export function ChoiceSamples() {
             <FieldLabel htmlFor="radio-off">Disabled</FieldLabel>
           </Field>
         </RadioGroup>
+      </FieldSet>
+
+      <FieldSet>
+        <FieldLegend id="radio-invalid-legend">Radio buttons with an error</FieldLegend>
+        <RadioGroup aria-labelledby="radio-invalid-legend" aria-describedby="radio-invalid-error">
+          {['First', 'Second'].map((name) => (
+            <Field key={name} orientation="horizontal" data-invalid>
+              <RadioGroupItem id={`radio-invalid-${name}`} value={name} aria-invalid />
+              <FieldLabel htmlFor={`radio-invalid-${name}`}>{name} sample</FieldLabel>
+            </Field>
+          ))}
+        </RadioGroup>
+        <FieldError id="radio-invalid-error">Choose one of the two.</FieldError>
       </FieldSet>
 
       <FieldSet>

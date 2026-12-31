@@ -288,6 +288,33 @@ export default function DesignPage() {
                 <ToggleGroupItem value="c">Three</ToggleGroupItem>
               </ToggleGroup>
             </Sample>
+            <Sample title="Vertical tabs">
+              <Tabs defaultValue="First" orientation="vertical">
+                <TabsList variant="line" aria-label="Sample vertical tabs">
+                  {TABS.map((tab) => (
+                    <TabsTrigger key={tab} value={tab}>
+                      {tab}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+                {TABS.map((tab) => (
+                  <TabsContent key={tab} value={tab}>
+                    {tab} sample panel.
+                  </TabsContent>
+                ))}
+              </Tabs>
+            </Sample>
+            <Sample title="Vertical toggles">
+              <ToggleGroup
+                variant="outline"
+                orientation="vertical"
+                defaultValue={['top']}
+                aria-label="Sample vertical toggles"
+              >
+                <ToggleGroupItem value="top">Top</ToggleGroupItem>
+                <ToggleGroupItem value="bottom">Bottom</ToggleGroupItem>
+              </ToggleGroup>
+            </Sample>
           </div>
         </Section>
 
