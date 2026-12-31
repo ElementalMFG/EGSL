@@ -1,5 +1,5 @@
 import { ESLint } from 'eslint'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 import { ROOT } from './css'
 
@@ -14,6 +14,9 @@ async function lint(code: string, filePath: string) {
   expect(messages.filter((message) => message.fatal)).toEqual([])
   return messages.filter((message) => message.ruleId === 'no-restricted-syntax')
 }
+
+// The first run loads ESLint and its rules, which takes seconds on a busy machine.
+beforeAll(() => lint('', FOLDERS[0]!), 60_000)
 
 const string = (text: string) => `export const value = '${text}'\n`
 const template = (text: string) => `export const value = (extra: string) => \`p-2 \${extra} ${text}\`\n`
