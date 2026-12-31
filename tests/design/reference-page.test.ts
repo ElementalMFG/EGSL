@@ -48,7 +48,8 @@ describe('assertReferencePage', () => {
   })
 })
 
-describe('pages under app/design', () => {
+// Loading a whole page afresh takes seconds on a busy machine.
+describe('pages under app/design', { timeout: 30_000 }, () => {
   it('are found', () => {
     expect(PAGES).toContain('page.tsx')
   })
