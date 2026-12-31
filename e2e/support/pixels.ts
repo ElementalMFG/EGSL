@@ -19,13 +19,23 @@ export async function coloursAt(page: Page, picture: Buffer, places: [number, nu
   )
 }
 
-/**
- * The brightest colour of a picture. With `letters`, a picture of the same letters alone on black: only
- * the pixels that touch a letter on the outside.
- */
-export async function brightest(page: Page, picture: Buffer, letters?: Buffer): Promise<Rgb> {
-  const found = await page.evaluate(
-    async ([picture, letters]) => {
+/** How far outside a letter its contrast still counts, in CSS pixels: contracts/design-tokens.md. */
+const BESIDE = 2
+
+interface Scan {
+  /** The brightest colour, and where it is. */
+  brightest: { colour: Rgb; at: [number, number] } | null
+  /** Where a letter stands out least from what is beside it. */
+  faintest: { contrast: number; letter: Rgb; beside: Rgb; at: [number, number] } | null
+  /** The colours of the letters, from left to right. */
+  ink: Rgb[]
+}
+
+/** Reads a picture pixel by pixel. With `letters`, only the pixels up to BESIDE outside a letter. */
+async function scan(page: Page, picture: Buffer, letters?: Buffer): Promise<Scan> {
+  return page.evaluate(
+    async ({ picture, letters, reach }) => {
+      type Colour = [number, number, number]
       const read = async (data: string) => {
         const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob())
         const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')
@@ -33,35 +43,83 @@ export async function brightest(page: Page, picture: Buffer, letters?: Buffer): 
         canvas.drawImage(image, 0, 0)
         return canvas.getImageData(0, 0, image.width, image.height)
       }
-      const { data, width, height } = await read(picture!)
-      const mask = letters ? (await read(letters)).data : null
+      const { data, width, height } = await read(picture)
+      const mask = letters ? await read(letters) : null
+      if (mask && (mask.width !== width || mask.height !== height)) throw new Error('two sizes of picture')
+
       const linear = Array.from({ length: 256 }, (_, i) =>
         i / 255 <= 0.04045 ? i / 255 / 12.92 : ((i / 255 + 0.055) / 1.055) ** 2.4,
       )
+      const colourAt = (i: number): Colour => [data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!]
+      const lightAt = (i: number) =>
+        0.2126 * linear[data[i * 4]!]! +
+        0.7152 * linear[data[i * 4 + 1]!]! +
+        0.0722 * linear[data[i * 4 + 2]!]!
+      /** How much of a pixel a letter covers: 0 to 255. */
+      const cover = (i: number) => (mask ? Math.max(...mask.data.subarray(i * 4, i * 4 + 3)) : 0)
+      const places = (radius: number) => {
+        const found: { x: number; y: number; far: number }[] = []
+        for (let y = -radius; y <= radius; y++)
+          for (let x = -radius; x <= radius; x++) found.push({ x, y, far: Math.hypot(x, y) })
+        return found.filter(({ far }) => far > 0 && far <= radius).sort((a, b) => a.far - b.far)
+      }
+      const near = places(reach)
+      // The edge of a letter is half see-through, so its own colour is a little further in.
+      const inside = places(reach + 6)
+      const around = (x: number, y: number, steps: typeof near, wanted: (i: number) => boolean) => {
+        for (const step of steps) {
+          const [there, down] = [x + step.x, y + step.y]
+          if (there < 0 || down < 0 || there >= width || down >= height) continue
+          if (wanted(down * width + there)) return down * width + there
+        }
+        return null
+      }
+
+      let brightest: { colour: Colour; at: [number, number] } | null = null
+      let faintest: { contrast: number; letter: Colour; beside: Colour; at: [number, number] } | null = null
       let best = -1
-      let colour: [number, number, number] | null = null
-      for (let y = 1; y < height - 1; y++) {
-        for (let x = 1; x < width - 1; x++) {
-          const at = (y * width + x) * 4
-          const inked = (i: number) => mask !== null && mask[i]! + mask[i + 1]! + mask[i + 2]! > 0
+      const columns: (Colour | undefined)[] = []
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const i = y * width + x
           if (mask) {
-            const touches = [at - 4, at + 4, at - width * 4, at + width * 4].some(inked)
-            if (inked(at) || !touches) continue
+            if (cover(i) === 255) columns[x] ??= colourAt(i)
+            if (cover(i) > 0 || around(x, y, near, (at) => cover(at) > 0) === null) continue
+            const letter = around(x, y, inside, (at) => cover(at) === 255)
+            if (letter !== null) {
+              const [dark, light] = [lightAt(i), lightAt(letter)].sort((a, b) => a - b)
+              const contrast = (light! + 0.05) / (dark! + 0.05)
+              if (!faintest || contrast < faintest.contrast)
+                faintest = { contrast, letter: colourAt(letter), beside: colourAt(i), at: [x, y] }
+            }
           }
-          const light =
-            0.2126 * linear[data[at]!]! + 0.7152 * linear[data[at + 1]!]! + 0.0722 * linear[data[at + 2]!]!
-          if (light > best) {
-            best = light
-            colour = [data[at]!, data[at + 1]!, data[at + 2]!]
+          if (lightAt(i) > best) {
+            best = lightAt(i)
+            brightest = { colour: colourAt(i), at: [x, y] }
           }
         }
       }
-      return colour
+      return { brightest, faintest, ink: columns.filter((colour) => colour !== undefined) }
     },
-    [picture.toString('base64'), letters?.toString('base64')],
+    { picture: picture.toString('base64'), letters: letters?.toString('base64'), reach: BESIDE },
   )
+}
+
+/**
+ * The brightest colour of a picture. With `letters`, a picture of the same letters alone, white on black:
+ * only the pixels up to 2 outside a letter.
+ */
+export async function brightest(page: Page, picture: Buffer, letters?: Buffer): Promise<Rgb> {
+  const { brightest: found } = await scan(page, picture, letters)
   if (!found) throw new Error('there is nothing to measure in the picture')
-  return found
+  return found.colour
+}
+
+/** The letters of a picture: where they stand out least from the pixels beside them, and their colours. */
+export async function lettering(page: Page, picture: Buffer, letters: Buffer) {
+  const { faintest, ink } = await scan(page, picture, letters)
+  if (!faintest || ink.length === 0) throw new Error('there are no letters in the picture')
+  return { faintest, first: ink[0]!, last: ink.at(-1)! }
 }
 
 /** A page of our own with the site's style sheet, for classes that no page uses yet. */
