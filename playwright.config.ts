@@ -4,7 +4,7 @@ const PORT = 3100
 const SETTINGS_PORT = 3199
 
 // Firefox and WebKit run the journeys only (specs/002 research R10).
-const JOURNEYS = /\/(shell|keyboard|errors)\.spec\.ts$/
+const JOURNEYS = /\/(shell|home|keyboard|errors)\.spec\.ts$/
 // Changes the settings every page shows, so it runs alone, after all the other projects.
 const SETTINGS_CHANGE = /\/settings-change\.spec\.ts$/
 

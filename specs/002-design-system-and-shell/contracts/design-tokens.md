@@ -48,7 +48,7 @@ Removed: `brand-deep`, `primary-from`, `primary-to`, `heading-from`, `heading-to
 - **Controls:** `input`, `ring` and `neon-pink` are at least 3:1 on the same four.
 - **Text on a gradient:** `primary-foreground` is at least 4.5:1 on both ends of all three (lowest: 4.96:1 on purple).
 - **Gradient as text:** both ends are at least 3:1 on the four surfaces (lowest: purple on `glow`, 3.35:1). Allowed
-  only on headings of 24 pixels or more.
+  only on large text by the WCAG meaning: 24 pixels or more, or bold (700 or more) from 18.66 pixels.
 - **Haze:** `glow` is at least as bright as the three glows added at full strength (calculated from the colours and
   10%). So the haze is painted once per page, and a tinted panel stands on `card`, not on the haze.
 - **Glow behind gradient letters:** green light directly behind a letter leaves the cyan end at 3:1 only up to 39%

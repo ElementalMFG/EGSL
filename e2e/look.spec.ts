@@ -147,17 +147,18 @@ test.describe('typefaces and colours', () => {
       expect(blue).toEqual([])
     })
 
-    test(`${path} has gradient letters only at 24 pixels or more`, async ({ page }) => {
+    test(`${path} has gradient letters only on large text`, async ({ page }) => {
       await open(page, path)
       const letters = await page.evaluate(() =>
         [...document.querySelectorAll('body *')]
           .filter((element) => element.checkVisibility() && element.textContent.trim())
           .filter((element) => getComputedStyle(element).backgroundClip === 'text')
-          .map((element) => ({
-            text: element.textContent.trim().slice(0, 40),
-            image: getComputedStyle(element).backgroundImage,
-            large: Number.parseFloat(getComputedStyle(element).fontSize) >= 24,
-          })),
+          .map((element) => {
+            const { backgroundImage: image, fontSize, fontWeight } = getComputedStyle(element)
+            // Large text by WCAG: 18 points, or 14 points when bold.
+            const large = Number.parseFloat(fontSize) >= (Number(fontWeight) >= 700 ? 18.66 : 24)
+            return { text: element.textContent.trim().slice(0, 40), image, large }
+          }),
       )
       expect(letters.filter(({ large }) => !large)).toEqual([])
       const ends = Object.values(GRADIENTS).map((pair) => pair.map(token))
