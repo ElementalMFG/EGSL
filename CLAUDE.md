@@ -114,6 +114,8 @@ Small changes that alter no acceptance criterion skip Spec Kit: copy, typos, dep
 - **Look.** The old app's neon colours, layout and motion (`docs/rebuild/design-guide.md`), with a subtle 3D sparkle
   on the home page and no stage or beams. A design idea that is in neither the old app nor an approved spec is a
   question for the owner first.
+- **Essentials first.** Only stages A to D are specified and built before launch; everything else waits
+  (`docs/rebuild/master-plan.md` section 4).
 - **Simple and self-run.** Build every feature the simplest reliable way, so one person can run the business from
   admin without a developer (`docs/rebuild/operating-model.md`).
 - **Prices.** Prices may be public, and sheet prices are per day.

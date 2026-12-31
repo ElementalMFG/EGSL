@@ -103,6 +103,27 @@ parts, such as AI video, wait. So:
 6. Outside checks are done: lawyer for the agreement and privacy text, accountant for tax, a security check.
 7. The owner says yes.
 
+**Moved forward, because a critical part needs it.** Found by `operations-map.md`, `market-review.md` and
+`legacy-review/original-architecture.md`. R-ids and exact wording follow in one design update.
+
+| Needed for launch                                                                       | Feature            |
+| --------------------------------------------------------------------------------------- | ------------------ |
+| cash, check and transfer recorded (R-380)                                               | 012                |
+| borrowed gear on a quote or booking, simplest form                                      | 008, 013           |
+| accessories that are added and reserved with an item (R-269)                            | 007, 008, 011      |
+| hold gear for a quote; warning when two open quotes want the same                       | 013                |
+| a changed quote needs a new acceptance                                                  | 013                |
+| swap a unit; list of later bookings that a late or broken unit endangers                | 016                |
+| not collected, never returned, event moved or called off                                | 016                |
+| closed days                                                                             | 008                |
+| printed QR labels, and return by scanning alone                                         | 007, 016           |
+| slow, late and refused payments                                                         | 012                |
+| approvals that remind and lapse; proof of insurance where an item needs it              | 010, 016           |
+| way back for a locked-out admin                                                         | 006                |
+| timed jobs, comparison checks, health page, outside alarm, daily summary, limit of loss | 012, 015, 016, 018 |
+
+Nothing set aside is deleted. Until stage F, equipment is sold and events are planned through quotes.
+
 ## 5. What happens to the work already done
 
 | Work                                                                                         | Result                        |
