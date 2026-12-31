@@ -75,7 +75,7 @@ This is the plan for two things that have to fit together:
    - Prices: computed on the server.
 3. **Use Claude Code's native features first.** Hooks, subagents, skills, built-in worktrees, the GitHub Action and MCP. Third-party pieces need a reason to be there.
 4. **One methodology per layer.** Spec Kit for specification, Superpowers for execution, joined by one small owned bridge (ADR 0002).
-5. **Autonomy goes up, review stays human.** Agents plan, code, test, open PRs and fix CI. The owner merges to `main` and approves prod deploys, live keys and DNS.
+5. **Autonomy goes up, production stays human.** Agents plan, code, test, open PRs, fix CI and merge under constitution XI. The owner approves specs, prod deploys and migrations, live keys and DNS.
 6. **The repo is the memory, and CI is the only status.** No status docs that claim completeness.
 7. **Business facts come from the owner, never from the model.** No invented phone numbers, prices, policies or certifications. Anything not yet supplied renders as a visible `TODO(owner)` that fails the launch checklist.
 8. **Respect the workstation's design.** The project's `.claude/` holds content rules only (§4.0).
@@ -262,7 +262,7 @@ Path limits are enforced by a `hooks: PreToolUse` block inside each agent file. 
   - Actions minutes on standard runners are free.
   - Never echo env values in logs.
 - Dependabot (built into GitHub) opens grouped weekly PRs after a release cooldown. **TypeScript is pinned** (§5.1). Superseded Renovate; see ADR 0003.
-- Branch protection on `main`: PR required, the four CI checks required (strict), applies to admins, linear history, no force-push or deletion. No approval count, because GitHub doesn't let owners approve their own PRs; the owner merges.
+- Branch protection on `main`: PR required, the four CI checks required (strict), applies to admins, linear history, no force-push or deletion. No approval count, because GitHub doesn't let owners approve their own PRs; merges follow constitution XI.
 
 ---
 
