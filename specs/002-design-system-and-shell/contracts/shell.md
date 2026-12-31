@@ -11,9 +11,16 @@ What later features may rely on. Changed on 2026-12-31 to the original look (dec
 | Sign-in frame | `components/shell/auth-frame.tsx`  | `<AuthFrame title description>`: a centred card, used inside the public frame.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Admin frame   | `components/shell/admin-frame.tsx` | `<AdminFrame title nav actions?>`: plain black, no haze; one side menu, folded behind a button below 1024 px, and a link back to the site.                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
+**For 006 and 011, which fill the places:**
+
+- What does not fit the row is drawn in the phone menu instead: the basket below 390 pixels, the account below 1024.
+- A link in the phone menu closes it. A button does not: a drawer or menu opened from there closes the phone menu itself.
+- Account buttons may wrap, so that the row holds at 1280 with wider text spacing.
+- Without scripts the phone menu does not open. Give the footer a plain link to the basket and to the account page.
+
 ## Building blocks
 
-- From shadcn, in `components/ui/`: accordion, alert, badge, button, card, checkbox, dialog, empty, field, input, label, navigation-menu, radio-group, select, separator, sheet, skeleton, table, tabs, textarea, toast, toggle-group.
+- From shadcn, in `components/ui/`: accordion, alert, badge, button, card, checkbox, dialog, empty, field, input, label, navigation-menu, radio-group, select, separator, sheet, skeleton, table, tabs, textarea, toast, toggle-group, tooltip.
 - Ours, in `components/blocks/`: `ContactBand`, `EquipmentTypeBadge`, `FilterPanel`, `ImageWithFallback`, `Logo` (tile and name), `Notice` (success, warning, error, info), `OwnerTodo`, `SectionBoundary`, `SectionHeading`, `StatTile`, `StepIndicator`, `ResponsiveTable`.
 - Effects, in `components/effects/`:
   - `<SparkleScene />` fills its nearest positioned parent, behind the text. It draws while `data-effects` is `playing`, and never loads its canvas under reduced motion.
