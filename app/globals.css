@@ -342,6 +342,12 @@
   }
 }
 
+/* A notice in the colour of its kind: --tone is one of the status colours. */
+@utility notice-tone {
+  border-color: color-mix(in srgb, var(--tone) 30%, var(--border));
+  background-color: color-mix(in srgb, var(--tone) 8%, var(--card));
+}
+
 /* The front edge of the stage: a line of light above the footer, and its spill below. */
 @utility footer-light {
   position: relative;

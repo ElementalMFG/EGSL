@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import {
   ArrowRightIcon,
   AudioLinesIcon,
+  BoxIcon,
+  CalendarIcon,
   CircleAlertIcon,
   InfoIcon,
   LightbulbIcon,
@@ -10,6 +12,17 @@ import {
   SearchXIcon,
   SlidersHorizontalIcon,
 } from 'lucide-react'
+import Link from 'next/link'
+import { ContactBand } from '@/components/blocks/contact-band'
+import { EquipmentTypeBadge } from '@/components/blocks/equipment-type-badge'
+import { FilterPanel } from '@/components/blocks/filter-panel'
+import { ImageWithFallback } from '@/components/blocks/image-with-fallback'
+import { Notice } from '@/components/blocks/notice'
+import { OwnerTodo } from '@/components/blocks/owner-todo'
+import { ResponsiveTable } from '@/components/blocks/responsive-table'
+import { SectionHeading } from '@/components/blocks/section-heading'
+import { StatTile } from '@/components/blocks/stat-tile'
+import { StepIndicator } from '@/components/blocks/step-indicator'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -34,7 +47,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
   NavigationMenu,
@@ -68,8 +81,11 @@ import {
 } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { EQUIPMENT_TYPES, type EquipmentType } from '@/lib/design/equipment-type'
 import { assertReferencePage } from '@/lib/design/reference-page'
+import type { PublicSettings } from '@/lib/settings/public-settings'
 import { ChoiceSamples, FieldSamples } from './form-samples'
+import { ColourSamples, TextSamples } from './look-samples'
 import { ToastSamples } from './toast-samples'
 
 function Section({
@@ -81,14 +97,11 @@ function Section({
   id: string
   title: string
   intro: string
-  children: ReactNode
+  children?: ReactNode
 }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-8 border-t py-14">
-      <div className="flex flex-col gap-2">
-        <h2 id={id}>{title}</h2>
-        <p className="text-muted-foreground max-w-prose">{intro}</p>
-      </div>
+      <SectionHeading id={id} title={title} description={intro} />
       {children}
     </section>
   )
@@ -119,6 +132,61 @@ const ROWS = [
   { name: 'Sample row three', state: 'Ready', note: 'One more short note' },
 ]
 
+const TYPES = Object.keys(EQUIPMENT_TYPES) as EquipmentType[]
+
+const STEPS = ['First step', 'Second step', 'Third step', 'Last step']
+
+const COLUMNS = [
+  { key: 'name', label: 'Name' },
+  { key: 'type', label: 'Type' },
+  { key: 'state', label: 'State' },
+  { key: 'note', label: 'Note' },
+]
+
+const EQUIPMENT_ROWS = [
+  {
+    id: 'one',
+    name: 'Sample item one',
+    type: <EquipmentTypeBadge type="audio" />,
+    state: 'Ready',
+    note: 'A short note',
+  },
+  {
+    id: 'two',
+    name: 'Sample item two',
+    type: <EquipmentTypeBadge type="lighting" />,
+    state: 'Waiting',
+    note: 'A longer note, which runs over more than one line on a phone',
+  },
+  {
+    id: 'three',
+    name: 'Sample item three',
+    type: <EquipmentTypeBadge type="staging" />,
+    state: 'Ready',
+    note: 'One more short note',
+  },
+]
+
+const WIDE_COLUMNS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh'].map((name) => ({
+  key: name,
+  label: `${name} column`,
+}))
+
+const WIDE_ROWS = ['one', 'two'].map((id) => ({
+  id,
+  ...Object.fromEntries(WIDE_COLUMNS.map(({ key }) => [key, `Sample ${id}`])),
+}))
+
+// No phone number: the owner has not given one, and samples do not invent any.
+const SAMPLE_SETTINGS: PublicSettings = {
+  name: 'Sample name',
+  tagline: 'Sample tagline',
+  phone: null,
+  email: null,
+  facebook: null,
+  instagram: null,
+}
+
 export default function DesignPage() {
   assertReferencePage()
 
@@ -143,7 +211,30 @@ export default function DesignPage() {
         </header>
       </div>
 
-      <div className="mx-auto max-w-6xl px-4 pb-20 md:px-8">
+      <div className="mx-auto max-w-6xl px-4 md:px-8">
+        <Section id="colours" title="Colours" intro="The named set. Nothing on the site uses another colour.">
+          <ColourSamples />
+        </Section>
+
+        <Section id="text" title="Text styles" intro="Two typefaces: one for headings, one for all the rest.">
+          <TextSamples />
+        </Section>
+
+        <Section
+          id="headings"
+          title="Section headings"
+          intro="The heading of every part of a page, such as this one, with a line below it if it needs one."
+        >
+          <div className="grid gap-10 md:grid-cols-2">
+            <SectionHeading title="Sample section heading" description="A sample line below the heading." />
+            <SectionHeading
+              level={3}
+              title="Smaller sample heading"
+              description="For a part inside a section."
+            />
+          </div>
+        </Section>
+
         <Section id="buttons" title="Buttons" intro="One main button for each view. The others are quieter.">
           <div className="grid gap-8 md:grid-cols-2">
             <Sample title="Levels">
@@ -202,6 +293,19 @@ export default function DesignPage() {
             <Badge variant="link" render={<a href="#badges" />}>
               Plain link
             </Badge>
+            <OwnerTodo what="a sample of a missing fact" />
+          </div>
+        </Section>
+
+        <Section
+          id="types"
+          title="Equipment types"
+          intro="Each type has its own icon and accent, always with its name."
+        >
+          <div className="flex flex-wrap gap-3">
+            {TYPES.map((type) => (
+              <EquipmentTypeBadge key={type} type={type} />
+            ))}
           </div>
         </Section>
 
@@ -241,9 +345,87 @@ export default function DesignPage() {
           </div>
         </Section>
 
+        <Section id="stats" title="Stat tiles" intro="One number each, and what it counts.">
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <StatTile label="Sample count" value="12" hint="A sample hint below the number" icon={BoxIcon} />
+            <StatTile label="Sample total" value="3,456" hint="Not a real number" icon={CalendarIcon} />
+            <StatTile label="Without icon or hint" value="0" />
+          </div>
+        </Section>
+
+        <Section
+          id="images"
+          title="Images"
+          intro="When a photo cannot be loaded, a stand-in of the same shape takes its place."
+        >
+          <div className="grid gap-6 sm:grid-cols-2">
+            <ImageWithFallback
+              src="/samples/stage.svg"
+              alt="Sample photo"
+              width={1200}
+              height={800}
+              className="w-full rounded-xl border"
+            />
+            <ImageWithFallback
+              src="/samples/missing.png"
+              alt="Sample missing photo"
+              width={1200}
+              height={800}
+              className="w-full rounded-xl border"
+            />
+          </div>
+        </Section>
+
         <Section id="fields" title="Form fields" intro="Every field has a label. Errors say how to fix them.">
           <FieldSamples />
           <ChoiceSamples />
+        </Section>
+
+        <Section
+          id="steps"
+          title="Step indicator"
+          intro="Where the visitor is in a longer task. On a phone only the current step shows its name."
+        >
+          <Sample title="On the way">
+            <StepIndicator label="Sample steps" steps={STEPS} current={3} />
+          </Sample>
+          <div className="grid gap-8 md:grid-cols-2">
+            <Sample title="At the start">
+              <StepIndicator label="Steps at the start" steps={STEPS.slice(0, 3)} current={1} />
+            </Sample>
+            <Sample title="At the end">
+              <StepIndicator label="Steps at the end" steps={STEPS.slice(0, 3)} current={3} />
+            </Sample>
+          </div>
+        </Section>
+
+        <Section
+          id="filters"
+          title="Filter panel"
+          intro="It says how many filters are on. With none, there is nothing to clear."
+        >
+          <div className="grid items-start gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {[
+              { title: 'Sample filter panel', count: 2 },
+              { title: 'Unused filter panel', count: 0 },
+            ].map(({ title, count }) => (
+              <FilterPanel key={title} title={title} count={count} clearHref="/design#filters">
+                <FieldSet>
+                  <FieldLegend variant="label">Sample choices</FieldLegend>
+                  {['One', 'Two', 'Three', 'None left'].map((name, index) => {
+                    const id = `filter-${count}-${index}`
+                    const disabled = index === 3
+                    return (
+                      <Field key={name} orientation="horizontal" data-disabled={disabled || undefined}>
+                        <Checkbox id={id} defaultChecked={index < count} disabled={disabled} />
+                        <FieldLabel htmlFor={id}>{name}</FieldLabel>
+                      </Field>
+                    )
+                  })}
+                </FieldSet>
+              </FilterPanel>
+            ))}
+          </div>
         </Section>
 
         <Section id="switching" title="Tabs and toggles" intro="The lit line marks what is chosen.">
@@ -409,7 +591,28 @@ export default function DesignPage() {
           <ToastSamples />
         </Section>
 
-        <Section id="alerts" title="Alerts" intro="Messages that stay on the page.">
+        <Section
+          id="notices"
+          title="Notices"
+          intro="Messages that stay on the page. Each says its kind in words."
+        >
+          <div className="grid gap-4 md:grid-cols-2">
+            <Notice kind="success" title="Sample saved">
+              Say what happened, and what comes next.
+            </Notice>
+            <Notice kind="info" title="Sample message">
+              Something worth knowing, with <a href="#notices">a link to more</a>.
+            </Notice>
+            <Notice kind="warning" title="Sample to look at">
+              Something that needs a look before going on.
+            </Notice>
+            <Notice kind="error" title="Sample not saved">
+              Say what went wrong, and how to put it right.
+            </Notice>
+          </div>
+        </Section>
+
+        <Section id="alerts" title="Alerts" intro="The plain box that notices are made of.">
           <div className="grid gap-4 md:grid-cols-2">
             <Alert>
               <InfoIcon aria-hidden="true" />
@@ -454,6 +657,15 @@ export default function DesignPage() {
           </Table>
         </Section>
 
+        <Section
+          id="responsive-table"
+          title="Responsive table"
+          intro="On a phone each row becomes a list. A table that is too wide scrolls inside its frame."
+        >
+          <ResponsiveTable caption="Sample responsive table" columns={COLUMNS} rows={EQUIPMENT_ROWS} />
+          <ResponsiveTable caption="Sample wide table" columns={WIDE_COLUMNS} rows={WIDE_ROWS} />
+        </Section>
+
         <Section id="waiting" title="Empty and loading" intro="What shows when there is nothing yet.">
           <div className="grid gap-6 md:grid-cols-2">
             <Empty>
@@ -480,7 +692,27 @@ export default function DesignPage() {
             </Card>
           </div>
         </Section>
+
+        <Section id="frames" title="Frames" intro="What stands around a page. Each has a sample of its own.">
+          <div className="flex flex-wrap gap-3">
+            <Link href="/design/frame" className={buttonVariants({ variant: 'outline' })}>
+              Public frame
+            </Link>
+            <Link href="/design/sign-in" className={buttonVariants({ variant: 'outline' })}>
+              Sign-in frame
+            </Link>
+          </div>
+        </Section>
+
+        <Section
+          id="band"
+          title="Contact band"
+          intro="The end of a page. The second one is what shows while the contact details cannot be read."
+        />
       </div>
+
+      <ContactBand title="Sample contact band" settings={{ ok: true, settings: SAMPLE_SETTINGS }} />
+      <ContactBand title="Sample band without details" settings={{ ok: false }} />
     </main>
   )
 }
