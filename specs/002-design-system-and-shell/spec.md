@@ -1,0 +1,172 @@
+# Feature Specification: Design system and site shell
+
+**Feature Branch**: `002-design-system-and-shell`
+
+**Created**: 2026-12-30
+
+**Status**: Draft
+
+**Input**: User description: "`002-design-system-and-shell`: tokens (dark base, blue from the real logo `docs/brand/logo-legacy-site.png`, display face matched to the wordmark, body sans; see `business-facts.md`), header/nav/footer, CTA rails, motion with reduced-motion, error boundaries, a11y baseline; covers R-001, R-002, R-003, R-025, R-026, R-235, R-246, R-247; replaces F-02, F-60 (shell), F-97"
+
+**Plan reference**: docs/PLAN.md section 5.6 (3D deferred to v2); constitution budgets and principles VIII and X
+
+**Legacy reference**: assessment `.specify/assessments/002-design-system-and-shell/`; read-only legacy paths `docs/UI_UX Specification.md`, `apps/web/app/globals.css` and the navigation, footer, error and admin sidebar components (intent only: the neon-green theme, the store links, and the LinkedIn and YouTube profiles are not carried over)
+
+## Owner Inputs Needed
+
+None of these blocks building the feature.
+
+- TODO(owner): **O1**: the public phone number and email address. Until supplied, the header, footer and contact page show a visible `TODO(owner)`.
+- TODO(owner): **O3**: a vector or higher-resolution logo and a square mark, if they exist. Until then the site uses the wordmark from the live site, and a plain "EG" in the brand typeface as the browser-tab icon.
+
+## User Scenarios & Testing _(mandatory)_
+
+### User Story 1 - A visitor finds their way and can always get in touch (Priority: P1)
+
+As someone planning an event, often on my phone, I want the same clear menu and a way to contact EG on every page, so I can find what I need and reach the business without hunting.
+
+**Why this priority**: it is the frame of every public page, and contact is how the business gets work.
+
+**Independent Test**: On a phone-sized and a desktop-sized screen, open every page and reach each menu destination and the contact page in one step, using touch, mouse and keyboard.
+
+**Acceptance Scenarios**:
+
+1. **Given** any public page on a wide screen, **When** it loads, **Then** the header shows the EG logo (linking home), the main sections, the phone number and a contact button.
+2. **Given** a visitor scrolls down, **When** they need the menu, **Then** the header is still on screen and does not cover the content they jump to.
+3. **Given** a phone-sized screen, **When** the visitor opens the menu button, **Then** all sections appear, and the phone number and contact button are visible without opening the menu.
+4. **Given** the open mobile menu, **When** the visitor chooses a link, presses Escape or uses the close button, **Then** it closes, and focus returns to the menu button unless they moved to another page.
+5. **Given** the visitor is on a page in the menu, **When** they look at the menu, **Then** the current section is marked, both visually and for screen readers.
+6. **Given** the phone number has been supplied, **When** a visitor taps it on a phone, **Then** the call starts. **Given** it has not, **Then** `TODO(owner)` is shown and is not a link.
+7. **Given** any public page, **When** the visitor reaches the footer, **Then** they find the section links, contact details, the confirmed Facebook and Instagram profiles, and the business name.
+
+---
+
+### User Story 2 - The site looks like EG (Priority: P1)
+
+As the owner, I want every page in EG's own dark style with the blue from our logo, so visitors recognise the business and it looks professional.
+
+**Why this priority**: later features build their pages from these pieces, and changing the look afterwards means redoing them.
+
+**Independent Test**: Open the reference page, which shows every colour, text style and control in each state, and compare it with the logo. Automated checks measure the contrast of every pairing used.
+
+**Acceptance Scenarios**:
+
+1. **Given** any page, **When** it is displayed, **Then** it has a near-black background, light text, and accents from the logo's blue. No neon green appears.
+2. **Given** headings and body text, **When** they are displayed, **Then** headings use a squared display typeface close to the logo's, and body text uses a plain, readable one.
+3. **Given** the logo's dark blue, which is hard to read as text on black, **When** blue is used for text, links or icons, **Then** a lighter blue from the same family is used and meets the contrast rule.
+4. **Given** a visitor whose device prefers a light theme, **When** they open the site, **Then** it is still EG's dark design, fully readable.
+5. **Given** a later feature needs a colour, text size, spacing or control, **When** it is built, **Then** it uses the named set, and an automated check rejects colours typed in by hand.
+
+---
+
+### User Story 3 - Everyone can use the site (Priority: P1)
+
+As a visitor who uses a keyboard, a screen reader, large text or reduced motion, I want every page to work for me.
+
+**Why this priority**: accessibility faults in the shell would repeat on every page, and it is a legal and reputational risk.
+
+**Independent Test**: Automated accessibility checks on every page at phone and desktop size, plus a scripted keyboard-only pass and a check at 200% zoom.
+
+**Acceptance Scenarios**:
+
+1. **Given** any page, **When** the automated accessibility checks run, **Then** they find no WCAG 2.2 AA violations.
+2. **Given** a keyboard user, **When** they press Tab on a new page, **Then** the first stop is "Skip to main content", every control can be reached in a sensible order, and focus is always clearly visible and never hidden behind the header.
+3. **Given** a screen reader user, **When** they open a page, **Then** its language, title, header, navigation, main content and footer are announced, with one main heading.
+4. **Given** 200% zoom, or a screen 360 pixels wide, **When** a page is used, **Then** nothing is cut off or overlaps, and there is no sideways scrolling.
+5. **Given** a visitor who asked their device to reduce motion, **When** they use the site, **Then** content appears at once, with no sliding, parallax or pointer effects.
+
+---
+
+### User Story 4 - When something goes wrong, there is a way onward (Priority: P2)
+
+As a visitor who meets a fault or a wrong address, I want a clear message and a next step, so I don't leave.
+
+**Why this priority**: faults are rare, but a blank page loses the visitor and the job.
+
+**Independent Test**: Open an address that does not exist, and trigger a test fault in one section and in a whole page.
+
+**Acceptance Scenarios**:
+
+1. **Given** an address that does not exist, **When** it is opened, **Then** a branded "page not found" appears in the normal frame, with links home and to contact, and search engines are told the page does not exist.
+2. **Given** a page fails, **When** the visitor sees it, **Then** the header and footer still work, and the message offers "Try again" and a way to contact EG.
+3. **Given** the whole site frame fails, **When** the visitor sees it, **Then** a simple branded page still appears, with a way to reload.
+4. **Given** any error message, **When** it is shown, **Then** it has no technical details or private data, only a short reference code when one exists.
+
+---
+
+### User Story 5 - The admin area has its own frame (Priority: P3)
+
+As an EG staff member, I want a clear admin layout on a desktop or tablet, so every admin screen works the same way.
+
+**Why this priority**: admin screens arrive from 005 onward; the frame lets them share one layout.
+
+**Independent Test**: Open the admin frame on the reference page at desktop and tablet size, with a mouse and with a keyboard.
+
+**Acceptance Scenarios**:
+
+1. **Given** a desktop screen, **When** the admin frame is shown, **Then** it has a side menu, a page title area and a link back to the public site, and the current section is marked.
+2. **Given** a tablet or phone, **When** the admin frame is shown, **Then** the side menu folds away behind a button and the content uses the full width.
+3. **Given** this feature alone, **When** the live site is used, **Then** no admin page can be reached; 006 adds sign-in before any admin page exists.
+
+### Edge Cases
+
+- Business settings can't be read: the header and footer still appear, without the phone number, and the contact button still works.
+- A menu section whose page hasn't been built yet is not shown, so there is never a dead link.
+- JavaScript is off or slow: the content, and links to every section, are still there and usable.
+- Long words, long headings or larger text settings: text wraps rather than overflowing.
+- Typefaces fail to load or load late: a similar system typeface is used, and the page does not jump.
+- A phone turned sideways: the header does not fill the short screen.
+- The mobile menu is open while the window is widened: the page returns to the normal layout and can scroll.
+- Windows high-contrast mode: controls, focus and the current section can still be told apart.
+
+## Requirements _(mandatory)_
+
+### Functional Requirements
+
+- **FR-001**: Every page MUST display and work in the current versions of Chrome, Safari, Firefox and Edge, on desktop and on phones from 360 pixels wide. (R-001)
+- **FR-002**: Every public page MUST have a header that stays on screen, with the EG logo linking home, the main sections, the phone number and a contact button. On small screens the sections MUST move into a menu, and the phone number and contact button MUST stay visible. (R-002, F-02)
+- **FR-003**: The menu MUST be able to hold Equipment, Services (Events, Structures, Domes), Projects, Brands, About and Contact. A section MUST appear only when its page exists, and an automated check MUST fail on any header or footer link that leads nowhere. (R-002)
+- **FR-004**: Every page MUST show the phone number, and MUST offer a contact page one step away. This feature MUST provide a simple contact page with the contact details and social links; 005 adds the inquiry form to it. (R-003)
+- **FR-005**: The phone number, email address and social links MUST come from the business settings. A change MUST show on the site within 5 minutes, without a new release. A missing fact MUST show as `TODO(owner)`, never an invented value. (R-003, constitution VIII)
+- **FR-006**: The footer MUST show the business name, section links, contact details and the confirmed social profiles only. (F-02)
+- **FR-007**: The look MUST be defined once, as a named set of colours, text styles, spacing, corners and motion, with a near-black base, light text and accents taken from the logo's blue. This replaces the green, purple and cyan accents written in R-025, which the owner's real brand supersedes. (R-025)
+- **FR-008**: Headings MUST use a display typeface close to the logo's lettering, and body text a readable sans-serif. Both MUST be free to use commercially and be served from the site itself. (R-025)
+- **FR-009**: The site MUST offer shared building blocks for later features: buttons, links, form fields, cards, badges, notices, section headings, loading placeholders, and a "get in touch" band for the end of a page. Each MUST have its normal, hover, focus, disabled and error states where they apply. (R-025, R-003)
+- **FR-010**: A reference page MUST show every building block and both frames, and the automated checks MUST run on it. It MUST NOT be available on the live site. (R-235)
+- **FR-011**: Motion MUST be limited to short section reveals and responses to hover, focus and press, with at most a light pointer or parallax effect that later service pages may switch on. Content MUST never depend on motion to be visible. (R-026, R-246)
+- **FR-012**: When a visitor's device asks for reduced motion, all movement MUST stop, and content MUST appear at once. (R-246)
+- **FR-013**: Public and admin pages MUST meet WCAG 2.2 AA, work with a keyboard and a screen reader, and stay usable at 200% zoom. An automated check MUST fail when any page breaks a rule it can detect. (R-235)
+- **FR-014**: Layouts MUST be designed for phones first and adapt to tablets and desktops, including the admin frame. (R-247)
+- **FR-015**: An unknown address, a failed page and a failed site frame MUST each show a branded page with a next step, and MUST NOT show technical details. (F-97)
+- **FR-016**: The admin area MUST have its own frame with a side menu that folds away on small screens. This feature MUST NOT make any admin page reachable. (F-60 shell, R-247)
+- **FR-017**: The framework's starter page, icons and page titles MUST be gone. The home page MUST be a simple branded page with the logo, the tagline and the way to get in touch, until 003 replaces it. (R-001, constitution VIII)
+
+### Key Entities
+
+- **Menu entry**: a section's name, its address, its place in the menu and, for Services, its sub-entries.
+- **Contact details**: phone number, email address and social profiles. Read from the business settings of 001, not stored again.
+
+## Success Criteria _(mandatory)_
+
+### Measurable Outcomes
+
+- **SC-001**: 0 automated WCAG 2.2 AA violations on every page, at phone and desktop size.
+- **SC-002**: From any page, a visitor reaches every listed section and the contact page in one step on a desktop, and in at most two taps on a phone.
+- **SC-003**: 0 header or footer links lead to a missing page.
+- **SC-004**: No sideways scrolling and no cut-off content at 360, 768, 1024 and 1440 pixels wide, and at 200% zoom.
+- **SC-005**: On a mid-range phone, the main content appears in under 2.5 seconds and the page does not visibly jump (layout shift under 0.1).
+- **SC-006**: The whole header, mobile menu and footer can be used with only a keyboard, with focus always visible.
+- **SC-007**: With reduced motion on, 0 elements move.
+- **SC-008**: Every text and control colour pairing in the named set meets the AA contrast ratio (4.5:1 for text, 3:1 for large text and controls).
+
+## Assumptions
+
+- One dark theme only; there is no light theme or switch.
+- The store cart, wishlist and account menu of the legacy header are left out: 006 adds sign-in, 011 adds the rental basket.
+- The logo image itself may use its own dark blue; its white glow keeps it readable on black.
+- The legacy footer's LinkedIn and YouTube links are left out, because neither the owner nor the live site confirms those profiles.
+- R-026 is optional polish in the requirements register, so 002 provides light motion only. 3D scenes stay deferred to v2 (PLAN section 5.6).
+- English only.
+- Sending faults to an error-monitoring service belongs to 018; this feature only shows the visitor a reference code.
+- Page content belongs to 003, and links to legal pages appear when 003 adds those pages.
+- Depends on 001 for the public business settings.
