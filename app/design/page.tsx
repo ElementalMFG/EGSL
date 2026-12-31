@@ -136,6 +136,8 @@ const TYPES = Object.keys(EQUIPMENT_TYPES) as EquipmentType[]
 
 const STEPS = ['First step', 'Second step', 'Third step', 'Last step']
 
+const MANY_STEPS = ['Dates', 'Equipment', 'Accommodations', 'Contact', 'Review', 'Finish']
+
 const COLUMNS = [
   { key: 'name', label: 'Name' },
   { key: 'type', label: 'Type' },
@@ -386,6 +388,9 @@ export default function DesignPage() {
           title="Step indicator"
           intro="Where the visitor is in a longer task. On a phone only the current step shows its name."
         >
+          <Sample title="Six steps, one with a long name">
+            <StepIndicator label="Long sample task" steps={MANY_STEPS} current={3} />
+          </Sample>
           <Sample title="On the way">
             <StepIndicator label="Sample steps" steps={STEPS} current={3} />
           </Sample>
@@ -409,7 +414,7 @@ export default function DesignPage() {
               { title: 'Sample filter panel', count: 2 },
               { title: 'Unused filter panel', count: 0 },
             ].map(({ title, count }) => (
-              <FilterPanel key={title} title={title} count={count} clearHref="/design#filters">
+              <FilterPanel key={title} level={3} title={title} count={count} clearHref="/design#filters">
                 <FieldSet>
                   <FieldLegend variant="label">Sample choices</FieldLegend>
                   {['One', 'Two', 'Three', 'None left'].map((name, index) => {

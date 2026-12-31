@@ -2,8 +2,8 @@ import { cn } from 'cn'
 import { CheckIcon } from 'lucide-react'
 
 /**
- * Where the visitor is in a task of several steps; `current` counts from 1. On a phone only the current
- * step shows its name, and screen readers still get them all.
+ * Where the visitor is in a task of several steps; `current` counts from 1. On a phone the names do not
+ * fit side by side: only the current one shows, on a line below. Screen readers always get them all.
  */
 export function StepIndicator({
   label,
@@ -17,53 +17,52 @@ export function StepIndicator({
   className?: string
 }) {
   return (
-    <ol aria-label={label} className={cn('flex max-sm:items-center', className)}>
-      {steps.map((step, index) => {
-        const number = index + 1
-        const isDone = number < current
-        const isCurrent = number === current
-        return (
-          <li
-            key={step}
-            aria-current={isCurrent ? 'step' : undefined}
-            className={cn(
-              'flex items-center sm:grid sm:grid-cols-[auto_1fr] sm:gap-y-3',
-              // On a phone the current step first gets the room its name needs.
-              number < steps.length && (isCurrent ? 'flex-auto sm:flex-1' : 'flex-1'),
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                'flex size-10 shrink-0 items-center justify-center rounded-full border-2 font-semibold tabular-nums',
-                isDone && 'border-primary bg-primary text-primary-foreground',
-                isCurrent && 'border-brand bg-glow shadow-brand-deep shadow-[0_0_1.5rem_0.25rem]',
-                !isDone && !isCurrent && 'border-input bg-card text-muted-foreground',
-              )}
+    <div className={cn('flex flex-col gap-3', className)}>
+      <ol aria-label={label} className="flex">
+        {steps.map((step, index) => {
+          const number = index + 1
+          const isDone = number < current
+          const isCurrent = number === current
+          return (
+            <li
+              key={step}
+              aria-current={isCurrent ? 'step' : undefined}
+              // On a tablet a step with a long word gets more room, so that the word stays whole.
+              className="relative min-w-0 not-last:flex-1 sm:not-last:flex-[1_1_min-content] sm:last:max-w-40 lg:not-last:flex-1"
             >
-              {isDone ? <CheckIcon className="size-5" /> : number}
-            </span>
-            <span
-              className={cn(
-                'text-pretty sm:col-span-2 sm:row-start-2 sm:not-last:pr-4',
-                isCurrent ? 'font-semibold max-sm:pl-3' : 'text-muted-foreground max-sm:sr-only',
-              )}
-            >
-              {isDone && <span className="sr-only">Done: </span>}
-              {step}
-            </span>
-            {number < steps.length && (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'mx-2 min-w-3 flex-1 border-t-2 sm:col-start-2 sm:row-start-1 sm:mx-3',
-                  isDone && 'border-brand',
+              <div aria-hidden="true" className="flex items-center">
+                <span
+                  className={cn(
+                    'flex size-9 shrink-0 items-center justify-center rounded-full border-2 font-semibold tabular-nums sm:size-10',
+                    isDone && 'border-primary bg-primary text-primary-foreground',
+                    isCurrent && 'border-brand bg-glow shadow-brand-deep shadow-[0_0_1.5rem_0.25rem]',
+                    !isDone && !isCurrent && 'border-input bg-card text-muted-foreground',
+                  )}
+                >
+                  {isDone ? <CheckIcon className="size-5" /> : number}
+                </span>
+                {number < steps.length && (
+                  <span className={cn('flex-1 border-t-2 sm:mx-3', isDone && 'border-brand')} />
                 )}
-              />
-            )}
-          </li>
-        )
-      })}
-    </ol>
+              </div>
+              <div
+                className={cn(
+                  'wrap-break-word hyphens-auto max-sm:sr-only sm:mt-3',
+                  number < steps.length && 'sm:pr-4',
+                  isCurrent ? 'font-semibold' : 'text-muted-foreground',
+                )}
+              >
+                {isDone && <span className="sr-only">Done: </span>}
+                {step}
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+      {/* The list has already said this to screen readers. */}
+      <p aria-hidden="true" className="font-semibold wrap-anywhere sm:hidden">
+        {`Step ${current} of ${steps.length}: ${steps[current - 1] ?? ''}`}
+      </p>
+    </div>
   )
 }
