@@ -1,0 +1,132 @@
+# Master plan: the original EG app, rebuilt completely
+
+**Draft of 2026-12-31, for owner approval.** The constitution stays the highest rule. After approval,
+`backlog.md` and `requirements-register.md` take over the scope below, and this file keeps the reasons and order.
+
+## 1. The aim, in the owner's direction
+
+1. The old app is the model: its look, pages, parts, motion, features and flows are the baseline.
+2. Everything the old project aimed for is in scope: pages, epics, stories, and ideas that were never finished.
+3. It is rebuilt on current technology, works for real, and is better than the original.
+4. The old neon colours lead. The home page has a subtle 3D sparkle, and no stage or light beams.
+
+What is not carried over: the old code, invented facts and numbers, fake data shown as real, and raw card forms.
+
+## 2. The document set
+
+| Document                                      | Answers                                                                      |
+| --------------------------------------------- | ---------------------------------------------------------------------------- |
+| `master-plan.md`                              | what is built, in what order, what is still to decide                        |
+| `design-guide.md`                             | how every screen looks, moves and behaves                                    |
+| `architecture.md`                             | how the parts fit together, and on which technology                          |
+| `requirements-register.md`, `backlog.md`      | every requirement and the feature that delivers it                           |
+| `legacy-review/public-design.md`              | the old public site, page by page                                            |
+| `legacy-review/customer-admin.md`             | the old customer and admin sides, flows and faults                           |
+| `legacy-review/epics-stories.md` (and `.csv`) | every old criterion and its verdict                                          |
+| `legacy-review/scope-gaps.md` (and `.csv`)    | the 296 requirements that were missing, and where each one goes              |
+| `legacy-review/technology.md`                 | technology compared, with sizes, licences and sources                        |
+| `specs/NNN-name/`                             | per feature: spec, comparison with the old screens, plan, data, tasks, tests |
+
+Feature specs are written one at a time, just before each feature is built, so that each uses what the previous
+ones taught. Each spec reads its old criteria from the CSV files, not only from the register.
+
+## 3. Scope in numbers
+
+| Part                                                                     | Count |
+| ------------------------------------------------------------------------ | ----- |
+| Requirements already in the register                                     | 250   |
+| New requirements from the review                                         | 296   |
+| Features already planned (001 to 032)                                    | 32    |
+| New features (033 to 055)                                                | 23    |
+| Old criteria that were not fully covered, now each tied to a requirement | 1,205 |
+| Unlisted functions found in the old code, now tied to a requirement      | 25    |
+
+Of those 1,230 lines, 1,179 are planned, 46 are replaced by something better, and 5 are advised against (user-name
+sign-in, security questions, steering AI training data, AI videos of customers, AI-written certification courses).
+`scope-gaps.md` section 5 gives the reason for each; the owner decides.
+
+The matching of old criteria to requirements is a careful reading, not a proof. The script proves only that no
+line was dropped.
+
+## 4. Build order
+
+Each stage ends with something the owner can use and judge. A feature starts only when the ones it needs are merged.
+
+| Stage                   | What the owner gets                                                                                                                                                    | Features, in order                                         |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| A. Look                 | The original design as working parts; home page approved beside the old one                                                                                            | 002 (corrected)                                            |
+| B. Public site          | Every public page, catalog, search, compare, wishlist, inquiries, accounts                                                                                             | 003, 006, 033, 004, 005                                    |
+| C. Renting              | Stock, availability, prices, agreement, basket, payment, instant quote, quotes                                                                                         | 007, 008, 009, 010, 011, 012, 013                          |
+| D. Running the business | Customer portal, messages, admin operations, search visibility, launch checks                                                                                          | 014, 015, 016, 017, 018                                    |
+| **Launch**              |                                                                                                                                                                        |                                                            |
+| E. Team and service     | Staff roles, self-service, upkeep, event projects, installs and domes, reports, tiers and promotions, calendar and SMS, owner-edited content, notification centre      | 019, 020, 021, 022, 036, 023, 024, 025, 026, 041           |
+| F. Growth               | Equipment sales, shipping, loyalty, business accounts, reviews, Google Workspace, purchasing, asset accounts, finance reports, 3D dome and 360° tools, field app, help | 034, 035, 037, 038, 040, 039, 043, 042, 044, 052, 053, 054 |
+| G. AI and marketing     | AI platform, sales help, content tools, operations help, social media, campaigns                                                                                       | 027, 028, 029, 030, 031, 032                               |
+| H. Later                | Chat, market watch, generated media, predictions, experiments, recurring billing, international, partner interface                                                     | 045 to 051, 055                                            |
+
+A feature may move to an earlier stage when the owner asks. Each move into A to D delays the launch.
+
+## 5. What happens to the work already done
+
+| Work                                                                                         | Result                        |
+| -------------------------------------------------------------------------------------------- | ----------------------------- |
+| 001 database, access rules, settings, inventory import                                       | stays                         |
+| 002 menus, phone menu, forms, tables, dialogs, error handling, settings, accessibility tests | stays; gets the original look |
+| 002 blue colours, Orbitron, stage, beams, short-motion rule                                  | removed                       |
+| 002 tests tied to the blue and the stage                                                     | rewritten for the neon theme  |
+| 002 spec, tasks, ADR 0004                                                                    | corrected and approved again  |
+
+## 6. How each feature is built
+
+1. Compare: open the old screens and code, list everything, write `legacy-parity.md`.
+2. Specify, clarify, independent review of the spec, then owner approval.
+3. Plan and tasks, checked against the constitution.
+4. Tests first, then build, then an independent review of each task.
+5. Side-by-side pictures, old and new, at three sizes. The owner sees the first screen of each area early.
+6. All checks, final review, pull request, merge.
+
+## 7. Rule changes that need the owner's yes
+
+| Rule                                   | Today                                          | Proposed                                                                                                                              |
+| -------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Constitution IX, last point            | old code and documents are never a template    | "The legacy app is the model for pages, functions, flows, look and motion. Its code, invented facts and faults are not carried over." |
+| Constitution, sign-in                  | customers use an email link or code only       | also email and password, Google and Apple (if question 2 is yes)                                                                      |
+| Constitution V                         | cents                                          | unchanged; "smallest unit of the currency" is added only when 051 starts                                                              |
+| ADR 0004 (design)                      | blue, Orbitron, CSS motion only                | replaced by `design-guide.md`                                                                                                         |
+| Decision D5 (sales)                    | no sales cart                                  | equipment sales with a cart in 034 (if question 1 is yes)                                                                             |
+| 002 spec: FR-007, 008, 011, 017 to 019 | blue, small accents, short motion, simple home | the original look, motion and home page                                                                                               |
+
+`CLAUDE.md`, the backlog introduction and `docs/PLAN.md` change to match in the same pull request.
+
+## 8. Questions for the owner
+
+**Needed to approve this plan**
+
+1. Sell equipment online with a cart and shipping? Recommended: yes, in stage F, after renting works.
+2. Customer sign-in with password, Google and Apple as well as an email link? Recommended: yes. Apple needs a
+   developer account at $99 a year; the others are free.
+3. Is the build order right, or should something from stage E or F come before launch? Recommended: keep it.
+
+**Needed later, asked when the feature comes up**
+
+| Before        | What                                                                                                     |
+| ------------- | -------------------------------------------------------------------------------------------------------- |
+| 003           | true facts for the number tiles and trust claims, photo rights, brand and dealer status, phone and email |
+| 004           | corrected inventory list and own equipment photos (about 28 of the 98 old pictures look wrong)           |
+| 008-009       | weekly price rule, deposits, late and cleaning fees, delivery prices, pickup times, turnaround           |
+| 010           | rental agreement text, checked by a lawyer                                                               |
+| 013           | what each instant-quote package contains, by event type and size                                         |
+| 018           | hosting and its monthly cost                                                                             |
+| 024, 037, 038 | customer tiers, promotions, loyalty rewards, credit for businesses                                       |
+| 025, 035, 045 | paid services: SMS, shipping rates, call tracking                                                        |
+| 052           | a 3D dome model and 360° photo sets, if they exist                                                       |
+
+## 9. Main risks
+
+| Risk                                             | Answer                                                                            |
+| ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| The scope is very large                          | stages that each deliver something usable; launch does not wait for stages E to H |
+| Look drifts from the original again              | side-by-side pictures, picture tests, owner sees screens early                    |
+| Effects slow down phones                         | effects load after the text; speed budgets fail the build                         |
+| Missing business rules stop a feature            | asked one stage ahead; unknown facts stay visible as `TODO(owner)`                |
+| A summary loses detail, as the first backlog did | each feature reads its original criteria from the CSV files                       |
