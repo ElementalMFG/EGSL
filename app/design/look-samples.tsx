@@ -81,7 +81,7 @@ const TEXT_STYLES = [
   { use: 'Section of the home page', look: 'heading-gradient text-5xl font-bold' },
   { use: 'Heading of a section', look: 'heading-gradient text-4xl font-bold' },
   { use: 'Heading inside a section', look: 'heading-gradient text-2xl font-bold' },
-  { use: 'Title of a card', look: 'text-lg font-bold' },
+  { use: 'Title of a card', look: 'text-2xl font-bold' },
   { use: 'First lines of a page', look: 'text-muted-foreground text-lg md:text-xl' },
   { use: 'Body text', look: 'text-base' },
   { use: 'Secondary text', look: 'text-muted-foreground text-base' },

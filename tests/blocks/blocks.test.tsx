@@ -187,6 +187,17 @@ describe('StepIndicator', () => {
     expectIconsHidden(screen.getByRole('list'))
   })
 
+  it('gives each step a colour of its own while it is the current one', () => {
+    const looks = STEPS.map((_, i) => {
+      render(<StepIndicator label="Sample steps" steps={STEPS} current={i + 1} />)
+      const circle = within(steps()[i]!).getByText(String(i + 1))
+      const look = circle.className
+      cleanup()
+      return look
+    })
+    expect(new Set(looks).size).toBe(STEPS.length)
+  })
+
   it.each([1, 3, 4])('marks step %i as the current one, and those before it as done', (current) => {
     render(<StepIndicator label="Sample steps" steps={STEPS} current={current} />)
     const marked = steps().map((step) => {
@@ -323,5 +334,6 @@ describe('AuthFrame', () => {
     expect(screen.getByRole('button', { name: 'Sample button' })).toBeInTheDocument()
     // The public frame around it has the page's only <main>.
     expect(screen.queryByRole('main')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/')
   })
 })

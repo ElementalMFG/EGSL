@@ -45,7 +45,7 @@ function CardTitle({ className, render, ...props }: useRender.ComponentProps<'di
     props: mergeProps<'div'>(
       {
         className: cn(
-          'font-heading text-lg leading-snug font-bold wrap-break-word group-data-[size=sm]/card:text-base',
+          'font-heading text-2xl font-bold wrap-break-word group-data-[size=sm]/card:text-lg',
           className,
         ),
       },

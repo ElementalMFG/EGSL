@@ -11,7 +11,7 @@ raw values (lint enforces it).
 | `background`                     | `#000000`            | page                                                |
 | `foreground`                     | `#fafafa`            | text                                                |
 | `card`, `popover`                | `#0a0a0a`            | cards, menus, dialogs                               |
-| `muted`, `secondary`, `accent`   | `#111827`            | inner tiles, quiet cards, hovered rows              |
+| `muted`, `secondary`, `accent`   | `#111827`            | inner tiles, quiet cards                            |
 | `muted-foreground`               | `#a3a3a3`            | quiet text                                          |
 | `border`                         | `#262626`            | decorative edges and dividers                       |
 | `input`                          | `#7a7a7a`            | edges of form controls (3:1 or more)                |

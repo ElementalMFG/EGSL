@@ -320,7 +320,7 @@ export default function DesignPage() {
         <Section
           id="types"
           title="Equipment types"
-          intro="Each type has its own icon and accent, always with its name."
+          intro="Each type has its own icon. Types share colours, so the name is always shown."
         >
           <div className="flex flex-wrap gap-3">
             {TYPES.map((type) => (

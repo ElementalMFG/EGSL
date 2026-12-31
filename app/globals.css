@@ -562,12 +562,6 @@
   }
 }
 
-/* A notice in the colour of its kind: --tone is one of the status colours. */
-@utility notice-tone {
-  border-color: color-mix(in srgb, var(--tone) 30%, var(--border));
-  background-color: color-mix(in srgb, var(--tone) 8%, var(--card));
-}
-
 /*
  * The name of the column in front of a value, where a table is shown as a list. Screen readers get it from
  * the column header, so the second line gives it no words for them; older browsers keep the first.
