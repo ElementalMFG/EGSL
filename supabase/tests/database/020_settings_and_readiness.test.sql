@@ -2,7 +2,7 @@
 -- The seed assertions need `supabase db reset` (supabase/seed/10-settings.sql); every other row is
 -- created here (zz020 keys). Users: ...2001 is an admin member, ...2002 is not.
 begin;
-select plan(81);
+select plan(92);
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-000000002001', 'member-020@example.com'),
@@ -79,6 +79,9 @@ select is(
     ('social.facebook', 'https://www.facebook.com/egsoundlighting'),
     ('social.instagram', 'https://instagram.com/e.g._sound_and_lighting/')
   ) as s(key, expected);
+
+create temp table seeded_keys as select key from public.business_settings;
+grant select on seeded_keys to authenticated;
 
 -- Launch readiness on the seeded settings --------------------------------------------------------
 
@@ -198,6 +201,21 @@ select throws_ok(
   $$ update public.business_settings set value = '"TODO(owner)"' where key = 'zz020.flip' $$,
   '23514', null, 'putting the placeholder back into a set setting is refused');
 
+-- Blank text is not a value.
+select throws_ok(
+  format($$ insert into public.business_settings (key, value, status)
+            values ('zz020.blank', %L, 'set') $$, v),
+  '23514', null, format('a set setting with value %s is refused', v))
+  from unnest(array['""', '"   "', '"\t\r\n"', '"\u00a0"']) as v;
+select throws_ok(
+  $$ update public.business_settings set value = '" "' where key = 'zz020.flip' $$,
+  '23514', null, 'blanking a set setting is refused');
+select lives_ok(
+  $$ insert into public.business_settings (key, value, status) values
+       ('zz020.padded', '"\n x "', 'set'), ('zz020.number', '0', 'set'),
+       ('zz020.object', '{"a": ""}', 'set') $$,
+  'padded text and values that are not text are accepted');
+
 -- Grants and policies ----------------------------------------------------------------------------
 
 select results_eq(
@@ -309,8 +327,9 @@ select is(pg_temp.seen(), (select public_keys from expected),
   'a non-admin reads only public settings that are set');
 select is(pg_temp.outcome(statement), 'refused', 'a non-admin cannot ' || what)
   from writes order by n;
-select is_empty('select * from public.launch_readiness()',
-  'launch_readiness gives a non-admin zero rows');
+select throws_ok('select * from public.launch_readiness()', '42501',
+  'only an admin signed in with MFA can check launch readiness',
+  'launch_readiness refuses a non-admin');
 reset role;
 select is(pg_temp.snapshot(), (select state from before_writes), 'the non-admin changed nothing');
 
@@ -322,8 +341,9 @@ select is(pg_temp.seen(), (select public_keys from expected),
   'an aal1 admin reads only public settings that are set');
 select is(pg_temp.outcome(statement), 'refused', 'an aal1 admin cannot ' || what)
   from writes order by n;
-select is_empty('select * from public.launch_readiness()',
-  'launch_readiness gives an aal1 admin zero rows');
+select throws_ok('select * from public.launch_readiness()', '42501',
+  'only an admin signed in with MFA can check launch readiness',
+  'launch_readiness refuses an aal1 admin');
 reset role;
 select is(pg_temp.snapshot(), (select state from before_writes), 'the aal1 admin changed nothing');
 
@@ -400,6 +420,43 @@ select is(
     where table_name = 'business_settings' and record_id = 'business.name' and at = now()),
   1::bigint,
   're-seeding writes no audit row');
+
+-- Launch readiness: nothing left, then missing rows ----------------------------------------------
+
+delete from public.business_settings where key like 'zz020.%';
+update public.business_settings set value = '"zz020 value"', status = 'set';
+update public.equipment set status = 'active' where import_key = 'zz020-item';
+
+set local role authenticated;
+select pg_temp.admin_session();
+select is_empty('select * from public.launch_readiness()',
+  'with every setting set and an active item, nothing blocks the launch');
+
+delete from public.business_settings where key = 'social.facebook';
+select results_eq(
+  $$ select item collate "default", reason collate "default" from public.launch_readiness() $$,
+  $$ values ('social.facebook', 'missing') $$,
+  'a deleted setting is reported as missing');
+
+insert into public.business_settings (key, value, status)
+values ('zz020.extra', '"TODO(owner)"', 'todo_owner');
+select results_eq(
+  $$ select item collate "default", reason collate "default" from public.launch_readiness()
+      order by item collate "C" $$,
+  $$ values ('social.facebook', 'missing'), ('zz020.extra', 'waiting for the owner') $$,
+  'a todo_owner setting that is not required is reported too');
+
+-- Also keeps the function's list of required keys equal to supabase/seed/10-settings.sql.
+delete from public.business_settings;
+select results_eq(
+  $$ select item collate "default", reason collate "default" from public.launch_readiness()
+      order by item collate "C" $$,
+  $$ select key collate "default", 'missing' collate "default" from seeded_keys
+      order by key collate "C" $$,
+  'with no settings, exactly the seeded keys are reported as missing');
+select is((select count(*) from public.launch_readiness()), 23::bigint,
+  'with no settings, all 23 keys are listed');
+reset role;
 
 select * from finish();
 rollback;

@@ -40,13 +40,13 @@ Each entry: Decision · Rationale · Alternatives considered.
 
 ## R7. Settings shape and "TODO(owner)"
 
-- **Decision:** one `business_settings` table keyed by a dotted key (`contact.phone`, `hours.weekly`, `alerts.recipients` …) with a `jsonb` value, an `is_public` flag and a `status` of `set` or `todo_owner`. `launch_readiness()` returns every `todo_owner` key plus "inventory not approved" when no approved inventory is seeded.
+- **Decision:** one `business_settings` table keyed by a dotted key (`contact.phone`, `hours.weekly`, `alerts.recipients` …) with a `jsonb` value, an `is_public` flag and a `status` of `set` or `todo_owner`. `launch_readiness()` returns every `todo_owner` key, every required key with no row, and "inventory not approved" when no approved inventory is seeded. It raises an error for anyone but an admin, because no rows means ready.
 - **Rationale:** FR-012/FR-013; a readiness function gives 018 one place to check.
 - **Alternatives:** a wide single-row table (a migration for every new setting); config files (not editable by the owner, against R-152).
 
 ## R8. Admin bootstrap without committing emails
 
-- **Decision:** admin status requires both membership and an MFA-verified session (`aal2`, constitution VII); no admin can act in the app until 006 adds TOTP. `public.grant_admin(user_email text)`, callable only by the service role, looks up the `auth.users` id for the email and inserts it into `admin_users`. The operator runs `npm run admin:grant -- <email>` locally, or in production once 006 exists. The email never touches the repo.
+- **Decision:** admin status requires both membership and an MFA-verified session (`aal2`, constitution VII); no admin can act in the app until 006 adds TOTP. `public.grant_admin(user_email text)`, callable only by the service role, looks up the `auth.users` id for the email and inserts it into `admin_users`. It refuses an unconfirmed email and an email shared by several accounts. The operator runs `npm run --silent admin:grant -- <email>` locally, or in production once 006 exists. The email never touches the repo.
 - **Rationale:** FR-003 and the owner's answer (decide admins later, privately).
 - **Alternatives:** an `ADMIN_EMAILS` env list checked at runtime (that ties admin status to email, which is the legacy bug).
 

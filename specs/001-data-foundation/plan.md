@@ -91,7 +91,7 @@ scripts/inventory/
 ├── parse.ts           # pure parsing and defaults (tested)
 ├── build-review.ts    # npm run inventory:review
 └── build-seed.ts      # npm run inventory:seed
-scripts/admin-grant.ts # npm run admin:grant -- <email>
+scripts/admin-grant.ts # npm run --silent admin:grant -- <email>
 lib/env/schema.ts, lib/env/server.ts, lib/env/client.ts   # the constitution's `lib/env.ts`, split so next.config and scripts can validate without `server-only`
 lib/supabase/server.ts, lib/supabase/client.ts, lib/supabase/admin.ts   # typed clients (admin = secret key, server-only)
 types/database.ts      # generated, committed

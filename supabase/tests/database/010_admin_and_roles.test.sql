@@ -1,14 +1,20 @@
 -- Task 2 (T007, T009): admin_users, is_admin() (MFA-gated) and grant_admin().
 -- Users: ...101 is made a member directly, ...102 is never a member, ...103 is granted through
--- grant_admin().
+-- grant_admin(). ...105 is unconfirmed. ...106 to ...109 are two pairs sharing an email, which only an
+-- SSO account can do.
 begin;
-select plan(40);
+select plan(44);
 
-insert into auth.users (id, email) values
-  ('00000000-0000-4000-8000-000000000101', 'member-010@example.com'),
-  ('00000000-0000-4000-8000-000000000102', 'outsider-010@example.com'),
-  ('00000000-0000-4000-8000-000000000103', 'granted-010@example.com'),
-  ('00000000-0000-4000-8000-000000000104', 'second-010@example.com');
+insert into auth.users (id, email, email_confirmed_at, is_sso_user) values
+  ('00000000-0000-4000-8000-000000000101', 'member-010@example.com', now(), false),
+  ('00000000-0000-4000-8000-000000000102', 'outsider-010@example.com', now(), false),
+  ('00000000-0000-4000-8000-000000000103', 'granted-010@example.com', now(), false),
+  ('00000000-0000-4000-8000-000000000104', 'second-010@example.com', now(), false),
+  ('00000000-0000-4000-8000-000000000105', 'unconfirmed-010@example.com', null, false),
+  ('00000000-0000-4000-8000-000000000106', 'shared-010@example.com', now(), false),
+  ('00000000-0000-4000-8000-000000000107', 'shared-010@example.com', now(), true),
+  ('00000000-0000-4000-8000-000000000108', 'mixed-010@example.com', null, false),
+  ('00000000-0000-4000-8000-000000000109', 'mixed-010@example.com', now(), true);
 
 -- Objects and definitions ------------------------------------------------------------------------
 
@@ -124,15 +130,40 @@ select is(
   'grant_admin matches the email case-insensitively'
 );
 
--- The expected message is compared exactly, so it cannot contain the address.
+-- Expected messages are compared exactly, so they cannot contain the address.
 select throws_ok(
   $$ select public.grant_admin('nobody-010@example.com') $$,
   null::char(5),
   'no auth user with that email',
   'an unknown email raises without echoing the address'
 );
+select throws_ok(
+  $$ select public.grant_admin('unconfirmed-010@example.com') $$,
+  null::char(5),
+  'that email address is not confirmed',
+  'an account with an unconfirmed email is refused'
+);
+select throws_ok(
+  $$ select public.grant_admin('shared-010@example.com') $$,
+  null::char(5),
+  'more than one auth user with that email',
+  'an email shared by two confirmed accounts is refused'
+);
+select throws_ok(
+  $$ select public.grant_admin('mixed-010@example.com') $$,
+  null::char(5),
+  'more than one auth user with that email',
+  'a shared email is refused even when only one account is confirmed'
+);
 
 reset role;
+
+select is_empty(
+  $$ select 1 from public.admin_users
+      where user_id between '00000000-0000-4000-8000-000000000105'
+                        and '00000000-0000-4000-8000-000000000109' $$,
+  'the refused accounts are not admins'
+);
 
 select results_eq(
   $$ select count(*), count(created_by), bool_and(created_at = now()) from public.admin_users

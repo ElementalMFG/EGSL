@@ -14,14 +14,14 @@ RLS: select for admins only. No insert, update or delete policies: writes go thr
 
 ## business_settings
 
-| Column                 | Type                   | Rules                                                                                                      |
-| ---------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
-| key                    | text PK                | check `key ~ '^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$'`                                                           |
-| value                  | jsonb                  | not null; `"TODO(owner)"` when status = todo_owner; never `"TODO(owner)"` or JSON `null` when status = set |
-| status                 | text                   | check in (`set`, `todo_owner`)                                                                             |
-| is_public              | boolean                | default false                                                                                              |
-| description            | text                   | what the setting is for                                                                                    |
-| updated_at, updated_by | timestamptz, uuid null | set by the `set_updated_at()` and `set_updated_by()` triggers                                              |
+| Column                 | Type                   | Rules                                                                                                                  |
+| ---------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| key                    | text PK                | check `key ~ '^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$'`                                                                       |
+| value                  | jsonb                  | not null; `"TODO(owner)"` when status = todo_owner; never `"TODO(owner)"`, JSON `null` or blank text when status = set |
+| status                 | text                   | check in (`set`, `todo_owner`)                                                                                         |
+| is_public              | boolean                | default false                                                                                                          |
+| description            | text                   | what the setting is for                                                                                                |
+| updated_at, updated_by | timestamptz, uuid null | set by the `set_updated_at()` and `set_updated_by()` triggers                                                          |
 
 RLS: anyone can select rows where `is_public and status = 'set'`; admins can select, insert, update and delete all rows.
 
@@ -99,8 +99,8 @@ RLS: admins can select. No other policies; only the `audit_row()` trigger writes
 ## Functions
 
 - `is_admin() → boolean`: stable, `security definer set search_path = ''`. Returns true only when the session is MFA-verified (`auth.jwt() ->> 'aal' = 'aal2'`, constitution VII) **and** `exists (select 1 from public.admin_users where user_id = (select auth.uid()))`. Executable by `anon` and `authenticated`, because policies call it.
-- `grant_admin(user_email text) → uuid`: `security definer`; executable by `service_role` only (revoked from public, anon and authenticated). Raises if no auth user has that email. Idempotent.
-- `launch_readiness() → table(item text, reason text)`: admin-only. Returns each `todo_owner` setting, plus `inventory` / `not approved` when no active equipment exists.
+- `grant_admin(user_email text) → uuid`: `security definer`; executable by `service_role` only (revoked from public, anon and authenticated). Raises if no auth user has that email, if more than one has it, or if its email is not confirmed (`email_confirmed_at` is null). Idempotent.
+- `launch_readiness() → table(item text, reason text)`: admins only; anyone else gets an error with code `42501`, because no rows means ready. Returns each required key (the seeded keys above, listed in the function) that has no row as `missing`, each `todo_owner` setting as `waiting for the owner`, plus `inventory` / `not approved` when no active equipment exists.
 - `audit_row()`: trigger function (`security definer set search_path = ''`). It takes the table's primary-key column names as trigger arguments (e.g. `'user_id'`, `'key'`, `'kit_id','equipment_id'`) and stores them joined with `:` in `record_id`.
 - `set_updated_at()`: trigger function. Sets `updated_at = now()`. A separate `set_updated_by()` trigger, attached only to `business_settings`, sets `updated_by = auth.uid()`.
 

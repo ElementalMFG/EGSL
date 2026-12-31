@@ -71,7 +71,7 @@
 
 - [ ] **Step 1: Failing pgTAP**, committed on its own. Each file runs in `begin … rollback`. Impersonate with `set local role authenticated` plus `set_config('request.jwt.claims', '{"sub":"<uuid>","role":"authenticated","aal":"aal2"}', true)`; test users are inserted into `auth.users` with `@example.com` addresses.
   - 005: `btree_gist` is in schema `extensions`; on a scratch table, `set_updated_at` and `set_updated_by` set their columns (`updated_by` = the JWT `sub`); `audit_row` is `security definer` with `search_path=""` and records a two-column key as `a:b`; `anon`, `authenticated` and `service_role` have no `insert`, `update`, `delete` or `truncate` on `audit_log`; none of them can execute the trigger functions directly.
-  - 010: `is_admin()` is true for a member at `aal2`; false for a member at `aal1`, a member with no `aal` claim, a non-member at `aal2`, and `anon`; a non-member whose JWT `email` equals an admin's is false; `anon` and `authenticated` can execute `is_admin`; only `service_role` can execute `grant_admin`; `grant_admin` twice returns the same id and leaves one row; an unknown email raises `no auth user with that email`, and the message does not contain the address; `grant_admin` writes one `audit_log` insert row; a non-admin reads zero rows of `admin_users` and `audit_log`, an admin reads them.
+  - 010: `is_admin()` is true for a member at `aal2`; false for a member at `aal1`, a member with no `aal` claim, a non-member at `aal2`, and `anon`; a non-member whose JWT `email` equals an admin's is false; `anon` and `authenticated` can execute `is_admin`; only `service_role` can execute `grant_admin`; `grant_admin` twice returns the same id and leaves one row; an unknown email raises `no auth user with that email`, an unconfirmed or shared email is refused too, and no message contains the address; `grant_admin` writes one `audit_log` insert row; a non-admin reads zero rows of `admin_users` and `audit_log`, an admin reads them.
 - [ ] **Step 2:** `npx supabase test db`; expect both files to fail because the objects are missing.
 - [ ] **Step 3:** write the baseline migration per data-model.md (`audit_log`, Functions, Extensions). `grant_admin` matches email case-insensitively.
 - [ ] **Step 4:** write the admin migration per data-model.md (`admin_users`, `is_admin`, `grant_admin`, the `audit_log` admin-select policy, the `audit_row('user_id')` trigger).
@@ -115,7 +115,7 @@
 - Produces: `business_settings`; `public.launch_readiness() returns table(item text, reason text)`; seeded category slugs for Task 9.
 
 - [ ] **Step 1: Failing pgTAP**, committed on its own.
-  - 020: keys `Contact.Phone`, `.phone` and `contact phone` are refused; `anon` sees only `is_public and status = 'set'` rows; a non-admin's insert, update and delete change nothing; an `aal2` admin's update works, sets `updated_by`, and writes one audit row; the seeded keys, statuses and `is_public` flags equal the data-model.md list exactly, and every `todo_owner` value is `"TODO(owner)"`; `launch_readiness()` returns every `todo_owner` key, plus `inventory` / `not approved` once all equipment is retired inside the test; it returns zero rows for a non-admin, and `anon` cannot execute it; after an admin edit, re-running one seed row's `insert … on conflict (key) do nothing` leaves the edit in place.
+  - 020: keys `Contact.Phone`, `.phone` and `contact phone` are refused; `anon` sees only `is_public and status = 'set'` rows; a non-admin's insert, update and delete change nothing; an `aal2` admin's update works, sets `updated_by`, and writes one audit row; the seeded keys, statuses and `is_public` flags equal the data-model.md list exactly, and every `todo_owner` value is `"TODO(owner)"`; `launch_readiness()` returns every `todo_owner` key, plus `inventory` / `not approved` once all equipment is retired inside the test; it reports a required key with no row as `missing`; it refuses a non-admin with `42501`, and `anon` cannot execute it; after an admin edit, re-running one seed row's `insert … on conflict (key) do nothing` leaves the edit in place.
   - 015: the table's `(slug, name, sort_order, active)` rows equal the 15 in data-model.md.
 - [ ] **Step 2:** `npx supabase test db`; expect both to fail.
 - [ ] **Step 3:** write the migration per data-model.md. `launch_readiness()` gates on `is_admin()`.
@@ -161,7 +161,7 @@
 
 - [ ] **Step 1: Failing Vitest**, committed on its own: one email calls `rpc` once with it and returns 0; output shows `o***@example.com` and never `owner@example.com`; no argument, two arguments, or a non-email returns 1 without calling `rpc`; an `rpc` error returns 1 and prints the message with the address masked if present; the source has no `fs` import.
 - [ ] **Step 2:** run it; expect FAIL on the missing module. Implement; expect PASS.
-- [ ] **Step 3:** against the local stack, `npm run admin:grant -- nobody@example.com` exits 1 with `no auth user with that email`. Commit.
+- [ ] **Step 3:** against the local stack, `npm run --silent admin:grant -- nobody@example.com` exits 1 with `no auth user with that email`. Commit.
 
 ### Task 7: Storage buckets and private links
 

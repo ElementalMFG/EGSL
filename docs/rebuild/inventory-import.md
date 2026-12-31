@@ -1,7 +1,8 @@
 # Loading your inventory
 
 This page is for the business owner. It explains how to check the item list taken from your 2025
-inventory sheet, approve it, and load it. The last part explains how to make someone an admin.
+inventory sheet, approve it, and load it. The last part explains how to make someone an admin,
+and how to remove one.
 
 **Nothing is loaded until you approve it.**
 
@@ -191,7 +192,9 @@ TODO(owner): which people should be admins.
 1. The person needs an account first. There is no sign-up screen yet. On the local database you can
    add one at `http://127.0.0.1:54323`, under **Authentication**.
 2. Only give rights to a **verified** account: one where you know the email address really belongs to
-   that person. The command does not check this for you.
+   that person. The command refuses an account whose email is not confirmed, but a confirmed email is
+   not proof on its own: the local database can mark an email as confirmed without sending a message.
+   So check with the person first.
 3. Run this in the project folder, with the person's address in place of `<email>`:
 
    ```sh
@@ -201,8 +204,37 @@ TODO(owner): which people should be admins.
    Keep `--silent`. Without it, the full address is printed on the screen.
 
 4. It answers `Granted admin rights to`, followed by the address partly hidden. Running it again does
-   no harm. `no auth user with that email` means there is no account yet, or the address is mistyped.
+   no harm. If it refuses, nothing has changed, and the message says why:
+
+   | The message says                          | What it means                                                                                 |
+   | ----------------------------------------- | --------------------------------------------------------------------------------------------- |
+   | `no auth user with that email`            | There is no account yet, or the address is mistyped.                                          |
+   | `that email address is not confirmed`     | The account exists, but its email was never confirmed. The person must confirm it first.      |
+   | `more than one auth user with that email` | Two accounts share the address, so the command cannot tell which one you mean. Ask the agent. |
 
 The command uses the database named in your private `.env.local` file. That file must have all four
 required values filled in: the three Supabase values and the site address. See "Getting started" in
 `README.md`. The file holds secret keys. Never share it or save it into the project history.
+
+### Removing an admin
+
+There is no screen or command for this yet. The operator removes the person's row from the
+`admin_users` table in the **local** database.
+
+1. Open the database in a terminal. Do not use the SQL Editor at `http://127.0.0.1:54323`: it can save
+   what you type, with the address, as a file in the project.
+
+   ```sh
+   docker exec -it supabase_db_eg-platform psql -U postgres
+   ```
+
+2. Run this with the person's address in place of `<email>`:
+
+   ```sql
+   delete from public.admin_users
+   where user_id in (select id from auth.users where lower(email) = lower('<email>'))
+   returning user_id;
+   ```
+
+3. `DELETE 1` means the person is no longer an admin. `DELETE 0` means they were not an admin, or the
+   address is mistyped. Their account stays; only the admin rights go. Type `\q` to leave.

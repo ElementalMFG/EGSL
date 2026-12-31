@@ -23,7 +23,7 @@
 **Goal**: RLS everywhere, an MFA-gated admin check keyed on account id, anon/customer/admin boundaries, and audit on every change.
 **Independent test**: the role suites pass on a clean stack (the CI database job while the local DB is unavailable).
 
-- [x] T007 [P] [US1] Write failing pgTAP for admin in `supabase/tests/database/010_admin_and_roles.test.sql`: `is_admin()` is true only with `aal2` and membership; an admin at `aal1` gets false; the email-spoof case is refused; `is_admin()` is executable by anon and authenticated; `grant_admin` isn't executable by anon or authenticated, is idempotent, and errors on an unknown email (contracts/db-functions.md)
+- [x] T007 [P] [US1] Write failing pgTAP for admin in `supabase/tests/database/010_admin_and_roles.test.sql`: `is_admin()` is true only with `aal2` and membership; an admin at `aal1` gets false; the email-spoof case is refused; `is_admin()` is executable by anon and authenticated; `grant_admin` isn't executable by anon or authenticated, is idempotent, and errors on an unknown, unconfirmed or shared email (contracts/db-functions.md)
 - [x] T008 [P] [US1] Write failing pgTAP for audit in `supabase/tests/database/040_audit.test.sql`: insert, update and delete on an audited table each write one `audit_log` row with actor, action and old/new rows; `kit_items` gets a composite `record_id`; non-admins can't read `audit_log`; anon, authenticated and service_role can't write it directly
 - [x] T009 [US1] Create `supabase/migrations/<ts>_admin.sql`: `admin_users` (data-model.md admin_users.user_id, admin_users.created_at, admin_users.created_by); `is_admin()` requiring `aal2` plus membership, granted to anon and authenticated; `grant_admin(user_email)` as `security definer set search_path = ''`, revoked from public, anon and authenticated and granted to service_role; the `audit_log` admin-select policy; the `audit_row('user_id')` trigger on `admin_users`
 - [x] T010 [P] [US1] Write failing pgTAP for catalog access and constraints in `supabase/tests/database/030_catalog_constraints.test.sql`: anon reads only active categories, equipment and kits; anon and customers can't write; customers can't read `equipment_units`; admins (aal2) have full access; every check constraint in data-model.md for these tables rejects bad values; units can't be attached to pooled items, and an item with units can't be switched to pooled; anon, authenticated and service_role have no `truncate`
@@ -33,7 +33,7 @@
   - equipment_units (data-model.md equipment_units.equipment_id with on delete restrict, equipment_units.label, equipment_units.status), plus the serialized-only triggers
   - kits (data-model.md kits.import_key, kits.name, kits.booking_mode, kits.price_cents, kits.price_period, kits.status) and kit_items (data-model.md kit_items.quantity)
 - [x] T012 [P] [US1] Write a failing Vitest test in `tests/admin/admin-grant.test.ts`: the script reads the email only from argv, calls `grant_admin` through the admin client (mocked), never writes the email to disk or logs it in full, and exits non-zero on error
-- [x] T013 [US1] Implement `scripts/admin-grant.ts` (`npm run admin:grant -- <email>`), using `lib/env/schema.ts` for configuration
+- [x] T013 [US1] Implement `scripts/admin-grant.ts` (`npm run --silent admin:grant -- <email>`), using `lib/env/schema.ts` for configuration
 
 ## Phase 4: User Story 2 - Real inventory through an owner review (P1)
 
@@ -73,7 +73,7 @@
   - anon sees only public `set` rows; non-admins can't write; admins (aal2) can
   - changes are audited and `updated_by` is set
   - every seeded key in data-model.md exists with its status and `is_public`
-  - `launch_readiness()` lists the `todo_owner` keys and `inventory / not approved`, and returns zero rows for non-admins
+  - `launch_readiness()` lists the `todo_owner` keys and `inventory / not approved`, reports required keys with no row as `missing`, and refuses non-admins with `42501`
 - [x] T025 [US3] Create `supabase/migrations/<ts>_settings.sql`: `business_settings` (data-model.md business_settings.key, business_settings.value, business_settings.status, business_settings.is_public, business_settings.description, business_settings.updated_at, business_settings.updated_by), with explicit grants, RLS, `audit_row('key')` and updated_at triggers, and `launch_readiness()` granted to authenticated
 - [x] T026 [US3] Seed the settings in `supabase/seed/10-settings.sql`: the business-facts.md facts as `set` and public; contact, hours, timezone, service area, alerts, years and the eight rental policy values as `todo_owner` (data-model.md seeded keys)
 
