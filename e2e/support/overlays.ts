@@ -39,6 +39,14 @@ export const OVERLAYS: readonly Overlay[] = [
     kind: 'dialog' as const,
   })),
   {
+    name: 'the folded admin menu',
+    path: '/design/admin',
+    size: PHONE,
+    trigger: button('Menu'),
+    find: dialog('Menu'),
+    kind: 'dialog',
+  },
+  {
     name: 'the sample drop-down',
     path: '/design',
     trigger: button('Sample one'),

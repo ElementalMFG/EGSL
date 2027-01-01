@@ -790,6 +790,9 @@ export default function DesignPage() {
             <Link href="/design/sign-in" className={buttonVariants({ variant: 'outline' })}>
               Sign-in frame
             </Link>
+            <Link href="/design/admin" className={buttonVariants({ variant: 'outline' })}>
+              Admin frame
+            </Link>
           </div>
         </Section>
 
