@@ -34,12 +34,31 @@ export const SAYS = {
   lastAdmin: 'The last admin cannot be removed.',
   noAdminAnyMore: 'This person is not an admin any more.',
   appGone: 'This code app is not in your list any more.',
+  newPasswordMissing: 'Please enter a new password.',
+  ownNameMissing: 'Please enter your name.',
+  ownNameLong: 'Please use at most 120 characters.',
+  phoneWrong: 'Please enter a whole phone number, or leave this empty.',
+  companyLong: 'Please use at most 120 characters.',
+  hadAccount:
+    'You already had an account, so you are signed in to it. The name and password you just typed were not used.',
+  samePassword: 'This is your password already. Please choose another one.',
+  wrongCurrent: 'Your current password is not right.',
+  codeTooOld: 'The code from the email was given too long ago. Please ask for a new email.',
+  tryLater: 'That did not work just now. Please try again in a few minutes.',
+
+  takenAddress: 'Another account has this address.',
+  sameAddress: 'This is the address of the account already.',
+  staffUsedUp: 'We cannot send email just now. Please try again tomorrow.',
+  noCustomer: 'This customer is not in the list any more.',
   changeFailed: 'That did not work just now. Look at the list, then try again in a few minutes.',
 }
 
 /** The screen after asking for an email, the same for every address. */
 export const emailAsked = (address: string): string =>
   `An email is on its way to ${address}. It has a code and a link, valid for one hour. If no new email comes, use the newest one you have.`
+
+/** For staff: the code in it is not theirs to know about. */
+export const staffSent = (address: string): string => `An email is on its way to ${address}.`
 
 export type FormState<Field extends string = string> = {
   /** A sentence for each field that is not right. */
@@ -48,11 +67,31 @@ export type FormState<Field extends string = string> = {
   problem?: string
 }
 
-export type SignInState = FormState<'email' | 'password'> & { email?: string; stay?: boolean }
+/** Forms that a stranger can send. `robotCheck`: show the check against robots from now on. */
+type Checked = { robotCheck?: boolean }
+
+export type SignInState = FormState<'email' | 'password'> & Checked & { email?: string; stay?: boolean }
+export type AskEmailState = FormState<'email'> & Checked & { email?: string }
+export type RegisterState = FormState<'code' | 'name' | 'password' | 'phone' | 'company'> & {
+  name?: string
+  phone?: string
+  company?: string
+  news?: boolean
+}
+export type NewPasswordState = FormState<'current' | 'password' | 'appCode'> & { done?: boolean }
+export type NameState = FormState<'name'> & { name?: string; saved?: boolean }
+export type DoneState = FormState & { done?: boolean }
+/** `old`: the link is damaged or too old. */
+export type SignOutLinkState = DoneState & { old?: boolean }
+/** `done`: the address that the account has now. */
+export type NewAddressState = FormState & { done?: string; old?: boolean }
+/** `sent`: the address that the email went to. */
+export type SendResetState = FormState & { sent?: string }
+export type ChangeEmailState = FormState<'email'> & { email?: string; sent?: string }
 export type EmailCodeState = FormState<'code'> & { stay?: boolean }
-export type SendAgainState = FormState & { sent?: boolean }
+export type SendAgainState = FormState & Checked & { sent?: boolean }
 export type LinkState = FormState & { stay?: boolean; /** Used, damaged or too old. */ old?: boolean }
-export type PasswordState = FormState<'password'>
+export type PasswordState = FormState<'password'> & Checked
 export type CodeState = FormState<'code'>
 
 /** An app that was begun: its picture and its key are shown this once. */

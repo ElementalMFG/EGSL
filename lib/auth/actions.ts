@@ -4,7 +4,7 @@ import { refresh } from 'next/cache'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
-import { readAccess, requireAdmin } from '@/lib/auth/access'
+import { readAccess, requireAdmin, requireUser } from '@/lib/auth/access'
 import { addedApps } from '@/lib/auth/added-apps'
 import {
   confirmApp,
@@ -15,30 +15,47 @@ import {
 } from '@/lib/auth/admin-apps'
 import { askedAddress, forgetAddress, keepAddress } from '@/lib/auth/asked-address'
 import { BY_LINK_COOKIE, BY_LINK_SECONDS } from '@/lib/auth/by-link'
-import { openedLink } from '@/lib/auth/email-link'
+import { checkPassword } from '@/lib/auth/common-passwords'
+import { type CodeKind, openedLink } from '@/lib/auth/email-link'
 import {
   type AddAppState,
   type AdminState,
+  type AskEmailState,
+  type ChangeEmailState,
   type CodeState,
+  type DoneState,
   type EmailCodeState,
   type FormState,
   type LinkState,
+  type NameState,
+  type NewAddressState,
   type NewApp,
+  type NewPasswordState,
   type PasswordState,
+  type RegisterState,
   type RemoveAppState,
   SAYS,
   type SendAgainState,
+  type SendResetState,
   type SignInState,
+  type SignOutLinkState,
 } from '@/lib/auth/form-state'
 import { normalEmail } from '@/lib/auth/normal-email'
+import { PASSWORD_MESSAGES } from '@/lib/auth/password'
 import { smallQrCode } from '@/lib/auth/qr-picture'
+import { passedRobotCheck, showsRobotCheck } from '@/lib/auth/robots'
 import {
+  changeAddress,
+  confirmNewAddress,
   requestCode,
   sendNewLink,
+  sendReset,
+  setPassword,
   signInWithCode,
   signInWithLink,
   signInWithPassword,
   signOut,
+  signOutEverywhere,
 } from '@/lib/auth/service'
 import { privateCookie } from '@/lib/auth/session-cookies'
 import { pageAfter, returnPath, signInAddress } from '@/lib/auth/sign-in-pages'
@@ -76,13 +93,19 @@ const textOf = (value: unknown) => (typeof value === 'string' ? value.slice(0, 1
 
 const SITE = clientEnv.NEXT_PUBLIC_SITE_URL
 const TEAM = '/admin/team'
-const signInPage = (step: '/login' | '/login/admin', next: unknown) =>
+type Step = '/login' | '/login/admin' | '/signup' | '/reset-password'
+const signInPage = (step: Step, next: unknown) =>
   signInAddress(step, typeof next === 'string' ? next : null, SITE)
 /** The page to return to, before it is kept or sent. Null when there is none, or it is not for that. */
 function nextIn({ next }: Record<string, unknown>): string | null {
   const path = returnPath(next, SITE)
   // What is refused becomes the account page.
   return path === '/customer' && next !== path ? null : path
+}
+/** The same page with its next part: the code of an email, a new password, or that the account was there already. */
+function nextPart(page: '/signup' | '/reset-password', part: 'code' | 'new' | 'known', next: unknown) {
+  const address = signInPage(page, next)
+  return `${address}${address.includes('?') ? '&' : '?'}step=${part}`
 }
 const goOn = (access: SignedIn, next: unknown): never => redirect(pageAfter(access, next, SITE))
 
@@ -102,14 +125,18 @@ const aboutCode = (reason: Reason) =>
 
 // Signing in ----------------------------------------------------------------------------------------
 
-/** Whether the visitor passed the check against robots. No form shows it yet, so the stricter limits count (T039). */
-const checkedForRobots = false
+/** Part of every answer, because the check must stay on the page while somebody corrects a field. */
+const robots = async () => ((await showsRobotCheck()) ? { robotCheck: true } : {})
 
 /**
  * Nothing tells a first visit from a browser that blocks cookies, until one was sent and did or did not come back. So
  * after the step that sends the first ones, /auth/cookies looks and leads on.
  */
 const sendsNoCookies = async () => (await cookies()).getAll().length === 0
+
+/** Nobody asked for an email in this browser, or too long ago, or it brings back no cookie at all. */
+const askFirst = async (page: Step): Promise<never> =>
+  redirect((await sendsNoCookies()) ? '/login?cookies=blocked' : page)
 
 const BESIDE_PASSWORD = {
   wrong: SAYS.wrongPassword,
@@ -125,23 +152,26 @@ const aboutEmail = (reason: 'used_up' | 'down') => ({
 /** The form of `/login`, with a button for each way in: the password, or an email with a code (`way=email`). */
 export async function signIn(_: SignInState, form: FormData): Promise<SignInState> {
   const fields = fieldsOf(form)
-  const kept = { email: textOf(fields.email), stay: fields.stay !== undefined }
+  const typed = { email: textOf(fields.email), stay: fields.stay !== undefined }
   const isFirst = await sendsNoCookies()
+  const no = async (said: SignInState) => ({ ...typed, ...said, ...(await robots()) })
 
   if (fields.way === 'email') {
     const given = z.object({ email }).safeParse(fields)
-    if (!given.success) return { ...kept, faults: faultsOf(given.error) }
+    if (!given.success) return no({ faults: faultsOf(given.error) })
     const next = nextIn(fields)
+    const checkedForRobots = await passedRobotCheck(form)
     const asked = await requestCode('sign_in', { ...given.data, next, checkedForRobots })
-    if (!asked.ok) return { ...kept, ...aboutEmail(asked.reason) }
-    await keepAddress('sign_in', { ...given.data, next, stay: kept.stay })
+    if (!asked.ok) return no(aboutEmail(asked.reason))
+    await keepAddress('sign_in', { ...given.data, next, stay: typed.stay })
     redirect(isFirst ? '/auth/cookies?step=code' : '/login/code')
   }
 
   const given = z.object({ email, password }).safeParse(fields)
-  if (!given.success) return { ...kept, faults: faultsOf(given.error) }
-  const result = await signInWithPassword({ ...given.data, stay: kept.stay, checkedForRobots })
-  if (!result.ok) return { ...kept, ...aboutPassword(result.reason) }
+  if (!given.success) return no({ faults: faultsOf(given.error) })
+  const checkedForRobots = await passedRobotCheck(form)
+  const result = await signInWithPassword({ ...given.data, stay: typed.stay, checkedForRobots })
+  if (!result.ok) return no(aboutPassword(result.reason))
   if (isFirst) {
     redirect(`/auth/cookies?${new URLSearchParams({ next: textOf(fields.next) })}`)
   }
@@ -165,14 +195,25 @@ export async function giveEmailCode(_: EmailCodeState, form: FormData): Promise<
   return { stay, ...(code ? { faults: { code } } : { problem: SAYS.down }) }
 }
 
-export async function sendCodeAgain(): Promise<SendAgainState> {
-  const asked = await askedAddress('sign_in')
-  if (!asked) redirect('/login')
+/** Where each kind of email is asked for. */
+const ASKED_ON: Record<CodeKind, Step> = {
+  sign_in: '/login',
+  sign_up: '/signup',
+  reset: '/reset-password',
+}
+const kindOf = (value: unknown): CodeKind => (value === 'sign_up' || value === 'reset' ? value : 'sign_in')
+
+/** The same email once more: `kind` says which, and is missing for signing in. */
+export async function sendCodeAgain(_: SendAgainState, form: FormData): Promise<SendAgainState> {
+  const kind = kindOf(form.get('kind'))
+  const asked = await askedAddress(kind)
+  if (!asked) return askFirst(ASKED_ON[kind])
   const { email: address, next, stay } = asked
-  const result = await requestCode('sign_in', { email: address, next, checkedForRobots })
-  if (!result.ok) return aboutEmail(result.reason)
-  await keepAddress('sign_in', { email: address, next, stay })
-  return { sent: true }
+  const checkedForRobots = await passedRobotCheck(form)
+  const result = await requestCode(kind, { email: address, next, checkedForRobots })
+  if (!result.ok) return { ...aboutEmail(result.reason), ...(await robots()) }
+  await keepAddress(kind, { email: address, next, stay })
+  return { sent: true, ...(await robots()) }
 }
 
 /** The press on the page of the link, which uses it up. */
@@ -185,7 +226,7 @@ export async function confirmLink(_: LinkState, form: FormData): Promise<LinkSta
   if (result.ok) {
     await forgetAddress()
     ;(await cookies()).set(BY_LINK_COOKIE, '1', privateCookie(BY_LINK_SECONDS))
-    if (opened?.kind === 'reset') redirect(signInAddress('/reset-password', opened.next, SITE))
+    if (opened?.kind === 'reset') redirect(nextPart('/reset-password', 'new', opened.next))
     return goOn(result.access, opened?.next)
   }
   if (result.reason === 'old_link') return { stay, old: true }
@@ -196,7 +237,7 @@ export async function confirmLink(_: LinkState, form: FormData): Promise<LinkSta
 /** Another email like the one whose link is old. */
 export async function sendLinkAgain(_: FormState, form: FormData): Promise<FormState> {
   const link = textOf(fieldsOf(form).link)
-  const result = await sendNewLink({ checkedForRobots, link })
+  const result = await sendNewLink({ checkedForRobots: await passedRobotCheck(form), link })
   if (!result.ok) {
     if (result.reason === 'start_again') redirect('/login')
     if (result.reason === 'other_link') return { problem: SAYS.otherLink }
@@ -206,14 +247,14 @@ export async function sendLinkAgain(_: FormState, form: FormData): Promise<FormS
   const isReset = kind === 'reset'
   // To finish a registration, its code is enough: nothing was typed yet that could be lost.
   await keepAddress(isReset ? 'reset' : 'sign_in', { email: address, next, stay: false })
-  redirect(isReset ? '/reset-password' : '/login/code')
+  redirect(isReset ? nextPart('/reset-password', 'code', null) : '/login/code')
 }
 
 /** For an admin who is signed in without a password, or whose time is over. */
 export async function giveAdminPassword(_: PasswordState, form: FormData): Promise<PasswordState> {
   const fields = fieldsOf(form)
   const given = z.object({ password }).safeParse(fields)
-  if (!given.success) return { faults: faultsOf(given.error) }
+  if (!given.success) return { faults: faultsOf(given.error), ...(await robots()) }
   const { access, person } = await readAccess()
   if (access === 'down') return { problem: SAYS.down }
   if (!person) redirect(signInPage('/login', fields.next))
@@ -221,10 +262,228 @@ export async function giveAdminPassword(_: PasswordState, form: FormData): Promi
     email: person.email,
     ...given.data,
     stay: false,
-    checkedForRobots,
+    checkedForRobots: await passedRobotCheck(form),
   })
-  return result.ok ? goOn(result.access, fields.next) : aboutPassword(result.reason)
+  return result.ok
+    ? goOn(result.access, fields.next)
+    : { ...aboutPassword(result.reason), ...(await robots()) }
 }
+
+// Registering and a new password ------------------------------------------------------------------------
+
+/** The first part of /signup and /reset-password. The answer is the same for every address (FR-013). */
+async function askWith(kind: CodeKind, page: '/signup' | '/reset-password', form: FormData) {
+  const fields = fieldsOf(form)
+  const no = async (said: AskEmailState): Promise<AskEmailState> => ({
+    email: textOf(fields.email),
+    ...said,
+    ...(await robots()),
+  })
+  const given = z.object({ email }).safeParse(fields)
+  if (!given.success) return no({ faults: faultsOf(given.error) })
+  const next = nextIn(fields)
+  const checkedForRobots = await passedRobotCheck(form)
+  const asked = await requestCode(kind, { ...given.data, next, checkedForRobots })
+  if (!asked.ok) return no(aboutEmail(asked.reason))
+  await keepAddress(kind, { ...given.data, next, stay: false })
+  redirect(nextPart(page, 'code', next))
+}
+
+export async function askToSignUp(_: AskEmailState, form: FormData): Promise<AskEmailState> {
+  return askWith('sign_up', '/signup', form)
+}
+
+export async function askToReset(_: AskEmailState, form: FormData): Promise<AskEmailState> {
+  return askWith('reset', '/reset-password', form)
+}
+
+// What the database refuses in these texts (customers_name_is_readable and its neighbours): characters that break or
+// turn the line, and letters that show nothing.
+const UNREADABLE = /[\p{Cc}\u115f\u1160\u200e\u200f\u2028-\u202e\u2066-\u2069\u2800\u3164\uffa0]/gu
+const VISIBLE = /[\p{L}\p{N}\p{P}\p{S}]/u
+const cleaned = (value: unknown) => {
+  const text = typeof value === 'string' ? value.replace(UNREADABLE, ' ').replace(/\s+/g, ' ').trim() : ''
+  return VISIBLE.test(text) ? text : ''
+}
+const ownName = z.preprocess(cleaned, z.string().min(1, SAYS.ownNameMissing).max(120, SAYS.ownNameLong))
+const optional = (rule: z.ZodString) => z.preprocess((value) => cleaned(value) || null, z.nullable(rule))
+const newPassword = z
+  .string(SAYS.newPasswordMissing)
+  .min(1, SAYS.newPasswordMissing)
+  .max(1000, PASSWORD_MESSAGES.long)
+const registration = z.object({
+  code: typed(SAYS.emailCodeMissing),
+  name: ownName,
+  password: newPassword,
+  phone: optional(z.string().min(5, SAYS.phoneWrong).max(40, SAYS.phoneWrong)),
+  company: optional(z.string().max(120, SAYS.companyLong)),
+})
+
+/** The second part of /signup, in one press. Everything is checked before the code is used up. */
+export async function register(_: RegisterState, form: FormData): Promise<RegisterState> {
+  const fields = fieldsOf(form)
+  const kept = {
+    name: textOf(fields.name),
+    phone: textOf(fields.phone),
+    company: textOf(fields.company),
+    news: fields.news !== undefined,
+  }
+  const asked = await askedAddress('sign_up')
+  if (!asked) return askFirst('/signup')
+  const given = registration.safeParse(fields)
+  const weak = typeof fields.password === 'string' && checkPassword(fields.password, asked.email)
+  const faults: RegisterState['faults'] = {
+    ...(weak ? { password: PASSWORD_MESSAGES[weak] } : {}),
+    ...(given.success ? {} : faultsOf(given.error)),
+  }
+  if (!given.success || weak) return { ...kept, faults }
+
+  const { code, password: chosen, ...details } = given.data
+  const result = await signInWithCode({ email: asked.email, code, stay: false })
+  if (!result.ok) {
+    const fault = aboutCode(result.reason)
+    return { ...kept, ...(fault ? { faults: { code: fault } } : { problem: SAYS.down }) }
+  }
+  await forgetAddress()
+  if (result.hadAccount) redirect(nextPart('/signup', 'known', asked.next))
+
+  // With their own token, so the database lets them change no row but theirs.
+  const supabase = await createServerSupabase()
+  const { error } = await supabase
+    .from('customers')
+    .update({ ...details, ...(kept.news ? { news_consent_at: new Date().toISOString() } : {}) })
+    .eq('email', normalEmail(asked.email))
+  // They are in all the same, and the account page asks for a name that is missing.
+  if (error) console.error(`Registering: keeping the details failed (${error.code})`)
+  const set = await setPassword({ password: chosen })
+  // The code is used up, but for some minutes it still allows a password.
+  if (!set.ok) redirect(nextPart('/reset-password', 'new', asked.next))
+  return goOn(result.access, asked.next)
+}
+
+/** The second part of /reset-password. */
+export async function giveResetCode(_: CodeState, form: FormData): Promise<CodeState> {
+  const asked = await askedAddress('reset')
+  if (!asked) return askFirst('/reset-password')
+  const given = z.object({ code: typed(SAYS.emailCodeMissing) }).safeParse(fieldsOf(form))
+  if (!given.success) return { faults: faultsOf(given.error) }
+  const result = await signInWithCode({ email: asked.email, code: given.data.code, stay: false })
+  if (result.ok) {
+    await forgetAddress()
+    redirect(nextPart('/reset-password', 'new', asked.next))
+  }
+  const code = aboutCode(result.reason)
+  return code ? { faults: { code } } : { problem: SAYS.down }
+}
+
+/** What setPassword() says, beside its field. */
+function aboutNewPassword(reason: Reason): NewPasswordState {
+  switch (reason) {
+    case 'short':
+    case 'long':
+    case 'common':
+    case 'address':
+      return { faults: { password: PASSWORD_MESSAGES[reason] } }
+    case 'same':
+      return { faults: { password: SAYS.samePassword } }
+    case 'wrong':
+      return { faults: { current: SAYS.wrongCurrent } }
+    case 'wrong_app_code':
+      return { faults: { appCode: SAYS.wrongCode } }
+    case 'used':
+      return { faults: { appCode: SAYS.usedCode } }
+    case 'app_code_needed':
+      return { faults: { appCode: SAYS.appCodeMissing } }
+    case 'paused':
+      // The password or the app code: both have the same pause.
+      return { problem: SAYS.pausedCode }
+    case 'code_needed':
+    case 'current_needed':
+      return { problem: SAYS.codeTooOld }
+    default:
+      return { problem: SAYS.tryLater }
+  }
+}
+/** Only admins have the field. */
+const appCodeIn = (fields: Record<string, unknown>) => {
+  const code = textOf(fields.appCode).trim()
+  return code ? { appCode: code } : {}
+}
+
+/** The last part of /reset-password, for who gave a code or pressed a link a moment ago. */
+export async function setNewPassword(_: NewPasswordState, form: FormData): Promise<NewPasswordState> {
+  await requireUser()
+  const fields = fieldsOf(form)
+  const given = z.object({ password: newPassword }).safeParse(fields)
+  if (!given.success) return { faults: faultsOf(given.error) }
+  const result = await setPassword({ password: given.data.password, ...appCodeIn(fields) })
+  if (!result.ok) {
+    if (result.reason === 'signed_out') redirect(signInPage('/reset-password', fields.next))
+    return aboutNewPassword(result.reason)
+  }
+  const { access, person } = await readAccess()
+  return person ? goOn(access, fields.next) : redirect(signInPage('/login', fields.next))
+}
+
+// The account page --------------------------------------------------------------------------------------
+
+const ACCOUNT = '/customer'
+
+export async function saveName(_: NameState, form: FormData): Promise<NameState> {
+  const { id } = await requireUser()
+  const fields = fieldsOf(form)
+  const given = z.object({ name: ownName }).safeParse(fields)
+  if (!given.success) return { name: textOf(fields.name), faults: faultsOf(given.error) }
+  const { name } = given.data
+  const supabase = await createServerSupabase()
+  const { error } = await supabase.from('customers').update({ name }).eq('id', id)
+  if (error) return { name, problem: SAYS.tryLater }
+  refresh()
+  return { name, saved: true }
+}
+
+/** Somebody without a password sets their first one on /reset-password, after an email. */
+export async function changePassword(_: NewPasswordState, form: FormData): Promise<NewPasswordState> {
+  await requireUser()
+  const fields = fieldsOf(form)
+  const given = z.object({ current: password, password: newPassword }).safeParse(fields)
+  if (!given.success) return { faults: faultsOf(given.error) }
+  const result = await setPassword({ ...given.data, ...appCodeIn(fields) })
+  if (!result.ok) {
+    beginAgain(result.reason, ACCOUNT)
+    return aboutNewPassword(result.reason)
+  }
+  refresh()
+  return { done: true }
+}
+
+export async function signOutElsewhere(): Promise<DoneState> {
+  await requireUser()
+  const result = await signOut('others')
+  if (result.ok) return { done: true }
+  beginAgain(result.reason, ACCOUNT)
+  return { problem: SAYS.tryLater }
+}
+
+// The two links that are ours ----------------------------------------------------------------------------
+
+/** The press on /auth/signed-out-everywhere. This browser stays as it is, whoever is signed in. */
+export async function signOutByLink(_: SignOutLinkState, form: FormData): Promise<SignOutLinkState> {
+  const result = await signOutEverywhere({ token: textOf(form.get('token')) })
+  if (result.ok) return { done: true }
+  return result.reason === 'old_link' ? { old: true } : { problem: SAYS.tryLater }
+}
+
+/** The press on /auth/confirm for a new address. It signs nobody in. */
+export async function confirmAddress(_: NewAddressState, form: FormData): Promise<NewAddressState> {
+  const result = await confirmNewAddress({ link: textOf(form.get('link')) })
+  if (result.ok) return { done: result.email }
+  if (result.reason === 'old_link') return { old: true }
+  if (result.reason === 'other_link') return { problem: SAYS.otherLink }
+  return { problem: result.reason === 'taken' ? SAYS.takenAddress : SAYS.tryLater }
+}
+
+// The steps of an admin ------------------------------------------------------------------------------------
 
 export async function giveSetupCode(_: CodeState, form: FormData): Promise<CodeState> {
   const fields = fieldsOf(form)
@@ -285,6 +544,39 @@ export async function addSetupApp(state: AddAppState, form: FormData): Promise<A
   if (result.reason === 'start_again') return { name: app.name, faults: { name: SAYS.startAgain } }
   const code = aboutCode(result.reason)
   return code ? { ...kept, faults: { code } } : { ...kept, problem: SAYS.down }
+}
+
+// The customers, for staff --------------------------------------------------------------------------------
+
+const CUSTOMERS = '/admin/customers'
+
+export async function sendResetEmail(_: SendResetState, form: FormData): Promise<SendResetState> {
+  await requireAdmin()
+  const result = await sendReset({ userId: textOf(form.get('user')) })
+  if (result.ok) return { sent: result.email }
+  // Here it means that the customer is gone, not that the person may not be here.
+  if (result.reason === 'not_allowed') return { problem: SAYS.noCustomer }
+  beginAgain(result.reason, CUSTOMERS)
+  return { problem: result.reason === 'used_up' ? SAYS.staffUsedUp : SAYS.tryLater }
+}
+
+/** Sends a link to the new address. Nothing changes before its press. */
+export async function changeCustomerEmail(_: ChangeEmailState, form: FormData): Promise<ChangeEmailState> {
+  await requireAdmin()
+  const typed = textOf(form.get('email'))
+  const given = z.object({ email }).safeParse({ email: typed })
+  if (!given.success) return { email: typed, faults: faultsOf(given.error) }
+  const result = await changeAddress({ userId: textOf(form.get('user')), newEmail: given.data.email })
+  if (result.ok) return { sent: given.data.email }
+  const fault = (
+    { taken: SAYS.takenAddress, same: SAYS.sameAddress, no_address: SAYS.emailMissing } as Partial<
+      Record<Reason, string>
+    >
+  )[result.reason]
+  if (fault) return { email: typed, faults: { email: fault } }
+  if (result.reason === 'not_allowed') return { email: typed, problem: SAYS.noCustomer }
+  beginAgain(result.reason, CUSTOMERS)
+  return { email: typed, problem: SAYS.tryLater }
 }
 
 // The Team page -------------------------------------------------------------------------------------

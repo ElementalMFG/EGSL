@@ -1,7 +1,8 @@
 import 'server-only'
 import { isIPv4 } from 'node:net'
+import { headers } from 'next/headers'
 import { z } from 'zod'
-import { asServer } from '@/lib/auth/service-client'
+import { addressOf, asServer } from '@/lib/auth/service-client'
 import { UNKNOWN_VISITOR } from '@/lib/auth/visitor'
 import { serverEnv } from '@/lib/env/server'
 
@@ -95,3 +96,10 @@ export async function needsRobotCheck(ip: string): Promise<boolean> {
     return false
   }
 }
+
+/** For a page with such a form, and for the answer of its action. */
+export const showsRobotCheck = async (): Promise<boolean> => needsRobotCheck(addressOf(await headers()))
+
+/** For an action: once for each form that was sent. */
+export const passedRobotCheck = async (form: FormData): Promise<boolean> =>
+  passesRobotCheck(form.get('cf-turnstile-response'), addressOf(await headers()))

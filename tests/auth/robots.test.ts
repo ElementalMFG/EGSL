@@ -30,7 +30,11 @@ type Robots = {
   passesRobotCheck(token: unknown, ip: string): Promise<boolean>
   /** Whether the forms show the check to this visitor. */
   needsRobotCheck(ip: string): Promise<boolean>
+  /** The same two, for the visitor of this request. */
+  passedRobotCheck(form: FormData): Promise<boolean>
+  showsRobotCheck(): Promise<boolean>
 }
+vi.mock('next/headers', () => ({ headers: async () => new Headers({ 'x-forwarded-for': VISITOR }) }))
 const load = () => vi.importActual<Robots>('@/lib/auth/robots')
 /** Cloudflare takes a form as well as JSON. */
 async function fieldsOf(request: Request): Promise<Record<string, unknown>> {
@@ -206,5 +210,20 @@ describe('needsRobotCheck', () => {
     }
     const { needsRobotCheck } = await load()
     expect(typeof (await needsRobotCheck(VISITOR))).toBe('boolean')
+  })
+})
+
+describe('for a page and its action', () => {
+  it('takes the visitor from the request and the token from the form', async () => {
+    const { passedRobotCheck, showsRobotCheck } = await load()
+    const form = new FormData()
+    expect(await passedRobotCheck(form)).toBe(false)
+    expect(asked).toEqual([])
+    form.set('cf-turnstile-response', TOKEN)
+    expect(await passedRobotCheck(form)).toBe(true)
+    expect(asked[0]?.fields).toMatchObject({ response: TOKEN, remoteip: VISITOR })
+    await showsRobotCheck()
+    const counted = service.calls.filter(({ what }) => what === 'GET sign_in_events')
+    expect(counted.map(({ url }) => url.searchParams.get('ip'))).toEqual([`eq.${VISITOR}`, `eq.${VISITOR}`])
   })
 })

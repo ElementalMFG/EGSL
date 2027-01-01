@@ -2,22 +2,25 @@
 
 Frames and parts come from 002. Forms are HTML forms with a Server Action (`useActionState`), so they work without scripts. Words below are the texts of the page.
 
-| Address            | Who               | Purpose                                                                                  |
-| ------------------ | ----------------- | ---------------------------------------------------------------------------------------- |
-| `/login`           | public            | all ways in                                                                              |
-| `/login/code`      | public            | after an email was asked for: code, "Send again", "Use another address"                  |
-| `/signup`          | public            | address and providers; then the same page with code, name, password, options             |
-| `/reset-password`  | public            | address; then code; then the new password                                                |
-| `/auth/confirm`    | public            | the link's page: one button; only the press (POST) uses the link up                      |
-| `/auth/callback`   | public route      | return from Google and Microsoft                                                         |
-| `/login/admin`     | signed in, member | password if needed, set-up code, the two apps, or the app code: always the one next step |
-| `/customer`        | signed in         | account page                                                                             |
-| `/admin`           | admin             | start page                                                                               |
-| `/admin/team`      | admin             | admins, apps, pauses and new devices                                                     |
-| `/admin/customers` | admin             | find by address; send reset; change address                                              |
-| `/api/jobs/tick`   | secret            | R10                                                                                      |
+| Address                       | Who               | Purpose                                                                                                           |
+| ----------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `/login`                      | public            | all ways in                                                                                                       |
+| `/login/code`                 | public            | after an email was asked for: code, "Send again", "Use another address"                                           |
+| `/signup`                     | public            | address and providers; then the same page with code, name, password, options                                      |
+| `/reset-password`             | public            | address; then code; then the new password                                                                         |
+| `/auth/confirm`               | public            | the link's page: one button; only the press (POST) uses the link up                                               |
+| `/auth/callback`              | public route      | return from Google and Microsoft                                                                                  |
+| `/auth/signed-out-everywhere` | public            | behind the link of an email: one press ends all sessions of that person, then "Set a new password" (research R14) |
+| `/auth/account`               | public route      | for the header: who is signed in in this browser, and nothing about others                                        |
+| `/auth/cookies`               | public route      | a stop after the first cookies: says on `/login` when the browser blocks them, otherwise leads on                 |
+| `/login/admin`                | signed in, member | password if needed, set-up code, the two apps, or the app code: always the one next step                          |
+| `/customer`                   | signed in         | account page                                                                                                      |
+| `/admin`                      | admin             | start page                                                                                                        |
+| `/admin/team`                 | admin             | admins, apps, pauses and new devices                                                                              |
+| `/admin/customers`            | admin             | find by address; send reset; change address                                                                       |
+| `/api/jobs/tick`              | secret            | R10                                                                                                               |
 
-Also: `/auth/signed-out-everywhere` is the page behind the new-device email: one press ends all sessions, then "Set a new password" (research R14).
+The parts of `/signup` and `/reset-password` are told apart by `step` in the address: none for the email address, `code` after the email, `new` for the new password, `known` for an account that was there already.
 
 ## Rules for every form
 
@@ -35,10 +38,12 @@ Also: `/auth/signed-out-everywhere` is the page behind the new-device email: one
 | email asked for                 | "An email is on its way to {address}. It has a code and a link, valid for one hour. If no new email comes, use the newest one you have." |
 | wrong password, unknown address | "Email or password is not right."                                                                                                        |
 | paused                          | "Too many tries. Wait 15 minutes, or sign in with an email."                                                                             |
+| paused, this visitor            | "Too many tries from this connection. Sign in with an email, or try again in an hour."                                                   |
 | paused, app code or set-up code | "Too many tries. Wait 15 minutes, then try again."                                                                                       |
 | app code used already           | "This code was used already. Please wait for the next one."                                                                              |
 | wrong or old code               | "That code is not right or too old."                                                                                                     |
 | old link                        | "This link no longer works."                                                                                                             |
+| another link opened meanwhile   | "Another link was opened in this browser. Open the link from your email again."                                                          |
 | email used up                   | "We cannot send email just now. Please use another way to sign in."                                                                      |
 | address not confirmed           | "This account has no confirmed email address. Sign in with a link by email instead."                                                     |
 | service down                    | "Signing in does not work just now. Please try again in a few minutes." with the contact details                                         |

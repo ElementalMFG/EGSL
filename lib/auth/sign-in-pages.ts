@@ -34,7 +34,7 @@ export function returnPath(value: unknown, siteOrigin: string): string {
 
 /** The sign-in page, or another step of signing in, that leads back to `page` afterwards. */
 export function signInAddress(
-  step: '/login' | '/login/admin' | '/reset-password',
+  step: '/login' | '/login/admin' | '/signup' | '/reset-password',
   page: string | null,
   siteOrigin: string,
 ): string {

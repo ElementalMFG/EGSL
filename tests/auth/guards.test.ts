@@ -34,6 +34,13 @@ const PUBLIC: Record<string, string> = {
     'the way in: an email to the address of the sealed cookie, within limits',
   'lib/auth/actions.ts confirmLink': 'the way in: the press that uses the link of an email up',
   'lib/auth/actions.ts sendLinkAgain': 'the way in: an email to the address sealed in a link, within limits',
+  'lib/auth/actions.ts askToSignUp':
+    'registering: an email, within limits, the same answer for every address',
+  'lib/auth/actions.ts register': 'registering: a code, for the address of the sealed cookie',
+  'lib/auth/actions.ts askToReset': 'a forgotten password: an email, within limits, the same answer for all',
+  'lib/auth/actions.ts giveResetCode': 'a forgotten password: a code, for the address of the sealed cookie',
+  'lib/auth/actions.ts signOutByLink': 'a sealed link, which can only sign its person out',
+  'lib/auth/actions.ts confirmAddress': 'a sealed link, sent only to the new address, which it proves',
   'lib/auth/actions.ts giveAdminPassword': 'a way in: checks a password, for the person of the session only',
   'lib/auth/actions.ts giveSetupCode': 'before an admin is in: admin-apps.ts checks the session and its step',
   'lib/auth/actions.ts giveAppCode': 'before an admin is in: admin-apps.ts checks the session and its step',
@@ -64,7 +71,12 @@ const PUBLIC: Record<string, string> = {
 }
 
 /** Open to everybody who is signed in, outside /customer, each with its reason. All others need an admin. */
-const SIGNED_IN: Record<string, string> = {}
+const SIGNED_IN: Record<string, string> = {
+  'lib/auth/actions.ts setNewPassword': 'after the code or the link of an email: their own password',
+  'lib/auth/actions.ts saveName': 'the account page: their own name',
+  'lib/auth/actions.ts changePassword': 'the account page: their own password',
+  'lib/auth/actions.ts signOutElsewhere': 'the account page: their own other devices',
+}
 
 /** Modules that use the secret key, and the only files that may import each (constitution VII). */
 const SECRET_KEY: Record<string, string[]> = {
