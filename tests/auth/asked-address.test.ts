@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // 006 T032: the address that somebody asked an email for travels in a sealed cookie, never in the page address.
 
@@ -18,10 +18,20 @@ vi.mock('@/lib/env/client', () => ({
   },
 }))
 
+// For the one test that also types a code.
+const { signInWithCode } = vi.hoisted(() => ({
+  signInWithCode: vi.fn(async () => ({ ok: false, reason: 'wrong' })),
+}))
+vi.mock('@/lib/auth/service', () => ({ signInWithCode }))
+for (const module of ['admin-apps', 'access', 'added-apps', 'robots'])
+  vi.doMock(`@/lib/auth/${module}`, () => ({}))
+vi.mock('@/lib/supabase/server', () => ({}))
+
 const { askedAddress, forgetAddress, keepAddress, waitOf } = await import('@/lib/auth/asked-address')
 const EMAIL = 'person@example.test'
 
 beforeEach(() => store.clear())
+afterEach(() => void vi.useRealTimers())
 
 describe('the address between the steps', () => {
   it('comes back with the page to return to and the choice to stay signed in', async () => {
@@ -47,12 +57,22 @@ describe('the address between the steps', () => {
     expect(await askedAddress('reset')).toMatchObject({ email: EMAIL })
   })
 
-  it('lasts no longer than the code', async () => {
+  it('outlives the code, so that somebody who is late hears it and still has the address', async () => {
+    const { giveEmailCode } = await import('@/lib/auth/actions')
     await keepAddress('sign_in', { email: EMAIL, next: null, stay: false })
-    expect([...store.values()][0]?.options.maxAge).toBe(3600)
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 3_600_000 })
+    const start = Date.now()
+    vi.useFakeTimers({ toFake: ['Date'], now: start + 61 * 60_000 })
+    const form = new FormData()
+    form.set('code', '12345678')
+    expect(await giveEmailCode({}, form)).toMatchObject({
+      faults: { code: 'That code is not right or too old.' },
+    })
+    expect(signInWithCode).toHaveBeenCalledWith({ email: EMAIL, code: '12345678', stay: false })
+    expect(await askedAddress('sign_in')).toMatchObject({ email: EMAIL })
+    // But not for long: others may use the computer too.
+    expect([...store.values()][0]?.options.maxAge).toBe(7200)
+    vi.setSystemTime(start + 7_200_000)
     expect(await askedAddress('sign_in')).toBeNull()
-    vi.useRealTimers()
   })
 
   it('is gone when it was used, and nobody has one who never asked', async () => {

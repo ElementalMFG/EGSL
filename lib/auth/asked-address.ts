@@ -9,8 +9,8 @@ import { serverEnv } from '@/lib/env/server'
 // Between asking for an email and typing its code: whom the email went to. In a sealed cookie, because the page
 // address must not hold it (specs/006 contracts/pages.md).
 
-/** As long as the code is good for. */
-const SECONDS = 3600
+/** Longer than the hour of the code: the page can then say that it is too old, and still knows the address. */
+const SECONDS = 2 * 3600
 const WAIT_MS = 60_000
 
 const PURPOSE: Record<CodeKind, SealPurpose> = {
