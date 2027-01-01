@@ -161,6 +161,7 @@ async function personOf({ auth }: Visit): Promise<Person | null> {
 
 /** The next step of the person who is signed in, asked with their own token. */
 async function accessOf({ auth }: Visit): Promise<Access> {
+  // eslint-disable-next-line no-restricted-properties -- only fetches the token; the database checks it
   const { data } = await auth.getSession()
   if (!data.session) return 'none'
   const access = await answerOf('my_access', asPerson(data.session.access_token).rpc('my_access'))
@@ -190,14 +191,14 @@ type ReasonOf<Given extends Verdict> = Extract<Given, { reason: Reason }>['reaso
 
 /**
  * Asks the limits, lets `judge` decide, and closes the try, also after a fault: an open one counts as wrong.
- * A success that cannot be written down is none.
+ * A success that cannot be written down is none, unless it `stands`: what was done cannot be undone.
  */
 async function attempt<Given extends Verdict>(
   visit: Visit,
   kind: TryKind,
   who: { email?: string; userId?: string | null },
   judge: (eventId: number) => Promise<Given>,
-  { dropMark = false } = {},
+  { dropMark = false, stands = false } = {},
 ): Promise<{ ok: true; value: ValueOf<Given> } | Refusal<ReasonOf<Given> | 'paused' | 'down'>> {
   const { server } = visit
   const rows = await answerOf(
@@ -225,17 +226,21 @@ async function attempt<Given extends Verdict>(
     verdict = { result: 'refused', reason: 'down' }
   }
 
-  const closed = await server.rpc('sign_in_result', {
-    p_event_id: eventId,
-    p_result: verdict.result === 'right' ? 'refused' : verdict.result,
-    p_user_id: orNull(verdict.result === 'ok' ? verdict.userId : null),
-    p_device: visit.device,
-    p_mark_hash: orNull(dropMark ? null : visit.markHash),
-  })
+  const close = () =>
+    server.rpc('sign_in_result', {
+      p_event_id: eventId,
+      p_result: verdict.result === 'right' ? 'refused' : verdict.result,
+      p_user_id: orNull(verdict.result === 'ok' ? verdict.userId : null),
+      p_device: visit.device,
+      p_mark_hash: orNull(dropMark ? null : visit.markHash),
+    })
+  let closed = await close()
+  // Closing also clears the marks of other browsers. Closing twice changes nothing.
+  if (closed.error && stands && verdict.result === 'ok') closed = await close()
   if (closed.error) logFault('sign_in_result', { ...closed.error, status: closed.status })
 
   if ('reason' in verdict) return no(verdict.reason)
-  if (closed.error) return no('down')
+  if (closed.error && !stands) return no('down')
   if (verdict.result === 'ok' && !dropMark) visit.keepMark()
   return { ok: true, value: verdict.value }
 }
@@ -332,8 +337,8 @@ export async function signInWithPassword(input: {
   await earliest
   return result
 }
-// The page must not say that an address waits for its confirmation: that would tell that somebody asked.
-const WRONG_PASSWORD = ['invalid_credentials', 'email_not_confirmed', 'validation_failed']
+// The page must not say that an address waits for its confirmation or is banned: that would tell about it.
+const WRONG_PASSWORD = ['invalid_credentials', 'email_not_confirmed', 'user_banned', 'validation_failed']
 const OLD_CODE = ['otp_expired', 'user_banned', 'validation_failed']
 
 /** `hadAccount` is for the line "You already had an account" after a registration. */
@@ -462,27 +467,26 @@ const useUp = async (server: Visit['server'], factorId: string, token: string): 
     }),
   )) === true
 
-/** One try with an app code, for whichever app of this admin it is from. `then` gets that app. */
-async function tryAppCode<Why extends Reason>(
+/** One try with an app code, for whichever app of this admin it is from. */
+async function tryAppCode(
   visit: Visit,
   person: Person,
   code: string,
-  then: (factorId: string) => Promise<Verdict<null, Why>>,
-): Promise<{ ok: true } | Refusal<Why | 'wrong' | 'used' | 'paused' | 'down'>> {
+): Promise<{ ok: true; value: { factorId: string } } | Refusal<'wrong' | 'used' | 'paused' | 'down'>> {
   const token = digits(code)
   if (token.length !== 6) return no('wrong')
   const apps = await appsOf(visit, person)
 
-  const tried = await attempt(
+  return attempt(
     visit,
     'app_code',
     { userId: person.id },
-    async (): Promise<Verdict<null, Why | 'wrong' | 'used' | 'paused'>> => {
+    async (): Promise<Verdict<{ factorId: string }, 'wrong' | 'used' | 'paused'>> => {
       for (const { factor_id: factorId } of apps) {
         const { error } = await visit.auth.mfa.challengeAndVerify({ factorId, code: token })
         if (!error) {
           return (await useUp(visit.server, factorId, token))
-            ? then(factorId)
+            ? { result: 'ok', userId: person.id, value: { factorId } }
             : { result: 'wrong', reason: 'used' }
         }
         const verdict = refusedBy('app_code', error, WRONG_APP_CODE, 'wrong')
@@ -491,7 +495,6 @@ async function tryAppCode<Why extends Reason>(
       return { result: 'wrong', reason: 'wrong' }
     },
   )
-  return tried.ok ? { ok: true } : tried
 }
 const WRONG_APP_CODE = ['mfa_verification_failed', 'mfa_challenge_expired']
 
@@ -531,18 +534,17 @@ export function verifyAppCode(input: {
     const fault = outOfPlace(await accessOf(visit), [signsIn ? 'admin_code' : 'admin'])
     if (fault) return no(fault)
 
-    const tried = await tryAppCode<'password_first'>(visit, person, input.code, async (factorId) => {
-      const done = signsIn
-        ? await registers(visit, person, factorId)
-        : (await answerOf(
-            'record_fresh_code',
-            visit.server.rpc('record_fresh_code', { p_session: person.sessionId, p_factor: factorId }),
-          )) === true
-      return done
-        ? { result: 'ok', userId: person.id, value: null }
-        : { result: 'refused', reason: 'password_first' }
-    })
-    return tried.ok ? { ok: true, access: await signedInAccess(visit) } : tried
+    const tried = await tryAppCode(visit, person, input.code)
+    if (!tried.ok) return tried
+    // Only now that the try is closed: otherwise `down` could leave an open admin session behind.
+    const { factorId } = tried.value
+    const done = signsIn
+      ? await registers(visit, person, factorId)
+      : (await answerOf(
+          'record_fresh_code',
+          visit.server.rpc('record_fresh_code', { p_session: person.sessionId, p_factor: factorId }),
+        )) === true
+    return done ? { ok: true, access: await signedInAccess(visit) } : no('password_first')
   })
 }
 
@@ -732,11 +734,7 @@ export function setPassword(input: {
     // Also when the session has given one before: whoever finds it open must not get the password too.
     if ((await appsOf(visit, person)).length > 0) {
       if (!input.appCode) return no('app_code_needed')
-      const tried = await tryAppCode<never>(visit, person, input.appCode, async () => ({
-        result: 'ok',
-        userId: person.id,
-        value: null,
-      }))
+      const tried = await tryAppCode(visit, person, input.appCode)
       if (!tried.ok) return tried
     }
 
@@ -753,10 +751,11 @@ export function setPassword(input: {
         const reason = PASSWORD_REFUSED[error.code ?? '']
         return reason ? { result: 'refused', reason } : unanswered('setting a password', error)
       },
+      { stands: true },
     )
     if (!set.ok) return set
 
-    // The password is set; what fails from here on is only written down.
+    // The password is set. Each of these is tried whatever became of the others, and a fault is only logged.
     const noted = await server
       .from('customers')
       .update({ password_set_at: new Date().toISOString() })

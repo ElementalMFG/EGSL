@@ -22,12 +22,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname, search, origin } = request.nextUrl
   const page = pathname + search
   const cookies = request.cookies.getAll()
-  const session = await renewSession(request.headers, cookies)
+  const forAdmins = isBelow(pathname, '/admin')
+  const guarded = forAdmins || isBelow(pathname, '/customer')
+  const session = await renewSession(request.headers, cookies, { guarded })
   let { changes } = session
 
   let verdict: Verdict = 'open'
-  const forAdmins = isBelow(pathname, '/admin')
-  const guarded = forAdmins || isBelow(pathname, '/customer')
   if (guarded) {
     const { token } = session
     // One call for an admin at work, who is the usual visitor there.

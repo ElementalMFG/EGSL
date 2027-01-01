@@ -23,14 +23,19 @@ const forwarded = (ip: string) => ({ 'sb-forwarded-for': ip })
 
 /** Our server: passes the robot check and the access rules. Holds no session of the browser. */
 export const asServer = (ip: string): SupabaseClient<Database> =>
-  createAdminSupabase({ headers: forwarded(ip), fetch: limitedFetch })
+  // A person waits for the answer: better none than one after many seconds.
+  createAdminSupabase({ headers: forwarded(ip), fetch: limitedFetch, retry: false })
 
 /**
  * The sign-in service with the session of this browser. Only `.auth` is handed out: the rest would act with the
  * secret key whenever nobody is signed in.
  */
-export function authOfBrowser(ip: string, store: CookieStore): SupabaseClient<Database>['auth'] {
-  const { cookies, global } = sessionInCookies(store)
+export function authOfBrowser(
+  ip: string,
+  store: CookieStore,
+  renewalLimit?: number,
+): SupabaseClient<Database>['auth'] {
+  const { cookies, global } = sessionInCookies(store, renewalLimit)
   return createServerClient<Database>(serverEnv.NEXT_PUBLIC_SUPABASE_URL, serverEnv.SUPABASE_SECRET_KEY, {
     cookies,
     global: { ...global, headers: forwarded(ip) },

@@ -21,17 +21,28 @@ export const forgetSession = (cookies: Cookie[]): CookieChange[] =>
     .filter(({ name }) => isSessionCookie(name))
     .map(({ name }) => ({ name, value: '', options: privateCookie(0) }))
 
+// A page for everybody can do without the session, so it does not wait long for a service that hangs.
+const PUBLIC_LIMIT_MS = 1500
+
 /** Renews the session when it is about to run out. Calls nobody before that, or without a session. */
-export async function renewSession(headers: Headers, cookies: Cookie[]): Promise<Renewed> {
+export async function renewSession(
+  headers: Headers,
+  cookies: Cookie[],
+  { guarded }: { guarded: boolean },
+): Promise<Renewed> {
   if (!cookies.some(({ name }) => isSessionCookie(name))) return { token: null, changes: [], down: false }
 
   const changes: CookieChange[] = []
-  const auth = authOfBrowser(addressOf(headers), {
-    getAll: () => cookies,
-    set: (name, value, options) => void changes.push({ name, value, options }),
-  })
+  const auth = authOfBrowser(
+    addressOf(headers),
+    {
+      getAll: () => cookies,
+      set: (name, value, options) => void changes.push({ name, value, options }),
+    },
+    guarded ? undefined : PUBLIC_LIMIT_MS,
+  )
   try {
-    // Not a check of who is asking, for which there is getClaims(): this only renews what is old.
+    // eslint-disable-next-line no-restricted-properties -- only renews what is old; the database checks the token
     const { data, error } = await auth.getSession()
     return { token: data.session?.access_token ?? null, changes, down: isDown(error) }
   } catch {

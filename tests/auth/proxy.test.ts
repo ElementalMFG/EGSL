@@ -1,10 +1,16 @@
 // First: Next.js puts what its own modules look for onto the global object.
 import 'next/dist/server/node-environment-baseline'
 import { NextRequest } from 'next/server'
-import { unstable_doesMiddlewareMatch as runsFor } from 'next/experimental/testing/server'
+import {
+  getRewrittenUrl,
+  unstable_doesMiddlewareMatch as runsFor,
+  unstable_getResponseFromNextConfig as routeBy,
+} from 'next/experimental/testing/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   fakeService,
+  fastLimits,
+  frozen,
   readCookie,
   refusal,
   SECRET,
@@ -136,6 +142,12 @@ describe('a session', () => {
     service.on('POST auth/token?refresh_token', session())
     const answer = await ask('/', { cookies: [...runOut(), { name: 'eg-stay', value: '1' }] })
     expect(answer.set?.maxAge).toBeGreaterThan(30 * 86_400)
+    // The choice itself too, or it would end 180 days after it was made, also for somebody who comes weekly.
+    expect(answer.response.cookies.get('eg-stay')).toMatchObject({
+      value: '1',
+      maxAge: answer.set?.maxAge,
+      httpOnly: true,
+    })
   })
 
   it('that the service refuses to renew is removed', async () => {
@@ -159,6 +171,16 @@ describe('a session', () => {
 
     const account = await ask('/customer', { cookies: runOut() })
     expect([account.to, account.set]).toEqual(['/login?next=%2Fcustomer', undefined])
+  })
+
+  it('holds up a public page for a moment only when the service hangs', async () => {
+    const limits = fastLimits()
+    service.on('POST auth/token?refresh_token', frozen)
+    const home = await ask('/', { cookies: runOut() })
+    expect([home.status, home.set]).toEqual([200, undefined])
+    expect(limits).toEqual([1500])
+    await ask('/customer', { cookies: runOut() })
+    expect(limits[1]).toBeGreaterThan(1500)
   })
 
   it.each(['base64-%%%', 'nonsense'])('with the value %j breaks no page and is removed', async (value) => {
@@ -199,7 +221,7 @@ describe('/admin', () => {
     expect(service.whats()).toEqual(['POST rpc/touch_admin_session'])
   })
 
-  it.each(['/admin', '/admin/team', '/admin/does-not-exist', '/%61dmin'])(
+  it.each(['/admin', '/admin/team', '/admin/does-not-exist', '/%61dmin', '/admin%2Fteam'])(
     'does not exist for a customer at %s, and nothing in the answer says more',
     async (path) => {
       const answer = await ask(path, { cookies: signedIn })
@@ -207,6 +229,13 @@ describe('/admin', () => {
       // next.config.ts turns this into an address that does not exist.
       expect(answer.forwarded('x-eg-hidden')).toBe('1')
       expect(answer.response.headers.has('x-middleware-rewrite')).toBe(false)
+      const { default: nextConfig } = await import('@/next.config')
+      const routed = await routeBy({
+        url: new URL(path, SITE).href,
+        nextConfig,
+        headers: { 'x-eg-hidden': '1' },
+      })
+      expect(getRewrittenUrl(routed)).toBe(`${SITE}/page-not-found`)
     },
   )
 

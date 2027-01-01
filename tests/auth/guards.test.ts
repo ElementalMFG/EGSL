@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ESLint } from 'eslint'
 import { describe, expect, it } from 'vitest'
@@ -11,13 +14,24 @@ const SOURCES = sources(ROOT)
 
 /** Open to everybody, each with its reason. An entry that is gone must leave the list. */
 const PUBLIC: Record<string, string> = {
+  'app/layout.tsx': 'the frame of every page',
+  'app/not-found.tsx': 'an address that does not exist',
+  'app/global-error.tsx': 'a fault of the frame',
+  'app/(site)/layout.tsx': 'header and footer, with public settings',
+  'app/(site)/error.tsx': 'a fault of a page',
   'app/(site)/page.tsx': 'home',
   'app/(site)/contact/page.tsx': 'contact',
   'app/api/jobs/tick/route.ts POST': 'the clock, which brings a secret (tests/jobs/tick.test.ts)',
-  'app/design/page.tsx': 'reference page, only built with ENABLE_REFERENCE_PAGE',
+  // Samples, only built with ENABLE_REFERENCE_PAGE.
+  'app/design/layout.tsx': 'reference page',
+  'app/design/page.tsx': 'reference page',
+  'app/design/admin/layout.tsx': 'reference page',
   'app/design/admin/page.tsx': 'reference page',
   'app/design/admin/[section]/page.tsx': 'reference page',
+  'app/design/admin/[section]/page.tsx generateMetadata': 'reference page',
   'app/design/faults/frame/page.tsx': 'reference page',
+  'app/design/faults/page/error.tsx': 'reference page',
+  'app/design/faults/page/layout.tsx': 'reference page',
   'app/design/faults/page/page.tsx': 'reference page',
   'app/design/faults/section/page.tsx': 'reference page',
   'app/design/frame/page.tsx': 'reference page',
@@ -26,95 +40,142 @@ const PUBLIC: Record<string, string> = {
   'app/design/sparkle/page.tsx': 'reference page',
 }
 
-/** Who may use the client with the secret key, and who may use the module built on it. */
+/** Open to everybody who is signed in, outside /customer, each with its reason. All others need an admin. */
+const SIGNED_IN: Record<string, string> = {}
+
+/** Modules that use the secret key, and the only files that may import each (constitution VII). */
 const SECRET_KEY: Record<string, string[]> = {
   'lib/supabase/admin': [
     'lib/auth/service-client.ts',
     'lib/jobs/database.ts',
     'lib/storage/private-files.ts',
   ],
+  // session.ts: a renewal must name the visitor, which the service believes only with the secret key.
   'lib/auth/service-client': ['lib/auth/service.ts', 'lib/auth/session.ts'],
+  'lib/jobs/database': ['lib/email/send.ts', 'lib/jobs/kinds.ts', 'lib/jobs/run.ts'],
 }
 const READS_THE_KEY = ['lib/env/schema.ts', 'lib/supabase/admin.ts', 'lib/auth/service-client.ts']
+/** These only fetch the token of the session, which the database then checks. */
+const FETCHES_THE_TOKEN = ['lib/auth/service.ts', 'lib/auth/session.ts']
+
+type Source = { path: string; text: string }
 
 /** What is wrong with these entries, in words. */
-function faults(files: { path: string; text: string }[], open: Record<string, string>) {
+function faults(files: Source[], open: Record<string, string>, signedIn: Record<string, string> = {}) {
   const entries = files.flatMap(({ path, text }) => scan(path, text))
   const names = new Set(entries.map(({ name }) => name))
   return [
-    ...entries
-      .filter(({ name, guard }) => guard === null && !(name in open))
-      .map(({ name }) => `${name}: on no list and without a guard`),
-    ...entries
-      .filter(({ name, guard }) => name.startsWith('app/admin/') && guard !== 'requireAdmin')
-      .map(({ name }) => `${name}: below /admin without requireAdmin()`),
-    ...Object.keys(open)
+    ...entries.flatMap(({ name, area, guard }) => {
+      if (area !== 'admin' && name in open) return []
+      if (guard === null) return [`${name}: on no list and without a guard`]
+      if (guard === 'requireAdmin' || area === 'customer' || (area !== 'admin' && name in signedIn)) return []
+      return [`${name}: open to every customer, and not on the list of those`]
+    }),
+    ...Object.keys({ ...open, ...signedIn })
       .filter((name) => !names.has(name))
       .map((name) => `${name}: on the list but gone`),
   ]
 }
 
+/** Imports of a module with the secret key from a file that is not on its list. */
+function keyFaults(files: Source[]) {
+  return files.flatMap(({ path, text }) =>
+    importsOf(path, text).flatMap((from) => {
+      const target = from.startsWith('@/')
+        ? from.slice(2)
+        : from.startsWith('.')
+          ? posix.join(posix.dirname(path), from)
+          : from
+      const used = target.replace(/\.[jt]sx?$/, '')
+      return SECRET_KEY[used] && !SECRET_KEY[used].includes(path) ? [`${path}: ${used}`] : []
+    }),
+  )
+}
+
 it('every page, route and server function is public on purpose or guarded', () => {
-  expect(faults(SOURCES, PUBLIC)).toEqual([])
+  expect(faults(SOURCES, PUBLIC, SIGNED_IN)).toEqual([])
 })
 
 describe('the check itself', () => {
   const guard = "import { requireUser, requireAdmin } from '@/lib/auth/access'\n"
   const check = (path: string, text: string) => faults([{ path, text }], {})
+  const page = (body: string, given = '') => `export default async function Page(${given}) { ${body} }`
 
   it.each([
-    ['app/a/page.tsx', 'export default async function Page() { await requireUser(); return null }'],
+    ['app/customer/page.tsx', page('await requireUser(); return null')],
+    ['app/(site)/customer/a/page.tsx', page('const me = await requireUser(); return me.id')],
+    ['app/a/page.tsx', `async function Page() { await requireAdmin(); return 1 }\nexport default Page`],
+    ['app/(site)/admin/page.tsx', page("'use memo'; await requireAdmin(); return null")],
     [
-      'app/a/page.tsx',
-      'async function Page() { const me = await requireUser(); return me.id }\nexport default Page',
+      'app/admin/[id]/page.tsx',
+      page('const { id } = await params; const q = await props.searchParams; await requireAdmin()', 'props'),
     ],
-    ['app/admin/page.tsx', 'export default async function Page() { await requireAdmin(); return null }'],
-    ['app/a/route.ts', 'export async function GET() { await requireUser(); return new Response() }'],
-    ['lib/a.ts', "export const save = async () => { 'use server'; await requireUser() }"],
+    ['app/a/route.ts', 'export async function GET() { await requireAdmin(); return new Response() }'],
+    ['lib/a.ts', "export const save = async () => { 'use server'; await requireAdmin() }"],
     ['lib/a.ts', 'export const notCalledByBrowsers = async () => {}'],
+    ['components/page.tsx', 'export default function NoPage() { return null }'],
   ])('accepts a guarded %s', (path, text) => {
     expect(check(path, guard + text)).toEqual([])
   })
 
   it.each([
     ['a page without one', 'app/a/page.tsx', 'export default function Page() { return null }'],
+    ['one that is not awaited', 'app/a/page.tsx', page('requireAdmin(); return null')],
+    ['one inside a condition', 'app/a/page.tsx', page('if (x) { await requireAdmin() } return 1')],
+    ['one in a callback', 'app/a/page.tsx', page('const f = async () => { await requireAdmin() }; return f')],
+    ['one after a return', 'app/a/page.tsx', page('if (x) return 1; await requireAdmin(); return 2')],
+    ['one after a call', 'app/a/page.tsx', page('await wipe(); await requireAdmin()')],
     [
-      'one that is not awaited',
+      'one after a call in the same line',
       'app/a/page.tsx',
-      'export default async function Page() { requireUser(); return null }',
+      page('const a = await wipe(), me = await requireAdmin()'),
+    ],
+    ['one after a return in a block', 'app/a/page.tsx', page('{ if (x) return 1 } await requireAdmin()')],
+    ['one after a return in a try', 'app/a/page.tsx', page('try { return 1 } catch {} await requireAdmin()')],
+    [
+      'one after a return in a switch',
+      'app/a/page.tsx',
+      page('switch (x) { case 1: return 1 } await requireAdmin()'),
+    ],
+    ['one that came as an argument', 'app/a/page.tsx', page('await requireAdmin()', '{ requireAdmin }')],
+    [
+      'one that is made in the function',
+      'app/a/page.tsx',
+      page('await requireAdmin(); function requireAdmin() {}'),
+    ],
+    ['a call among the arguments', 'app/a/page.tsx', page('await requireAdmin()', 'a = wipe()')],
+    ['a generator', 'app/a/page.tsx', 'export default async function* Page() { await requireAdmin() }'],
+    ['one only in a comment', 'app/a/page.tsx', page('/* await requireAdmin() */ return 1')],
+    ['the wrong one below /admin', 'app/admin/a/page.tsx', page('await requireUser(); return 1')],
+    ['the wrong one in a group', 'app/(site)/admin/a/page.tsx', page('await requireUser()')],
+    ['the wrong one in groups', 'app/(a)/@b/(c)/admin/page.tsx', page('await requireUser()')],
+    ['the wrong one on an intercepted page', 'app/a/(...)admin/page.tsx', page('await requireUser()')],
+    ['the wrong one below /admin written otherwise', 'app/%61dmin/page.tsx', page('await requireUser()')],
+    ['a page for customers on no list', 'app/a/page.tsx', page('await requireUser()')],
+    [
+      'an action in lib/ that lets customers in',
+      'lib/team.ts',
+      `'use server'\n${guard}export async function a() { await requireUser() }`,
     ],
     [
-      'one inside a condition',
-      'app/a/page.tsx',
-      'export default async function Page() { if (x) { await requireUser() } return 1 }',
+      'an action in components/ that lets customers in',
+      'components/a.tsx',
+      "export const a = async () => { 'use server'; await requireUser() }",
     ],
     [
-      'one in a callback',
+      'the title of a page',
       'app/a/page.tsx',
-      'export default async function Page() { const f = async () => { await requireUser() }; return f }',
-    ],
-    [
-      'one after a return',
-      'app/a/page.tsx',
-      'export default async function Page() { if (x) return 1; await requireUser(); return 2 }',
-    ],
-    [
-      'one only in a comment',
-      'app/a/page.tsx',
-      'export default async function Page() { /* await requireUser() */ return 1 }',
-    ],
-    [
-      'the wrong one below /admin',
-      'app/admin/a/page.tsx',
-      'export default async function Page() { await requireUser(); return 1 }',
+      `export async function generateMetadata() { return read() }\n${page('await requireAdmin()')}`,
     ],
     [
       'one method of a route',
       'app/a/route.ts',
-      'export async function GET() { await requireUser() }\nexport async function POST() {}',
+      'export async function GET() { await requireAdmin() }\nexport async function POST() {}',
     ],
     ['a route from elsewhere', 'app/a/route.ts', "export { GET } from './other'"],
     ['a page from elsewhere', 'app/a/page.tsx', "export { default } from './other'"],
+    ['a page of the old router', 'pages/api/a.ts', 'export default function handler() {}'],
+    ['a page below src/', 'src/app/a/page.tsx', 'export default function Page() { return null }'],
     [
       'an inline action',
       'components/a.tsx',
@@ -126,63 +187,143 @@ describe('the check itself', () => {
       "export const a = <form action={async () => { 'use server'; x() }} />",
     ],
   ])('finds %s', (_, path, text) => {
-    expect(check(path, guard + text)).toHaveLength(1)
+    // A directive comes before the imports.
+    expect(check(path, text.startsWith("'use server'") ? text : guard + text)).toHaveLength(1)
+  })
+
+  it.each([
+    ...['default', 'layout', 'template', 'loading', 'error', 'global-error', 'not-found', 'forbidden'],
+    ...['unauthorized', 'global-not-found', 'opengraph-image', 'opengraph-image2', 'twitter-image', 'icon'],
+    ...['icon1', 'apple-icon', 'sitemap', 'robots', 'manifest'],
+  ])('finds the special file %s', (name) => {
+    expect(check(`app/a/${name}.tsx`, 'export default function It() { return read() }')).toHaveLength(1)
   })
 
   it('finds one action of a file, also when it is a constant or given on', () => {
-    const text = `'use server'\n${guard}export async function a() { await requireUser() }\nexport const b = async () => {}\nexport * from './c'`
+    const text = `'use server'\n${guard}export async function a() { await requireAdmin() }\nexport const b = async () => {}\nexport * from './c'`
     expect(check('lib/actions.ts', text).map((fault) => fault.split(':')[0])).toEqual([
       'lib/actions.ts b',
       'lib/actions.ts *',
     ])
   })
 
-  it('is not taken in by a guard of the same name', () => {
-    const text =
-      'async function requireUser() {}\nexport default async function Page() { await requireUser(); return 1 }'
-    expect(check('app/a/page.tsx', text)).toHaveLength(1)
+  it.each([
+    'async function requireAdmin() {}\n',
+    "import { requireAdmin } from '@/lib/other'\n",
+    "import { requireUser as requireAdmin } from '@/lib/auth/access'\n",
+  ])('is not taken in by a guard of the same name: %s', (start) => {
+    expect(check('app/a/page.tsx', start + page('await requireAdmin(); return 1'))).toHaveLength(1)
   })
 
-  it('finds an entry of the list that is gone', () => {
+  it('lets no list open what is below /admin', () => {
+    const file = { path: 'app/(site)/admin/page.tsx', text: guard + page('await requireUser()') }
+    expect(faults([file], { [file.path]: 'no' }, { [file.path]: 'no' })).toHaveLength(1)
+  })
+
+  it('finds an entry of a list that is gone', () => {
     expect(faults([], { 'app/gone/page.tsx': 'was here' })).toEqual([
       'app/gone/page.tsx: on the list but gone',
     ])
   })
+
+  it('reads folders that are new', () => {
+    const root = mkdtempSync(join(tmpdir(), 'guards-'))
+    try {
+      for (const folder of ['features/team', 'tests', 'features/node_modules/x']) {
+        mkdirSync(join(root, folder), { recursive: true })
+        writeFileSync(join(root, folder, 'actions.ts'), "'use server'\nexport async function a() {}")
+      }
+      expect(sources(root).map(({ path }) => path)).toEqual(['features/team/actions.ts'])
+    } finally {
+      rmSync(root, { recursive: true })
+    }
+  })
 })
 
 describe('the secret key', () => {
-  const leadsTo = (from: string, target: string) => {
-    if (from.startsWith('@/')) return from.slice(2).replace(/\.ts$/, '') === target
-    // A relative import: its end is enough, as no other module has these names.
-    return from.startsWith('.') && from.replace(/\.ts$/, '').endsWith(target.split('/').at(-1)!)
-  }
-  const users = (target: string) =>
-    SOURCES.filter(({ path, text }) => importsOf(path, text).some((from) => leadsTo(from, target))).map(
-      ({ path }) => path,
-    )
+  it('is used only where constitution VII allows it', () => {
+    expect(keyFaults(SOURCES)).toEqual([])
+  })
 
-  it.each(Object.entries(SECRET_KEY))(
-    '%s is used only where constitution VII allows it',
-    (target, allowed) => {
-      expect(users(target).toSorted()).toEqual(allowed.toSorted())
-    },
-  )
+  it('has no file on its lists that does not use it', () => {
+    const using = (module: string, path: string) => {
+      const file = SOURCES.find((source) => source.path === path)
+      return !!file && importsOf(path, file.text).some((from) => from.endsWith(module.split('/').at(-1)!))
+    }
+    for (const [module, allowed] of Object.entries(SECRET_KEY)) {
+      expect(allowed.filter((path) => !using(module, path))).toEqual([])
+    }
+  })
+
+  const strangers = Object.keys(SECRET_KEY).flatMap((module) => [
+    [module, `@/${module}`],
+    [module, `../../${module}.ts`],
+  ])
+
+  it.each(strangers)('is out of reach of a new file through %s (%s)', (module, from) => {
+    for (const text of [
+      `import { x } from '${from}'`,
+      `export * from '${from}'`,
+      `await import('${from}')`,
+    ]) {
+      expect(keyFaults([{ path: 'lib/probe/x.ts', text }])).toEqual([`lib/probe/x.ts: ${module}`])
+    }
+  })
 
   it('is read from the environment in no other place', () => {
     const reading = SOURCES.filter(({ text }) => text.includes('SUPABASE_SECRET_KEY')).map(({ path }) => path)
     expect(reading.toSorted()).toEqual(READS_THE_KEY.toSorted())
   })
 
-  it('is refused by ESLint while typing', async () => {
+  it('is refused by ESLint while typing, with the same lists', async () => {
     const eslint = new ESLint({ cwd: ROOT })
-    const lint = async (filePath: string, code: string) => {
-      const [result] = await eslint.lintText(code, { filePath })
-      return result!.messages.filter(({ ruleId }) => ruleId === 'no-restricted-imports').length
+    const refused = async (path: string, from: string) => {
+      const [result] = await eslint.lintText(`import * as x from '${from}'\nx()\n`, { filePath: ROOT + path })
+      return result!.messages.some(({ ruleId }) => ruleId === 'no-restricted-imports')
     }
-    for (const from of ['@/lib/supabase/admin', '../lib/supabase/admin.ts', '@/lib/auth/service-client']) {
-      expect(await lint(`${ROOT}lib/settings/contact.ts`, `import * as x from '${from}'\nx()\n`)).toBe(1)
+    for (const [module, allowed] of Object.entries(SECRET_KEY)) {
+      for (const from of [`@/${module}`, `../../${module}.ts`]) {
+        expect([module, await refused('lib/probe/x.ts', from)]).toEqual([module, true])
+      }
+      const neighbour = posix.join(posix.dirname(module), 'x.ts')
+      expect([module, await refused(neighbour, `./${posix.basename(module)}`)]).toEqual([module, true])
+      const everybody = new Set(Object.values(SECRET_KEY).flat())
+      for (const path of everybody) {
+        expect([path, module, await refused(path, `@/${module}`)]).toEqual([
+          path,
+          module,
+          !allowed.includes(path),
+        ])
+      }
     }
-    const allowed = "import * as x from '@/lib/supabase/admin'\nx()\n"
-    expect(await lint(`${ROOT}lib/auth/service-client.ts`, allowed)).toBe(0)
   }, 60_000)
+})
+
+describe('getSession(), which believes the cookie', () => {
+  it('is refused by ESLint', async () => {
+    const eslint = new ESLint({ cwd: ROOT })
+    for (const path of [
+      'lib/probe/x.ts',
+      'app/a/page.tsx',
+      'app/api/a/route.ts',
+      'lib/payments/x.ts',
+      'proxy.ts',
+    ]) {
+      const [result] = await eslint.lintText('await auth.getSession()\n', { filePath: ROOT + path })
+      expect([path, result!.messages.map(({ ruleId }) => ruleId)]).toEqual([
+        path,
+        ['no-restricted-properties'],
+      ])
+    }
+  }, 60_000)
+
+  it('is allowed in two places, each with its reason', () => {
+    const allowed = SOURCES.filter(({ text }) => /eslint-disable.*no-restricted-properties/.test(text))
+    expect(allowed.map(({ path }) => path).toSorted()).toEqual(FETCHES_THE_TOKEN.toSorted())
+    for (const { text } of allowed) {
+      expect(text.match(/eslint-disable.*no-restricted-properties.*/g)).toEqual([
+        expect.stringMatching(/^eslint-disable-next-line no-restricted-properties -- \S.{20,}/),
+      ])
+    }
+  })
 })

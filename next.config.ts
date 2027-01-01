@@ -21,7 +21,8 @@ const nextConfig: NextConfig = {
   rewrites: async () => ({
     beforeFiles: [
       {
-        source: '/admin/:path*',
+        // Any address: proxy.ts has decided, and knows more ways to write /admin than a pattern here.
+        source: '/:path*',
         has: [{ type: 'header', key: 'x-eg-hidden', value: '1' }],
         destination: '/page-not-found',
       },

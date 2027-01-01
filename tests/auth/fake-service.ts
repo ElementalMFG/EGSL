@@ -79,6 +79,19 @@ export const unreachable: Answer = () => {
   throw new TypeError('fetch failed')
 }
 
+/** What a call gets from a service that hangs. The stand-in still gives up when the caller does. */
+export const frozen: Answer = () => new Promise(() => {})
+/** Lets every time limit pass fifty times as fast, and collects them. */
+export function fastLimits() {
+  const limits: number[] = []
+  const real = AbortSignal.timeout.bind(AbortSignal)
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+    limits.push(ms)
+    return real(ms / 50)
+  })
+  return limits
+}
+
 export function fakeService() {
   const calls: Call[] = []
   const answers = new Map<string, Answer>()
@@ -116,7 +129,14 @@ export function fakeService() {
     calls.push(call)
     const answer = answers.get(call.what)
     if (!answer) throw new Error(`the test has no answer for ${call.what}`)
-    return answer(call)
+    const signal = init?.signal
+    if (!signal) return answer(call)
+    return Promise.race([
+      answer(call),
+      new Promise<never>((_, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason as Error), { once: true }),
+      ),
+    ])
   })
 
   return {

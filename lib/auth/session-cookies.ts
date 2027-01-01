@@ -35,14 +35,15 @@ const NAME = `sb-${new URL(clientEnv.NEXT_PUBLIC_SUPABASE_URL).hostname.split('.
 export const isSessionCookie = (name: string): boolean =>
   name === NAME || (name.startsWith(`${NAME}.`) && /^\d+$/.test(name.slice(NAME.length + 1)))
 
-/**
- * `fetch` with a time limit for questions to the sign-in service and for database functions. Files and other
- * data have none.
- */
-export const limitedFetch: typeof fetch = (input, init) => {
+/** `fetch` with a time limit for the sign-in service and the database. Files have none. */
+export const limitedFetch = (
+  input: string | URL | Request,
+  init?: RequestInit,
+  milliseconds = TIME_LIMIT_MS,
+): Promise<Response> => {
   const { pathname } = new URL(input instanceof Request ? input.url : input)
-  if (!/^\/(auth\/v1|rest\/v1\/rpc)\//.test(pathname)) return fetch(input, init)
-  const limit = AbortSignal.timeout(TIME_LIMIT_MS)
+  if (!/^\/(auth|rest)\/v1\//.test(pathname)) return fetch(input, init)
+  const limit = AbortSignal.timeout(milliseconds)
   return fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, limit]) : limit })
 }
 
@@ -52,8 +53,11 @@ export function isDown(error: { status?: number; code?: string } | null | undefi
   return code === DOWN || status === 0 || status === 429 || (status ?? 0) >= 500
 }
 
-/** The options for createServerClient(). */
-export function sessionInCookies(store: CookieStore): {
+/** The options for createServerClient(). `renewalLimit`: how long a renewal may hold up the page. */
+export function sessionInCookies(
+  store: CookieStore,
+  renewalLimit?: number,
+): {
   cookies: CookieMethodsServer
   global: { fetch: typeof fetch }
 } {
@@ -64,12 +68,16 @@ export function sessionInCookies(store: CookieStore): {
     cookies: {
       getAll: () => store.getAll(),
       setAll: (changes) => {
+        let renewed = false
         for (const { name, value, options } of changes) {
           const removes = options.maxAge === 0
           // The session is not over because nobody answered.
           if (removes && unanswered) continue
           store.set(name, value, removes ? privateCookie(0) : stays() ? stayCookie() : privateCookie())
+          renewed ||= !removes
         }
+        // The choice lasts as long as the session, not only for a time after it was made.
+        if (renewed && stays()) store.set(STAY_COOKIE, '1', stayCookie())
       },
     },
     global: {
@@ -79,7 +87,7 @@ export function sessionInCookies(store: CookieStore): {
        */
       fetch: async (input, init) => {
         if (!String(input).includes('grant_type=refresh_token')) return limitedFetch(input, init)
-        const response = await limitedFetch(input, init).catch(() => null)
+        const response = await limitedFetch(input, init, renewalLimit).catch(() => null)
         unanswered = !response || isDown(response)
         return response && !unanswered ? response : Response.json({ error_code: DOWN }, { status: 424 })
       },

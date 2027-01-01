@@ -1,10 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join, posix } from 'node:path'
 import ts from 'typescript'
 
 // Finds everything a browser can call, and whether it begins by asking who is calling (FR-001).
 
-export type Entry = { name: string; guard: 'requireUser' | 'requireAdmin' | null }
+export type Entry = {
+  name: string
+  /** The part of the site that its address belongs to. Null for everything else, also for actions in lib/. */
+  area: 'admin' | 'customer' | null
+  guard: 'requireUser' | 'requireAdmin' | null
+}
 
 const GUARDS = ['requireUser', 'requireAdmin'] as const
 const ACCESS = '@/lib/auth/access'
@@ -26,9 +31,42 @@ const begins = (statements: readonly ts.Statement[], directive: string) => {
   return false
 }
 
-/** The entries of one file. `path` decides whether it is a page or a route. */
+// Next.js runs these for a request, or for a build that then serves everybody.
+const SPECIAL =
+  /^(page|layout|template|default|loading|error|global-error|not-found|global-not-found|forbidden|unauthorized|(opengraph-image|twitter-image|icon|apple-icon)\d?|sitemap|robots|manifest)\.[jt]sx?$/
+const BESIDE_A_PAGE = new Set([
+  'generateMetadata',
+  'generateViewport',
+  'generateImageMetadata',
+  'generateSitemaps',
+])
+
+/** The path inside app/, as Next.js takes it from the folders: without groups and slots. */
+function routeOf(path: string): string[] | null {
+  const inside = /^(?:src\/)?app\/(.*)$/.exec(path)?.[1]
+  if (inside === undefined) return null
+  return inside
+    .split('/')
+    .slice(0, -1)
+    .reduce<string[]>((route, folder) => {
+      // (.)x, (..)x and (...)x show another page in this place; (...) counts from the top.
+      const other = /^((?:\(\.{1,3}\))+)(.+)$/.exec(folder)
+      if (other) return other[1]!.includes('(...)') ? [other[2]!] : [...route, other[2]!]
+      return /^\(.*\)$|^@/.test(folder) ? route : [...route, decodeURIComponent(folder)]
+    }, [])
+}
+
+function areaOf(path: string): Entry['area'] {
+  const route = routeOf(path) ?? []
+  // Any intercepted page with that name, wherever it is counted from.
+  if (route[0] === 'admin' || /\(\.+\)admin(\/|$)/.test(path)) return 'admin'
+  return route[0] === 'customer' ? 'customer' : null
+}
+
+/** The entries of one file. `path` decides whether Next.js calls it. */
 export function scan(path: string, text: string): Entry[] {
   const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const area = areaOf(path)
 
   // Only the real guards count, not a function that has their name.
   const imported = new Set<string>()
@@ -51,25 +89,58 @@ export function scan(path: string, text: string): Entry[] {
     }
   }
 
-  /** The guard that is awaited as a step of its own in the body: not inside an `if`, a `try` or a callback. */
+  // Any other thing of that name in the file, such as an argument, could stand before the real one.
+  const shadow = (node: ts.Node) => {
+    const names =
+      ts.isParameter(node) ||
+      ts.isVariableDeclaration(node) ||
+      ts.isBindingElement(node) ||
+      ts.isFunctionDeclaration(node) ||
+      ts.isFunctionExpression(node) ||
+      ts.isClassDeclaration(node) ||
+      ts.isClassExpression(node)
+    if (names && node.name && ts.isIdentifier(node.name)) imported.delete(node.name.text)
+    ts.forEachChild(node, shadow)
+  }
+  shadow(file)
+
+  const calls = (node: ts.Node): boolean =>
+    ts.isCallExpression(node) ||
+    ts.isNewExpression(node) ||
+    ts.isAwaitExpression(node) ||
+    ts.isTaggedTemplateExpression(node) ||
+    !!ts.forEachChild(node, calls)
+
+  /** `params` or `props.searchParams`, which a page may need first. They hold what the visitor typed. */
+  const isInput = (node: ts.Expression) =>
+    /^(params|searchParams)$/.test(
+      ts.isIdentifier(node) ? node.text : ts.isPropertyAccessExpression(node) ? node.name.text : '',
+    )
+
+  /** The guard that is awaited before anything else happens in the function. */
   function guardOf(node: ts.Node | undefined): Entry['guard'] {
     if (!isCallable(node) || !node.body || !ts.isBlock(node.body)) return null
+    // The body of a generator waits until somebody asks for a value; arguments run before the body.
+    if (node.asteriskToken || node.parameters.some(calls)) return null
     for (const statement of node.body.statements) {
-      // What is returned before the guard is reached was not guarded.
-      if (ts.isReturnStatement(statement) || ts.isIfStatement(statement)) return null
-      const awaited = ts.isExpressionStatement(statement)
-        ? [statement.expression]
+      if (ts.isExpressionStatement(statement) && ts.isStringLiteral(statement.expression)) continue
+      const first = ts.isExpressionStatement(statement)
+        ? statement.expression
         : ts.isVariableStatement(statement)
-          ? statement.declarationList.declarations.map(({ initializer }) => initializer)
-          : []
-      for (const expression of awaited) {
-        if (!expression || !ts.isAwaitExpression(expression)) continue
-        const call = expression.expression
-        if (!ts.isCallExpression(call) || !ts.isIdentifier(call.expression)) continue
-        const name = call.expression.text
+          ? statement.declarationList.declarations[0]?.initializer
+          : undefined
+      if (!first || !ts.isAwaitExpression(first)) return null
+      const waited = first.expression
+      if (ts.isCallExpression(waited) && ts.isIdentifier(waited.expression)) {
+        const name = waited.expression.text
         const guard = GUARDS.find((known) => known === name)
-        if (guard && imported.has(guard)) return guard
+        return guard && imported.has(guard) ? guard : null
       }
+      const alone = !ts.isVariableStatement(statement) || statement.declarationList.declarations.length === 1
+      if (!isInput(waited) || !alone) return null
+      // `const { id = wipe() } = await params`
+      if (ts.isVariableStatement(statement) && calls(statement.declarationList.declarations[0]!.name))
+        return null
     }
     return null
   }
@@ -101,11 +172,19 @@ export function scan(path: string, text: string): Entry[] {
   }
 
   const entries: Entry[] = []
-  const add = (name: string, node: ts.Node | undefined) => entries.push({ name, guard: guardOf(node) })
+  const add = (name: string, node: ts.Node | undefined) => entries.push({ name, area, guard: guardOf(node) })
 
-  if (/(^|\/)page\.[jt]sx?$/.test(path)) add(path, exported.get('default'))
-  if (/(^|\/)route\.[jt]sx?$/.test(path)) {
-    for (const [name, node] of exported) if (METHODS.has(name) || name === '*') add(`${path} ${name}`, node)
+  const base = path.split('/').at(-1)!
+  const inApp = routeOf(path) !== null
+  if ((inApp && SPECIAL.test(base)) || /^(src\/)?pages\//.test(path)) add(path, exported.get('default'))
+  if (inApp) {
+    const isRoute = /^route\.[jt]sx?$/.test(base)
+    for (const [name, node] of exported) {
+      const called = isRoute
+        ? METHODS.has(name) || name === '*'
+        : SPECIAL.test(base) && (BESIDE_A_PAGE.has(name) || name === '*')
+      if (called) add(`${path} ${name}`, node)
+    }
   }
   if (begins(file.statements, 'use server')) {
     for (const [name, node] of exported) add(`${path} ${name}`, node)
@@ -152,21 +231,27 @@ export function importsOf(path: string, text: string): string[] {
   return found
 }
 
-/** The source files of the app, with their text. Tests, scripts and generated files are not part of it. */
+// What never becomes part of the site. Every other folder is read, also one that is new.
+const NOT_THE_SITE = new Set([
+  ...['.claude', '.git', '.github', '.history', '.specify', '.superpowers', '.vscode'],
+  ...['.next', '.next-accounts', '.stryker-tmp', '.vercel', 'build', 'coverage', 'out', 'playwright-report'],
+  ...['reports', 'test-results', 'test-results-accounts'],
+  ...['assets', 'data', 'docs', 'e2e', 'public', 'scripts', 'specs', 'supabase', 'tests', 'tools'],
+])
+const TEST_SETTINGS = /^(playwright|vitest|stryker)\./
+
+/** The source files of the site, with their text. */
 export function sources(root: string): { path: string; text: string }[] {
-  const folders = ['app', 'components', 'lib', 'emails']
-  const files = readdirSync(root)
-    .filter((name) => /\.[cm]?[jt]sx?$/.test(name) && !/^(playwright|vitest)\./.test(name))
-    .map((name) => join(root, name))
-  for (const folder of folders) {
-    try {
-      const inside = readdirSync(join(root, folder), { recursive: true, encoding: 'utf8' })
-      files.push(
-        ...inside.filter((name) => /\.[cm]?[jt]sx?$/.test(name)).map((name) => join(root, folder, name)),
-      )
-    } catch {
-      // A folder that a later task makes.
-    }
-  }
-  return files.map((file) => ({ path: relative(root, file), text: readFileSync(file, 'utf8') }))
+  const walk = (folder: string): string[] =>
+    readdirSync(join(root, folder), { withFileTypes: true }).flatMap((entry) => {
+      const path = posix.join(folder, entry.name)
+      if (entry.isDirectory()) {
+        const skipped = entry.name === 'node_modules' || NOT_THE_SITE.has(path)
+        return skipped ? [] : walk(path)
+      }
+      const isSource =
+        /\.[cm]?[jt]sx?$/.test(entry.name) && !(folder === '' && TEST_SETTINGS.test(entry.name))
+      return isSource ? [path] : []
+    })
+  return walk('').map((path) => ({ path, text: readFileSync(join(root, path), 'utf8') }))
 }

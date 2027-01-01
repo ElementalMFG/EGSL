@@ -5,6 +5,8 @@ import {
   cookieStore,
   EMAIL,
   fakeService,
+  fastLimits,
+  frozen,
   PERSON,
   PUBLISHABLE,
   readCookie,
@@ -496,8 +498,8 @@ describe('app codes', () => {
       'POST rpc/sign_in_gate',
       'POST auth/factors/:id/verify',
       'POST rpc/use_app_code',
-      'POST rpc/register_admin_session',
       'POST rpc/sign_in_result',
+      'POST rpc/register_admin_session',
     ])
     expect(service.bodies('POST rpc/sign_in_gate')[0]).toMatchObject({
       p_kind: 'app_code',
@@ -575,7 +577,7 @@ describe('app codes', () => {
       ok: false,
       reason: 'password_first',
     })
-    expect(results()).toEqual(['refused'])
+    expect(results()).toEqual(['ok'])
   })
 
   it.each([
@@ -992,4 +994,114 @@ describe('a session that has run out', () => {
     expect(service.whats().filter((what) => what.includes('refresh_token'))).toHaveLength(1)
     expect(cookies.brought.has(SESSION_COOKIE)).toBe(true)
   })
+})
+
+describe('a service that hangs', () => {
+  const down = { ok: false, reason: 'down' }
+  const tries = (what: string) => service.whats().filter((name) => name === what).length
+
+  it.each([
+    ['hangs', frozen],
+    ['cannot be reached', unreachable],
+    ['is starting', () => new Response('{}', { status: 503, headers: { 'retry-after': '1' } })],
+  ])('reading a table that %s is tried once and given up', async (_, answer) => {
+    fastLimits()
+    service.on('GET customers', answer)
+    const { signInWithPassword, signInWithCode } = await load()
+    expect(await signInWithPassword({ email: EMAIL, password: PASSWORD, stay: false })).toEqual(down)
+    expect(tries('GET customers')).toBe(1)
+    expect(await signInWithCode({ email: EMAIL, code: '12345678', stay: false })).toEqual(down)
+    expect(tries('GET customers')).toBe(2)
+  })
+
+  it('does not hold up app codes and passwords either', async () => {
+    fastLimits()
+    signedIn({ amr: [{ method: 'otp', timestamp: Math.floor(Date.now() / 1000) }] })
+    service.on('POST rpc/my_access', 'admin_code')
+    service.on('GET admin_apps', frozen)
+    const { verifyAppCode, setPassword } = await load()
+    expect(await verifyAppCode({ code: APP_CODE, purpose: 'sign_in' })).toEqual(down)
+    expect(await setPassword({ password: PASSWORD })).toEqual(down)
+    expect(tries('GET admin_apps')).toBe(2)
+    service.on('GET customers', frozen)
+    expect(await setPassword({ password: PASSWORD })).toEqual(down)
+  })
+})
+
+describe('a password that is set', () => {
+  const WRITES = ['POST rpc/sign_in_result', 'PATCH customers', 'POST rpc/enqueue_job']
+  beforeEach(() => {
+    signedIn({ amr: [{ method: 'otp', timestamp: Math.floor(Date.now() / 1000) }] })
+    service.on('GET customers', [
+      { password_set_at: '2026-01-01T00:00:00Z', created_at: '2026-01-01T00:00:00Z' },
+    ])
+    service.on('PUT auth/user', user())
+  })
+
+  it.each(WRITES)('is set, and the rest is still written, when %s fails', async (failing) => {
+    fastLimits()
+    for (const answer of [unreachable, () => refusal(500, 'XX000')]) {
+      service.calls.length = 0
+      service.on(failing, answer)
+      const { setPassword } = await load()
+      expect(await setPassword({ password: PASSWORD })).toEqual({ ok: true })
+      expect(service.whats()).toEqual(expect.arrayContaining(WRITES))
+      expect(service.bodies('POST rpc/enqueue_job')[0]).toMatchObject({ p_kind: 'password_changed' })
+    }
+    const lines = vi.mocked(console.error).mock.calls.flat().join(' ')
+    expect(lines).not.toContain(EMAIL)
+    expect(lines).not.toContain(PERSON)
+  })
+
+  it('clears the marks of other browsers with a second try', async () => {
+    let first = true
+    service.on('POST rpc/sign_in_result', () => {
+      if (!first) return Response.json(false)
+      first = false
+      return refusal(500, 'XX000')
+    })
+    const { setPassword } = await load()
+    expect(await setPassword({ password: PASSWORD })).toEqual({ ok: true })
+    const closings = service.bodies('POST rpc/sign_in_result')
+    expect(closings).toHaveLength(2)
+    expect(closings[1]).toEqual(closings[0])
+    expect(closings[0]).toMatchObject({ p_result: 'ok', p_user_id: PERSON })
+  })
+
+  it('writes nothing when the service refused it', async () => {
+    service.on('PUT auth/user', () => refusal(500, 'unexpected_failure'))
+    const { setPassword } = await load()
+    expect(await setPassword({ password: PASSWORD })).toEqual({ ok: false, reason: 'down' })
+    expect(service.whats()).not.toContain('PATCH customers')
+    expect(service.whats()).not.toContain('POST rpc/enqueue_job')
+  })
+})
+
+describe('an app code whose try cannot be closed', () => {
+  it.each([
+    ['sign_in', 'admin_code', 'POST rpc/register_admin_session'],
+    ['change', 'admin', 'POST rpc/record_fresh_code'],
+  ] as const)('leaves nothing open for %s', async (purpose, access, opens) => {
+    signedIn()
+    service.on('POST rpc/my_access', access)
+    service.on('GET admin_apps', [{ factor_id: PHONE }])
+    service.on('POST auth/factors/:id/challenge', { id: 'challenge', type: 'totp', expires_at: 1 })
+    service.on('POST auth/factors/:id/verify', session({ aal: 'aal2' }))
+    service.on('POST rpc/use_app_code', true)
+    service.on(opens, true)
+    service.on('POST rpc/sign_in_result', () => refusal(500, 'XX000'))
+    const { verifyAppCode } = await load()
+    expect(await verifyAppCode({ code: APP_CODE, purpose })).toEqual({ ok: false, reason: 'down' })
+    expect(service.whats()).not.toContain(opens)
+  })
+})
+
+it('gives somebody who is banned the same answer as a wrong password', async () => {
+  service.on('POST auth/token?password', () => refusal(400, 'user_banned'))
+  const { signInWithPassword } = await load()
+  expect(await signInWithPassword({ email: EMAIL, password: PASSWORD, stay: false })).toEqual({
+    ok: false,
+    reason: 'wrong',
+  })
+  expect(results()).toEqual(['wrong'])
 })
