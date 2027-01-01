@@ -355,6 +355,8 @@ async function restless(page: Page, controls: Locator): Promise<string[]> {
   const focused = await controls.evaluateAll((all, usable) => {
     return all.flatMap((element) => {
       if (!(element instanceof HTMLElement) || !usable.includes(Number(element.dataset.control))) return []
+      // A list may bring an item into view when it gets the focus: that is scrolling, so it is done before.
+      element.scrollIntoView({ block: 'nearest', behavior: 'instant' })
       window.rest(element)
       element.focus({ preventScroll: true })
       const moved = window.hasMoved(element)
@@ -868,6 +870,25 @@ test.describe('the check itself', () => {
         '"turned" when pointed at',
         '"turned" when pressed',
       ])
+    })
+
+    test('names what grows in a list, but not that the list scrolls to it', async ({ page, isMobile }) => {
+      test.skip(isMobile, 'a phone has no pointer')
+      await plantButtons(page, {
+        still: '.still { display: block; height: 40px }',
+        grows: '.grows { display: block; height: 40px } .grows:focus-visible { scale: 1.02 }',
+      })
+      // Both are half hidden when the other one has been scrolled to.
+      await page.locator('h1').evaluate((heading) => {
+        const list = document.createElement('div')
+        list.style.cssText = 'height: 60px; overflow-y: auto'
+        list.append(...document.querySelectorAll('.planted'))
+        list.addEventListener('focusin', ({ target }) => {
+          if (target instanceof Element) target.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+        })
+        heading.after(list)
+      })
+      expect(await restless(page, page.locator('.planted'))).toEqual(['"grows" when focused'])
     })
   })
 })
