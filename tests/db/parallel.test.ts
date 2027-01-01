@@ -335,6 +335,64 @@ describe('the admin who stays', () => {
   })
 })
 
+describe('a changed password', () => {
+  const asService = () => {
+    const connection = connect('supabase_auth_admin')
+    open.push(connection)
+    return connection
+  }
+  const told = (id: string) =>
+    owner.query(`select payload from public.jobs where kind = 'password_changed'
+      and payload ->> 'user_id' = '${id}'`)
+  /** Somebody whose account is older than an hour. */
+  async function makeOldPerson(): Promise<string> {
+    const id = await makePerson()
+    await owner.query(`update public.customers set created_at = now() - interval '2 hours' where id = '${id}'`)
+    return id
+  }
+
+  it('is told in the transaction of the sign-in service, in its own role', async () => {
+    const id = await makeOldPerson()
+    const service = asService()
+    expect(await service.query('select current_user')).toEqual(['supabase_auth_admin'])
+    await service.query('begin')
+    await service.query(`update users set encrypted_password = 'a' where id = '${id}'`)
+    await service.query('rollback')
+    expect(await told(id)).toEqual([])
+    await service.query(`update users set encrypted_password = 'a' where id = '${id}'`)
+    expect(await told(id)).toEqual([`{"user_id": "${id}"}`])
+    expect(
+      await owner.query(`select password_set_at is not null from public.customers where id = '${id}'`),
+    ).toEqual(['t'])
+    await expect(service.query('select public.follow_password()')).rejects.toThrow('42501')
+  })
+
+  it('leaves no mark of a sign-in that is being written down at that moment', async () => {
+    const id = await makeOldPerson()
+    const [browser] = connections(1) as [Connection]
+    const service = asService()
+    const [event] = await owner.query(`select event_id from public.sign_in_gate('password',
+      sha256('${id}'), '${id}', '192.0.2.77', null)`)
+    await browser.query('begin')
+    await browser.query(
+      `select public.sign_in_result(${event}, 'ok', '${id}', 'parallel', sha256('mark ${id}'))`,
+    )
+    const change = service.query(`update users set encrypted_password = 'a' where id = '${id}'`)
+    // The change must be waiting before the sign-in is committed.
+    await expect
+      .poll(() =>
+        owner.query(`select count(*) from pg_stat_activity
+          where usename = 'supabase_auth_admin' and wait_event = 'advisory'`),
+      )
+      .toEqual(['1'])
+    await browser.query('commit')
+    await change
+    expect(await owner.query(`select count(*) from public.browser_marks where user_id = '${id}'`)).toEqual([
+      '0',
+    ])
+  })
+})
+
 describe('jobs and emails', () => {
   it('never gives one job to two runners', async () => {
     // Older than anything else that may wait.

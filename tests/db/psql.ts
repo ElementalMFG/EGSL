@@ -9,11 +9,15 @@ export type Connection = {
   close(): Promise<void>
 }
 
-/** A connection of its own, as the owner of the tables. Statements wait for each other, connections do not. */
-export function connect(): Connection {
+/**
+ * A connection of its own, as the owner of the tables or as the role of the sign-in service. Statements wait
+ * for each other, connections do not.
+ */
+export function connect(role: 'postgres' | 'supabase_auth_admin' = 'postgres'): Connection {
   const psql = spawn(
     'docker',
-    ['exec', '-i', CONTAINER, 'psql', '-XqAt', '-U', 'postgres', '-d', 'postgres'],
+    // The address within the container: there the local stack asks no role for a password.
+    ['exec', '-i', CONTAINER, 'psql', '-XqAtw', '-h', '127.0.0.1', '-U', role, '-d', 'postgres'],
     { stdio: ['pipe', 'pipe', 'pipe'] },
   )
   const closed = new Promise<void>((resolve) => psql.on('close', () => resolve()))

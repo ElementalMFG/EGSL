@@ -2,14 +2,14 @@
 -- the limits and pauses, the alerts and the clean-up. Tries at the same moment: tests/db (T013).
 begin;
 \ir support/sign_in.psql
-select plan(267);
+select plan(285);
 
 -- Objects and rights -------------------------------------------------------------------------------
 
 select columns_are('public', 'sign_in_events',
   array['id', 'at', 'kind', 'result', 'user_id', 'address_hash', 'ip', 'device', 'new_device',
-        'mark_hash', 'email_kind'],
-  'sign_in_events has the data-model columns, the mark that counts and the kind of email');
+        'mark_hash', 'email_kind', 'by_app_code'],
+  'sign_in_events has the data-model columns, the mark that counts, its kind and the kind of email');
 select columns_are('public', 'browser_marks', array['mark_hash', 'user_id', 'last_used_at', 'by_app_code'],
   'browser_marks has the data-model columns');
 select col_is_pk('public', 'browser_marks', array['mark_hash', 'user_id'], 'a mark and a person are one key');
@@ -36,7 +36,7 @@ select results_eq(
               'public.tell_about_pause(public.sign_in_events, timestamptz)',
               'public.business_day(timestamptz)', 'public.emails_sent_today(timestamptz)',
               'public.email_passes_gate(text)', 'public.email_requests_today()',
-              'public.email_day(timestamptz)'
+              'public.email_day(timestamptz)', 'public.follow_password()'
             ]) with ordinality as f(name, position)
       order by f.position $$,
   $$ values ('public.sign_in_gate(text, bytea, uuid, inet, bytea)', false, false, true, false),
@@ -51,7 +51,8 @@ select results_eq(
             ('public.emails_sent_today(timestamptz)', false, false, false, false),
             ('public.email_passes_gate(text)', false, false, false, false),
             ('public.email_requests_today()', false, false, true, false),
-            ('public.email_day(timestamptz)', false, false, false, false) $$,
+            ('public.email_day(timestamptz)', false, false, false, false),
+            ('public.follow_password()', false, false, false, false) $$,
   'the server calls the gates, the sign-in service only its hook, and nobody the parts');
 
 -- The send-email hook ------------------------------------------------------------------------------
@@ -379,6 +380,106 @@ select count(pg_temp.tries(5, 'adi', v, kind => 'app_code')) from generate_serie
 select is(pg_temp.try('adi', 1, 'wrong', 'desk', 'app_code'), 'ok', 'now strangers do not pause it');
 select count(pg_temp.try('adi', 2, 'ok', 'other', 'link'));
 select is(current_setting('t.new'), 'true', 'an admin hears about a browser without a mark');
+
+-- A changed password -------------------------------------------------------------------------------
+
+-- US3 scenario 6: told in the transaction of the sign-in service itself, so it holds also when our server
+-- hears nothing more. As the role of the service: tests/db.
+select ok((select prosecdef and proconfig::text = '{"search_path=\"\""}' from pg_proc
+            where oid = 'public.follow_password()'::regprocedure),
+  'the trigger runs as its owner, with an empty search_path');
+create function pg_temp.set_password(who text, hash text) returns void language sql as
+  $$ update auth.users set encrypted_password = hash where id = pg_temp.person(who) $$;
+-- The job for a person, and when their password was set: "now", "before" or "never".
+create function pg_temp.password_state(who text) returns text language sql as $$
+  select (select count(*) from public.jobs where kind = 'password_changed'
+             and payload = jsonb_build_object('user_id', pg_temp.person(who))) || ' told, set '
+      || (select case when c.password_set_at is null then 'never' when c.password_set_at >= now() then 'now'
+                      else 'before' end
+            from public.customers c where c.id = pg_temp.person(who));
+$$;
+
+select pg_temp.start_over();
+update public.customers set created_at = now() - interval '59 minutes' where id = pg_temp.person('ann');
+update public.customers set created_at = now() - interval '61 minutes' where id = pg_temp.person('ben');
+select pg_temp.set_password('ann', 'first');
+select is(pg_temp.password_state('ann'), '0 told, set now',
+  'the first password of an account less than an hour old is part of registering');
+select pg_temp.set_password('ann', 'second');
+select is(pg_temp.password_state('ann'), '1 told, set now', 'the second one is told, however new the account');
+select pg_temp.set_password('ann', 'third');
+select is(pg_temp.password_state('ann'), '2 told, set now', 'and every further one by a job of its own');
+select pg_temp.set_password('ben', 'first');
+select is(pg_temp.password_state('ben'), '1 told, set now', 'so is the first password of an older account');
+
+update public.customers set password_set_at = now() - interval '9 days' where id = pg_temp.person('ann');
+select pg_temp.start_over();
+select pg_temp.set_password('ann', 'third');
+update auth.users set last_sign_in_at = now() where id = pg_temp.person('ann');
+select is(pg_temp.password_state('ann'), '0 told, set before', 'the same value, or another column, is no change');
+select pg_temp.set_password('ann', '');
+select pg_temp.set_password('ann', null);
+select is(pg_temp.password_state('ann'), '0 told, set before', 'nor is a password that is taken away');
+select pg_temp.set_password('ann', 'fourth');
+select is(pg_temp.password_state('ann'), '1 told, set now', 'one after that is');
+
+insert into auth.users (id, email, created_at)
+  values (pg_temp.person('k99'), 'k99-080@example.test', now());
+select lives_ok($$ select pg_temp.set_password('k99', 'first') $$,
+  'somebody without a row in customers can be given a password');
+select is((select count(*) from public.jobs where payload ->> 'user_id' = pg_temp.person('k99')::text), 1::bigint,
+  'and it is told, as nobody knows that it is the first');
+
+-- The marks. Our server asks the gate, the service changes the password, and our server gives the result.
+create function pg_temp.result(answer text, who text, mark text) returns void language plpgsql as $$
+begin
+  perform tests.as_server();
+  perform public.sign_in_result(current_setting('t.event')::bigint, answer, pg_temp.person(who), 'Firefox',
+    pg_temp.hash(mark));
+  reset role;
+end;
+$$;
+create function pg_temp.marks(who text) returns text language sql as $$
+  select coalesce(string_agg(name || case when m.by_app_code then '+' else '' end, ' ' order by name), 'none')
+    from public.browser_marks m join unnest(array['desk', 'laptop', 'phone']) name on pg_temp.hash(name) = m.mark_hash
+   where m.user_id = pg_temp.person(who);
+$$;
+select pg_temp.start_over();
+select count(pg_temp.try(w, 1, 'ok', m)) from unnest(array['ann', 'ben']) w, unnest(array['laptop', 'phone']) m;
+select count(pg_temp.try('ann', 1, null, 'phone', 'password_set'));
+select pg_temp.set_password('ann', 'fifth');
+select is(pg_temp.marks('ann') || ', ' || pg_temp.marks('ben'), 'none, laptop phone',
+  'without any result all marks of the person are gone, and nobody else''s');
+select pg_temp.result('refused', 'ann', 'phone');
+select is(pg_temp.marks('ann'), 'none', 'also when our server took the change for refused');
+select count(pg_temp.try('ann', 1, 'ok', 'laptop'));
+select is(current_setting('t.new'), 'true', 'so the next sign-in of an old browser is told');
+
+select count(pg_temp.try('ann', 1, null, 'phone', 'password_set'));
+select pg_temp.set_password('ann', 'sixth');
+select pg_temp.result('ok', 'ann', 'phone');
+select is(pg_temp.marks('ann'), 'phone', 'with the result the present browser has its mark again, and only that');
+select count(pg_temp.try('ann', 1, 'ok', 'phone'));
+select is(current_setting('t.new'), 'false', 'it does not count as new');
+
+-- An admin's browser that had given an app code keeps the mark that counts for app codes.
+select pg_temp.start_over();
+select count(pg_temp.try('adi', 1, 'ok', 'desk', 'app_code'));
+select count(pg_temp.try('adi', 1, 'ok', 'phone', 'password'));
+select count(pg_temp.try('adi', 1, null, 'desk', 'password_set'));
+select pg_temp.set_password('adi', 'first');
+select pg_temp.result('ok', 'adi', 'desk');
+select is(pg_temp.marks('adi'), 'desk+', 'the mark of an app code comes back as one');
+select count(pg_temp.try('adi', 1, 'ok', 'phone', 'password'));
+select count(pg_temp.try('adi', 1, null, 'phone', 'password_set'));
+select pg_temp.set_password('adi', 'second');
+select pg_temp.result('ok', 'adi', 'phone');
+select is(pg_temp.marks('adi'), 'phone', 'a mark of the password alone does not become one');
+select count(pg_temp.try('adi', 1, 'ok', 'desk', 'app_code'));
+select count(pg_temp.try('adi', 1, null, 'desk', 'password_set'));
+select pg_temp.set_password('adi', 'third');
+select pg_temp.result('ok', 'adi', 'laptop');
+select is(pg_temp.marks('adi'), 'laptop', 'nor does the mark of another browser than the one at the gate');
 
 -- Emails about pauses ------------------------------------------------------------------------------
 

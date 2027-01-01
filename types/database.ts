@@ -303,14 +303,14 @@ isOneToOne: false
                   ]
                 },"sign_in_events": {
                   Row: {
-                    "address_hash": string | null,"at": string,"device": string | null,"email_kind": string | null,"id": number,"ip": unknown,"kind": string,"mark_hash": string | null,"new_device": boolean,"result": string,"user_id": string | null
+                    "address_hash": string | null,"at": string,"by_app_code": boolean,"device": string | null,"email_kind": string | null,"id": number,"ip": unknown,"kind": string,"mark_hash": string | null,"new_device": boolean,"result": string,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address_hash"?: string | null,"at"?: string,"device"?: string | null,"email_kind"?: string | null,"id"?: never,"ip": unknown,"kind": string,"mark_hash"?: string | null,"new_device"?: boolean,"result": string,"user_id"?: string | null
+                    "address_hash"?: string | null,"at"?: string,"by_app_code"?: boolean,"device"?: string | null,"email_kind"?: string | null,"id"?: never,"ip": unknown,"kind": string,"mark_hash"?: string | null,"new_device"?: boolean,"result": string,"user_id"?: string | null
                   }
                   Update: {
-                    "address_hash"?: string | null,"at"?: string,"device"?: string | null,"email_kind"?: string | null,"id"?: never,"ip"?: unknown,"kind"?: string,"mark_hash"?: string | null,"new_device"?: boolean,"result"?: string,"user_id"?: string | null
+                    "address_hash"?: string | null,"at"?: string,"by_app_code"?: boolean,"device"?: string | null,"email_kind"?: string | null,"id"?: never,"ip"?: unknown,"kind"?: string,"mark_hash"?: string | null,"new_device"?: boolean,"result"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     
