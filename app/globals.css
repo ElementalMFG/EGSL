@@ -199,6 +199,8 @@
     @apply text-2xl;
   }
   :focus-visible {
+    /* Firefox has a colour of its own from Tailwind, the text's, which is black on black beside a bright button. */
+    outline-color: var(--ring);
     outline-width: 2px;
     outline-style: solid;
     outline-offset: 2px;
