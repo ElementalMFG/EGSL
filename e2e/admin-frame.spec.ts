@@ -11,11 +11,24 @@ import { settled, visit } from './support/visit'
 // WCAG, widths, movement and the picture of the whole page.
 
 const SAMPLE = '/design/admin'
-/** The menu of the sample holds these three, all of them real pages. `/design` is also the start of SAMPLE. */
-const ITEMS = ['/design', SAMPLE, '/design/frame']
+/** Nine more sections make the menu of the sample as long as the real one. */
+const section = (number: number) => ({
+  href: `${SAMPLE}/sample-${number}`,
+  name: `Sample section ${number}`,
+})
+/** The menu of the sample, in this order, all of them real pages. `/design` is also the start of SAMPLE. */
+const ITEMS = [
+  '/design',
+  SAMPLE,
+  '/design/frame',
+  ...[4, 5, 6, 7, 8, 9, 10, 11, 12].map((number) => section(number).href),
+]
 
 const WIDE = { width: 1440, height: 900 }
 const PHONE = { width: 390, height: 844 }
+/** Too low for the whole menu. */
+const LOW = { width: 1280, height: 500 }
+const LOW_PHONE = { width: 390, height: 500 }
 /** From here on the menu stands beside the content. */
 const FOLD = 1024
 
@@ -49,6 +62,23 @@ const marked = (place: Page | Locator) =>
   navOf(place)
     .locator('a[aria-current]')
     .evaluateAll((links) => links.map((link) => link.getAttribute('href')))
+
+/** How far the list around this item has been scrolled. */
+const scrolled = (item: Locator) =>
+  item.evaluate((node) => {
+    for (let part = node.parentElement; part && part !== document.body; part = part.parentElement) {
+      const scrolls = /auto|scroll/.test(getComputedStyle(part).overflowY)
+      if (scrolls && part.scrollHeight > part.clientHeight) return part.scrollTop
+    }
+    throw new Error('nothing around the menu scrolls')
+  })
+
+/** The page of this section is shown, under its own name. */
+async function expectSection(page: Page, { href, name }: ReturnType<typeof section>) {
+  await expect(page).toHaveURL(href)
+  await expect(titleOf(page)).toHaveText(name)
+  await expect(page).toHaveTitle(`${name} | E.G. Sound & Lighting`)
+}
 
 /** What marks an item apart from its words. */
 const look = (item: Locator) =>
@@ -135,6 +165,85 @@ test.describe('scenario 1: on a wide screen', () => {
       await expect.poll(() => marked(page)).toEqual(['/design/frame'])
       await settled(page)
       expect(await look(itemOf(page, SAMPLE))).not.toEqual(current)
+    })
+  }
+})
+
+test.describe('the menu stays while the page changes', () => {
+  const chosen = section(8)
+
+  for (const how of ['pointer', 'keyboard'] as const) {
+    test(`choosing an item by ${how} keeps the menu, its place and the focus`, async ({ page }) => {
+      await visit(page, SAMPLE, LOW)
+      await expect(titleOf(page)).toHaveText('Sample admin page')
+      await expect(page).not.toHaveTitle(/Sample section/)
+      const item = itemOf(page, chosen.href)
+      await expect(item).toBeVisible()
+      if (how === 'pointer') {
+        // Neither at the start of the list nor at its end.
+        await item.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      } else {
+        await itemOf(page, section(4).href).focus()
+        for (const number of [5, 6, 7, 8]) {
+          await page.keyboard.press('Tab')
+          await expect(itemOf(page, section(number).href)).toBeFocused()
+        }
+      }
+      await expect(item).toBeInViewport({ ratio: 1 })
+      const before = await scrolled(item)
+      expect(before, 'the list has been scrolled').toBeGreaterThan(0)
+      // Only the same element still has this afterwards.
+      await navOf(page).evaluate((nav) => nav.setAttribute('data-kept', ''))
+
+      if (how === 'pointer') await item.click()
+      else await page.keyboard.press('Enter')
+      await expectSection(page, chosen)
+      await settled(page)
+      await expect(navOf(page), 'the menu is a new one').toHaveAttribute('data-kept')
+      expect(await marked(page)).toEqual([chosen.href])
+      await expect(item).toBeInViewport({ ratio: 1 })
+      expect(await scrolled(item)).toBe(before)
+      await expect(item).toBeFocused()
+    })
+
+    test(`on a phone the focus goes to the button when an item is chosen by ${how}`, async ({ page }) => {
+      await visit(page, SAMPLE, LOW_PHONE)
+      await openMenu(page)
+      const item = itemOf(menuOf(page), chosen.href)
+      await expect(item).toBeVisible()
+      await item.focus()
+      if (how === 'pointer') await item.click()
+      else await page.keyboard.press('Enter')
+      await expectSection(page, chosen)
+      await expect(menuOf(page)).toBeHidden()
+      await settled(page)
+      await expect(menuButton(page)).toBeFocused()
+    })
+  }
+
+  for (const size of [LOW, LOW_PHONE]) {
+    test(`only its list scrolls, at ${size.width} by ${size.height}`, async ({ page }) => {
+      await visit(page, SAMPLE, size)
+      const folded = size === LOW_PHONE
+      if (folded) await openMenu(page)
+      const place = folded ? menuOf(page) : page
+      const fixed = [
+        page.getByText('EG', { exact: true }).filter({ visible: true }),
+        wayBack(place),
+        ...(folded ? [menuOf(page).getByRole('button', { name: 'Close' })] : []),
+      ]
+      const [first, last] = [itemOf(place, ITEMS[0]!), itemOf(place, ITEMS.at(-1)!)]
+      await expect(last).toBeVisible()
+      for (const [shown, away] of [
+        [first, last],
+        [last, first],
+      ] as const) {
+        await shown.evaluate((node) => node.scrollIntoView({ block: 'nearest', behavior: 'instant' }))
+        await expect(shown).toBeInViewport({ ratio: 1 })
+        await expect(away).not.toBeInViewport({ ratio: 1 })
+        for (const part of fixed) await expect(part).toBeInViewport({ ratio: 1 })
+      }
+      expect(await scrolled(last)).toBeGreaterThan(0)
     })
   }
 })
