@@ -7,7 +7,7 @@ import { checkPassword } from '@/lib/auth/common-passwords'
 import { describeDevice } from '@/lib/auth/device'
 import { normalEmail } from '@/lib/auth/normal-email'
 import type { PasswordFault } from '@/lib/auth/password'
-import { addressHash, seal, unseal } from '@/lib/auth/seal'
+import { addressHash, appCodeHash, seal, unseal } from '@/lib/auth/seal'
 import { addressOf, asPerson, asServer, authOfBrowser, serviceAnswers } from '@/lib/auth/service-client'
 import { type CookieChange, forgetSession } from '@/lib/auth/session'
 import {
@@ -452,22 +452,15 @@ async function sendCode(
 
 // App codes -------------------------------------------------------------------------------------------
 
-/** The time step of an app code (RFC 6238). */
-const stepNow = () => Math.floor(Date.now() / 30_000)
-
-/**
- * Uses up a code that the service has just accepted. The service takes each code one step early and one step
- * late and does not say which step it was, and it would take the same code again. So the app rests until no code
- * that was good now can still be: this step, and then the two after it.
- */
-async function useUp(server: Visit['server'], factorId: string): Promise<boolean> {
-  const step = stepNow()
-  for (const p_step of [step, step + 2]) {
-    const fresh = await answerOf('use_app_code', server.rpc('use_app_code', { p_factor: factorId, p_step }))
-    if (fresh !== true) return false
-  }
-  return true
-}
+/** Uses up a code that the service has just accepted, as the service would take the same one again. */
+const useUp = async (server: Visit['server'], factorId: string, token: string): Promise<boolean> =>
+  (await answerOf(
+    'use_app_code',
+    server.rpc('use_app_code', {
+      p_factor: factorId,
+      p_code_hash: bytes(appCodeHash(token, serverEnv.AUTH_HASH_KEY)),
+    }),
+  )) === true
 
 /** One try with an app code, for whichever app of this admin it is from. `then` gets that app. */
 async function tryAppCode<Why extends Reason>(
@@ -479,39 +472,34 @@ async function tryAppCode<Why extends Reason>(
   const token = digits(code)
   if (token.length !== 6) return no('wrong')
   const apps = await appsOf(visit, person)
-  // A code of a resting app could be the one that was used. It is not tried, so it does not count either.
-  const ready = apps.filter(({ last_step }) => (last_step ?? -1) < stepNow())
-  if (ready.length === 0) return no('used')
 
   const tried = await attempt(
     visit,
     'app_code',
     { userId: person.id },
     async (): Promise<Verdict<null, Why | 'wrong' | 'used' | 'paused'>> => {
-      for (const { factor_id: factorId } of ready) {
+      for (const { factor_id: factorId } of apps) {
         const { error } = await visit.auth.mfa.challengeAndVerify({ factorId, code: token })
         if (!error) {
-          return (await useUp(visit.server, factorId)) ? then(factorId) : { result: 'wrong', reason: 'used' }
+          return (await useUp(visit.server, factorId, token))
+            ? then(factorId)
+            : { result: 'wrong', reason: 'used' }
         }
         const verdict = refusedBy('app_code', error, WRONG_APP_CODE, 'wrong')
         if (verdict.result !== 'wrong') return verdict
       }
-      return { result: 'wrong', reason: ready.length < apps.length ? 'used' : 'wrong' }
+      return { result: 'wrong', reason: 'wrong' }
     },
   )
   return tried.ok ? { ok: true } : tried
 }
 const WRONG_APP_CODE = ['mfa_verification_failed', 'mfa_challenge_expired']
 
-/** The apps that count, the one used last first. */
+/** The apps that count. */
 const appsOf = async ({ server }: Visit, { id }: Person) =>
   (await answerOf(
     'admin_apps',
-    server
-      .from('admin_apps')
-      .select('factor_id, last_step')
-      .eq('user_id', id)
-      .order('last_step', { ascending: false, nullsFirst: false }),
+    server.from('admin_apps').select('factor_id').eq('user_id', id).order('added_at'),
   )) ?? []
 
 /** Lets the admin in: the database checks once more that password and code belong to this session. */
@@ -527,7 +515,7 @@ const registers = async ({ server }: Visit, person: Person, factorId: string): P
 
 /**
  * `sign_in`: the second step after the password. `change`: a fresh code for one change to an admin, which must
- * follow within two minutes. An app rests for up to 90 seconds after each code (`used`).
+ * follow within two minutes. `used`: the code was right, but it works only once.
  */
 export function verifyAppCode(input: {
   code: string
@@ -685,7 +673,7 @@ export function confirmApp(
         if (added.error.code !== '42501') return unanswered('add_admin_app', added.error)
         return { result: 'refused', reason: before === 'admin' ? 'fresh_code_needed' : 'start_again' }
       }
-      if (!(await useUp(server, app.factorId))) return unanswered('use_app_code')
+      if (!(await useUp(server, app.factorId, token))) return unanswered('use_app_code')
       return { result: 'ok', userId: person.id, value: null }
     })
     if (!tried.ok) return tried

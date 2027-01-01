@@ -61,6 +61,10 @@ export function unseal<T>(
   }
 }
 
+/** Stands for an app code in the database. Without the key, all million codes could be tried in a moment. */
+export const appCodeHash = (code: string, key: string): Buffer =>
+  createHmac('sha256', keyFor('app_code', key)).update(code).digest()
+
 /** Stands for an address in the database, where addresses without an account are never readable. */
 export const addressHash = (email: string, key: string): Buffer =>
   createHmac('sha256', keyFor('address', key)).update(normalEmail(email)).digest()

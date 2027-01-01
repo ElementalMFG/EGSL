@@ -52,7 +52,6 @@ const signedIn = (claims: Record<string, unknown> = {}) => {
   const { name, value } = sessionCookie(session(claims))
   cookies.brought.set(name, value)
 }
-const step = () => Math.floor(Date.now() / 30_000)
 const results = () => service.bodies('POST rpc/sign_in_result').map((body) => body.p_result)
 const savedSession = () => cookies.written.get(SESSION_COOKIE)
 const sendLater = async () => {
@@ -456,17 +455,14 @@ describe('signInWithCode and signInWithLink', () => {
 })
 
 describe('app codes', () => {
-  const apps = [
-    { factor_id: PHONE, last_step: 5 },
-    { factor_id: TABLET, last_step: null },
-  ]
+  const apps = [{ factor_id: PHONE }, { factor_id: TABLET }]
   let accepts: string
-  let used: Record<string, number>
+  let used: Set<string>
 
   beforeEach(() => {
     signedIn({ amr: [{ method: 'password', timestamp: 1 }] })
     accepts = PHONE
-    used = { [PHONE]: 5 }
+    used = new Set()
     service.on('POST rpc/my_access', 'admin_code')
     service.on('GET admin_apps', apps)
     service.on('POST auth/factors/:id/challenge', { id: 'challenge', type: 'totp', expires_at: 1 })
@@ -477,9 +473,9 @@ describe('app codes', () => {
     )
     // As the database does it.
     service.on('POST rpc/use_app_code', ({ body }) => {
-      const factor = String(body.p_factor)
-      const fresh = Number(body.p_step) > (used[factor] ?? -1)
-      if (fresh) used[factor] = Number(body.p_step)
+      const code = `${String(body.p_factor)} ${String(body.p_code_hash)}`
+      const fresh = !used.has(code)
+      used.add(code)
       return Response.json(fresh)
     })
     service.on('POST rpc/register_admin_session', () => {
@@ -499,7 +495,6 @@ describe('app codes', () => {
     expect(order).toEqual([
       'POST rpc/sign_in_gate',
       'POST auth/factors/:id/verify',
-      'POST rpc/use_app_code',
       'POST rpc/use_app_code',
       'POST rpc/register_admin_session',
       'POST rpc/sign_in_result',
@@ -525,13 +520,22 @@ describe('app codes', () => {
     expect(service.bodies('POST rpc/register_admin_session')[0]?.p_factor).toBe(TABLET)
   })
 
-  it('leaves no time in which the service would take the same code again', async () => {
+  it('takes the next code of the same app at once, but no code twice, however it is typed', async () => {
+    service.on('POST rpc/my_access', 'admin')
     const { verifyAppCode } = await load()
-    const start = step()
+    const change = (code: string) => verifyAppCode({ code, purpose: 'change' })
+    expect(await change('123456')).toMatchObject({ ok: true })
+    expect(await change('123 456')).toEqual({ ok: false, reason: 'used' })
+    expect(await change('654321')).toMatchObject({ ok: true })
+  })
+
+  it('gives the database only a keyed hash of the code', async () => {
+    const { verifyAppCode } = await load()
     await verifyAppCode({ code: APP_CODE, purpose: 'sign_in' })
-    // The service accepts one step early and one late: a code for the next step is good until start + 2.
-    expect(used[PHONE]).toBeGreaterThanOrEqual(start + 2)
-    expect(used[PHONE]).toBeLessThanOrEqual(step() + 2)
+    const [body] = service.bodies('POST rpc/use_app_code')
+    expect(body).toEqual({ p_factor: PHONE, p_code_hash: expect.stringMatching(/^\\x[0-9a-f]{64}$/) })
+    const plain = createHash('sha256').update(APP_CODE).digest('hex')
+    expect(body?.p_code_hash).not.toBe(`\\x${plain}`)
   })
 
   it('counts a code as wrong that the service takes but that was used before', async () => {
@@ -540,14 +544,6 @@ describe('app codes', () => {
     expect(await verifyAppCode({ code: APP_CODE, purpose: 'sign_in' })).toEqual({ ok: false, reason: 'used' })
     expect(results()).toEqual(['wrong'])
     expect(service.whats()).not.toContain('POST rpc/register_admin_session')
-  })
-
-  it('does not even try an app whose last code may still be good', async () => {
-    service.on('GET admin_apps', [{ factor_id: PHONE, last_step: step() + 2 }])
-    const { verifyAppCode } = await load()
-    expect(await verifyAppCode({ code: APP_CODE, purpose: 'sign_in' })).toEqual({ ok: false, reason: 'used' })
-    expect(service.whats()).not.toContain('POST auth/factors/:id/verify')
-    expect(service.whats()).not.toContain('POST rpc/sign_in_gate')
   })
 
   it('counts a wrong code and pauses', async () => {
@@ -806,7 +802,7 @@ describe('setPassword', () => {
   })
 
   it('asks an admin for the app code first, whatever the session', async () => {
-    service.on('GET admin_apps', [{ factor_id: PHONE, last_step: null }])
+    service.on('GET admin_apps', [{ factor_id: PHONE }])
     const { setPassword } = await load()
     expect(await setPassword({ password: PASSWORD })).toEqual({ ok: false, reason: 'app_code_needed' })
     expect(service.whats()).not.toContain('PUT auth/user')
