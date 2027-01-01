@@ -50,6 +50,8 @@ async function open(page: Page, path: string) {
 
 async function expectFrame(page: Page) {
   await expect(page.getByRole('banner')).toBeVisible()
+  // The stand-in settings hold no phone number (FR-004).
+  await expect(page.getByRole('banner').getByText('TODO(owner): phone number')).toBeVisible()
   await expect(page.getByRole('contentinfo')).toBeVisible()
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
 }

@@ -565,13 +565,17 @@ test.describe('scenario 4: the open phone menu', () => {
     })
   }
 
-  test('choosing a link closes it and opens that page', async ({ page }) => {
+  test('choosing a link closes it, opens that page and gives the focus back to the menu button', async ({
+    page,
+  }) => {
     await open(page, '/', PHONE)
     await openMenu(page)
     await menuOf(page).getByRole('link', { name: 'Contact', exact: true }).click()
     await expect(page).toHaveURL('/contact')
     await expect(page.getByRole('heading', { level: 1, name: 'Contact us' })).toBeVisible()
     await expect(menuOf(page)).toBeHidden()
+    // Otherwise the Tab key would begin again at the top of the page.
+    await expect(menuButton(page)).toBeFocused()
   })
 
   test('Back and Forward close it, and the page they lead to can be used', async ({ page }) => {

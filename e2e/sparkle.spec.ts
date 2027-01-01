@@ -521,6 +521,37 @@ for (const { where, into, count } of [
   })
 }
 
+test('the copies behind the title take none of the places for words', async ({ page }) => {
+  await probe(page)
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype
+    const { uniform1i, uniform4fv } = gl
+    let count = 0
+    // The only whole number the shader gets is how many boxes of words follow.
+    gl.uniform1i = function (place, value) {
+      count = value
+      uniform1i.call(this, place, value)
+    }
+    gl.uniform4fv = function (
+      this: WebGL2RenderingContext,
+      place: WebGLUniformLocation | null,
+      values: Float32List,
+    ) {
+      const boxes = Array.from({ length: count }, (_, i) => Array.from(values).slice(i * 4, i * 4 + 4))
+      document.documentElement.dataset.boxes = boxes.map((box) => box.map(Math.round).join()).join(' ')
+      uniform4fv.call(this, place, values)
+    } as typeof gl.uniform4fv
+  })
+  await visit(page, PAGE)
+  await expectDrawing(page)
+  const boxes = (await page.locator('html').getAttribute('data-boxes'))!.split(' ')
+  expect(boxes.length).toBeGreaterThan(2)
+  expect(
+    boxes.filter((box, i) => boxes.indexOf(box) !== i),
+    'boxes sent twice',
+  ).toEqual([])
+})
+
 for (const change of ['the text', 'the spacing', 'the font'] as const) {
   test(`while paused, no dot stays at words when ${change} changes`, async ({ page }) => {
     await probe(page)
@@ -887,6 +918,70 @@ test('a lost drawing context shows the still dots, and the sparkle comes back', 
   await context.evaluate((extension) => extension.restoreContext())
   await expectDrawing(page)
   await expectStillDots(page, false)
+})
+
+test('a drawing context lost while paused comes back without starting to move', async ({ page }) => {
+  await probe(page)
+  await visit(page, PAGE)
+  await expectDrawing(page)
+  await pauseButton(page).click()
+  await expectStill(page, 'while paused')
+  const context = await page.evaluateHandle(() => window.sparkle.gl!.getExtension('WEBGL_lose_context')!)
+  await context.evaluate((extension) => extension.loseContext())
+  await expectStillDots(page, true)
+  await context.evaluate((extension) => extension.restoreContext())
+  await expect.poll(() => page.evaluate(() => window.sparkle.gl!.isContextLost())).toBe(false)
+  await expectStill(page, 'after it came back')
+  await pauseButton(page).click()
+  await expectDrawing(page)
+  await expectStillDots(page, false)
+})
+
+test('leaving while the graphics chip still compiles ends the wait, and coming back draws', async ({
+  page,
+}) => {
+  await probe(page)
+  await page.addInitScript(() => {
+    const COMPLETION_STATUS = 0x91b1
+    const gl = WebGL2RenderingContext.prototype
+    const { getProgramParameter, getExtension } = gl
+    const wait = { asked: 0, compiling: true }
+    Object.assign(window, { compiler: wait })
+    const native = getExtension as (this: WebGL2RenderingContext, name: string) => unknown
+    gl.getExtension = function (this: WebGL2RenderingContext, name: string) {
+      if (name === 'KHR_parallel_shader_compile') return { COMPLETION_STATUS_KHR: COMPLETION_STATUS }
+      return native.call(this, name)
+    } as typeof gl.getExtension
+    gl.getProgramParameter = function (program, name) {
+      if (name !== COMPLETION_STATUS) return getProgramParameter.call(this, program, name) as unknown
+      wait.asked++
+      return !wait.compiling
+    }
+  })
+  const compiler = (compiling?: boolean) =>
+    page.evaluate((compiling) => {
+      const { compiler } = window as unknown as { compiler: { asked: number; compiling: boolean } }
+      if (compiling !== undefined) compiler.compiling = compiling
+      return compiler.asked
+    }, compiling)
+
+  await visit(page, PAGE, { width: 1440, height: 900 })
+  await expect.poll(() => compiler(), 'it waits for the compiler').toBeGreaterThan(1)
+  expect(await pictures(page)).toBe(0)
+  await page.getByRole('banner').getByRole('link', { name: 'Contact us' }).click()
+  await expect(page).toHaveURL('/contact')
+  await expect
+    .poll(async () => {
+      const before = await compiler()
+      await frames(page, 30)
+      return (await compiler()) - before
+    }, 'questions to the compiler in 30 frames on another page')
+    .toBe(0)
+
+  await compiler(false)
+  await page.goBack()
+  await expect(page).toHaveURL(PAGE)
+  await expectDrawing(page)
 })
 
 test.describe('where the sparkle cannot be drawn, still dots take its place and the button works', () => {
