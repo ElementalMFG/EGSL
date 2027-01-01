@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import type { NodeResult } from 'axe-core'
 import { unreadable } from './support/contrast'
+import { adminNav, inAdminFrame } from './support/frames'
 import { openOverlay, OVERLAYS } from './support/overlays'
 import { PAGES } from './support/pages'
 import { plant } from './support/pixels'
@@ -302,6 +303,12 @@ test.describe('what a screen reader announces', () => {
       await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveCount(1)
 
       if (FRAMELESS.includes(path)) return
+      if (inAdminFrame(path)) {
+        const menu = page.getByRole('button', { name: 'Menu', exact: true })
+        if (await menu.isVisible()) await menu.click()
+        await expect(adminNav(page)).toHaveCount(1)
+        return
+      }
       await expect(page.getByRole('banner')).toHaveCount(1)
       await expect(page.getByRole('contentinfo')).toHaveCount(1)
       await expect(page.getByRole('navigation', { name: 'Footer' })).toHaveCount(1)

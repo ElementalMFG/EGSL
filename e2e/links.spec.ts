@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { adminNav, inAdminFrame } from './support/frames'
 import { PAGES } from './support/pages'
 
 // Every header and footer link leads somewhere (T015; FR-003, SC-003).
@@ -41,6 +42,24 @@ async function faults(page: Page, hrefs: string[]) {
 for (const { path, reference } of PAGES) {
   // /design shows the parts without a frame.
   if (path === '/design') continue
+
+  if (inAdminFrame(path)) {
+    test(`every link of the side menu on ${path} leads somewhere, and one back to the site`, async ({
+      page,
+    }) => {
+      for (const size of [WIDE, PHONE]) {
+        await page.setViewportSize(size)
+        expect((await page.goto(path))?.status()).toBe(200)
+        if (size === PHONE) await page.getByRole('button', { name: 'Menu', exact: true }).click()
+        await expect(adminNav(page)).toBeVisible()
+        await expect(page.getByRole('link', { name: 'Back to website' })).toHaveAttribute('href', '/')
+        const hrefs = await addresses([adminNav(page)])
+        expect(hrefs).not.toHaveLength(0)
+        expect(await faults(page, hrefs)).toEqual([])
+      }
+    })
+    continue
+  }
 
   test(`every header and footer link on ${path} leads somewhere`, async ({ page }) => {
     await page.setViewportSize(WIDE)
