@@ -273,6 +273,8 @@ const placeholders = (page: Page): Promise<Doubt[]> =>
 export async function unreadable(page: Page, undecided: Doubt[], inside?: string): Promise<string[]> {
   const doubts = undecided.concat(await placeholders(page))
   if (doubts.length === 0) return []
+  // Further down, the header that stays in place would lie over the title and count as its ground.
+  if (!inside) await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
   const { found, gone } = await describe(page, doubts, inside)
   const measured = new Map<number, Rgb[]>()
   let left = found.map(({ id }) => id)

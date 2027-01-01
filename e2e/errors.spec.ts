@@ -23,6 +23,8 @@ const SECTION = '/design/faults/section'
 const PAGE = '/design/faults/page'
 const FRAME = '/design/faults/frame'
 const FAULTS = [SECTION, PAGE, FRAME]
+/** The one of the admin area, inside the admin frame (006 FR-022). */
+const ADMIN_PAGE = '/design/admin/fault'
 
 const PHONE = { width: 390, height: 844 }
 
@@ -112,6 +114,16 @@ test('scenario 3: a failed frame shows a simple branded page', async ({ page }) 
     .toContain('Inter: loaded')
 })
 
+test('a failed admin page keeps the menu, and leads to the dashboard (006 FR-022)', async ({ page }) => {
+  await open(page, ADMIN_PAGE)
+  await expect(page.getByRole('navigation')).toBeVisible()
+  await expect(mainOf(page).getByRole('link', { name: 'Go to the dashboard' })).toHaveAttribute(
+    'href',
+    '/admin',
+  )
+  await expect(page.locator('body')).not.toContainText(SECRET)
+})
+
 test('scenario 4: a failed section is replaced by a notice, and the rest of the page works', async ({
   page,
 }) => {
@@ -122,7 +134,7 @@ test('scenario 4: a failed section is replaced by a notice, and the rest of the 
 })
 
 test.describe('"Try again"', () => {
-  for (const path of FAULTS) {
+  for (const path of [...FAULTS, ADMIN_PAGE]) {
     test(`on ${path} brings back what failed, once the fault is gone`, async ({ page, context, baseURL }) => {
       await open(page, path)
       await expect(page.getByText(WORKS)).toHaveCount(0)
@@ -211,6 +223,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       // Where "Skip to main content" leads too.
       { path: PAGE, message: 'Something went wrong', place: mainOf },
       { path: FRAME, message: 'Something went wrong', place: mainOf },
+      { path: ADMIN_PAGE, message: 'Something went wrong', place: mainOf },
     ]) {
       test(`${path} takes no focus when it opens`, async ({ page }) => {
         await open(page, path)
@@ -385,6 +398,6 @@ test.describe('the look', () => {
   }
 
   test('the failed section and the failed page are in PAGES', () => {
-    expect(PAGES.map(({ path }) => path)).toEqual(expect.arrayContaining([SECTION, PAGE]))
+    expect(PAGES.map(({ path }) => path)).toEqual(expect.arrayContaining([SECTION, PAGE, ADMIN_PAGE]))
   })
 })
