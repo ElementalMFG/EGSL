@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { wrongCode } from './support/apps.ts'
 import { lastMail, mailCount } from './support/mail.ts'
 import {
   asServer,
@@ -9,6 +10,7 @@ import {
   makePerson,
   newEmail,
   signIn,
+  withToken,
 } from './support/people.ts'
 import { nextAtMicrosoft } from './support/provider.ts'
 import { localStack, SITE_URL } from './support/stack.ts'
@@ -60,18 +62,44 @@ test('the service makes a code of eight digits and sends nothing', async () => {
   expect(await mailCount(email)).toBe(0)
 })
 
-test('an admin signs in with both factors', async () => {
-  const { session } = await makeAdmin()
+test('a made admin has finished the set-up, and the database lets them in', async () => {
+  const { session, apps } = await makeAdmin()
   const { data } = await asServer().auth.getClaims(session.access_token)
   expect(data?.claims.aal).toBe('aal2')
+  const database = withToken(session.access_token)
+  expect((await database.rpc('my_access')).data).toBe('admin')
+  const { data: counted } = await database.from('admin_apps').select('name').order('added_at')
+  expect(counted?.map(({ name }) => name)).toEqual(apps.map(({ name }) => name))
 })
 
-test('the people of a test can be deleted, admins too', async () => {
+test('an app gives three codes at once, and the service takes each', async () => {
+  const admin = await makeAdmin()
+  const { client } = await signIn(admin)
+  const [{ id: factorId, ...app }] = admin.apps
+  const codes = [await app.code(), await app.code(), await app.code()]
+  expect(new Set(codes).size).toBe(3)
+  for (const code of codes) {
+    expect((await client.auth.mfa.challengeAndVerify({ factorId, code })).error).toBeNull()
+  }
+  const wrong = await client.auth.mfa.challengeAndVerify({ factorId, code: wrongCode(app) })
+  expect(wrong.error?.code).toBe('mfa_verification_failed')
+})
+
+test('the people of a test can be deleted, also the last finished admin', async () => {
   const made = [await makePerson(), await makeAdmin()]
   await deletePeople()
   for (const { id } of made) {
     expect((await asServer().auth.admin.getUserById(id)).error?.code).toBe('user_not_found')
   }
+  // Or `npm run test:db:parallel` would refuse to run.
+  const { data } = await asServer()
+    .from('admin_users')
+    .select('user_id')
+    .in(
+      'user_id',
+      made.map(({ id }) => id),
+    )
+  expect(data).toEqual([])
 })
 
 test('the mail catcher hands over the newest email of a kind', async () => {

@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test'
 import { z } from 'zod'
-import { localStack } from './stack.ts'
+import { JOBS_SECRET, localStack, SITE_URL } from './stack.ts'
 
 const searchSchema = z.object({ messages: z.array(z.object({ ID: z.string() })) })
 const messageSchema = z
@@ -33,4 +33,13 @@ export async function lastMail(to: string, kind?: string): Promise<Mail> {
     .toBeGreaterThan(0)
   const [id = ''] = await idsOf(to, kind)
   return messageSchema.parse(await read(`/api/v1/message/${id}`))
+}
+
+/** Runs every job that is due, as the clock does every five minutes. */
+export async function runJobs(): Promise<void> {
+  const response = await fetch(new URL('/api/jobs/tick', SITE_URL), {
+    method: 'POST',
+    headers: { authorization: `Bearer ${JOBS_SECRET}` },
+  })
+  if (!response.ok) throw new Error(`The jobs were not run: ${response.status}`)
 }
