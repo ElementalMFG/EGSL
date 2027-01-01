@@ -150,7 +150,7 @@ function Hero() {
 
         <ul className="arrive flex flex-wrap justify-center gap-3 md:gap-4" style={after(220)}>
           {homeContent.facts.map((fact) => (
-            <li key={fact} className="tint-panel rounded-md px-3 py-1.5 font-medium sm:px-4">
+            <li key={fact} className="tint-panel edge-light rounded-md px-3 py-1.5 font-medium sm:px-4">
               {fact}
             </li>
           ))}
@@ -175,9 +175,9 @@ function Hero() {
           {homeContent.stats.map(({ label, value }) => (
             <li
               key={label}
-              className="tint-panel flex flex-col items-center gap-1 rounded-md px-2 py-3.5 md:py-4"
+              className="group tint-panel edge-light flex flex-col items-center gap-1 rounded-md px-2 py-3.5 md:py-4"
             >
-              <span className="flex min-h-9 items-center">
+              <span className="duration-base flex min-h-9 items-center transition-[scale] ease-out motion-safe:group-hover:scale-105">
                 {value === null ? (
                   <OwnerTodo what="number" className="max-lg:px-1.5 max-lg:text-xs" />
                 ) : (
@@ -262,11 +262,11 @@ function ServiceCard({ title, text, href }: { title: string; text?: string; href
       href={href}
       className={cn(
         TONES.audio.edge,
-        'card-glow from-muted to-background flex h-full flex-col items-center gap-3 rounded-md bg-linear-135 px-4 py-9 [--grow:1.05] md:px-2 lg:px-10 forced-colors:bg-none',
+        'group card-glow from-muted to-background flex h-full flex-col items-center gap-3 rounded-md bg-linear-135 px-4 py-9 [--grow:1.05] md:px-2 lg:px-10 forced-colors:bg-none',
       )}
     >
       <ServiceIcon aria-hidden="true" strokeWidth={1.5} className="text-neon-purple-text mb-2 size-14" />
-      <h3>{title}</h3>
+      <h3 className="group-hover:text-neon-purple-text duration-base transition-colors ease-out">{title}</h3>
       {text && <p className="text-muted-foreground text-pretty">{text}</p>}
     </MaybeLink>
   )

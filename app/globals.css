@@ -216,7 +216,8 @@
 
 /*
  * The haze: purple on the left, green top right, cyan below. Painted once for each page, on a layer over
- * its whole height: painted twice it would be too bright for quiet text.
+ * its whole height. Only the hero of the home page paints it once more, as in the original; its brightest
+ * spot is measured there (e2e/home.spec.ts), because twice at full strength is too bright for quiet text.
  */
 @utility haze {
   background-image:
@@ -401,6 +402,20 @@
 
   @media (forced-colors: active) {
     background-image: none;
+  }
+}
+
+/*
+ * Beside tint-panel, for a tile that leads nowhere: its edge brightens when it is pointed at, as in the old
+ * site, and it does not grow or glow as a link does.
+ */
+@utility edge-light {
+  transition: border-color var(--duration-base) var(--ease-out);
+
+  @media (hover: hover) {
+    &:hover {
+      border-color: color-mix(in srgb, var(--edge, var(--neon-green)) 60%, transparent);
+    }
   }
 }
 
