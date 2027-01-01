@@ -57,15 +57,15 @@
 
 **Independent test**: `npm run test:accounts -- email`.
 
-- [ ] T031 [P] [US2] Write failing flows in `e2e/accounts/email.spec.ts` for US2 scenarios 1 to 7, with scripts on and off, and for going back after signing out, typed text that is kept when the session ends, and the edge cases of cookies, the used-up allowance and the service being down; the return to the page before (FR-004); with and without "Stay signed in" (FR-005); no protected page before the address is confirmed, and links that are old or used (FR-010)
-- [ ] T032 [US2] Build the email part of `/login`, `/login/code` and `/auth/confirm` in `app/(site)/(auth)/` (FR-007)
-- [ ] T033 [US2] Fill `accountSlot` with `components/auth/account-menu.tsx`, write `lib/auth/keep-form.ts` and the route for signing out (research R14), in `app/(site)/layout.tsx` and `app/not-found.tsx`, add the footer link, and sign out on this device only (contracts/pages.md, US7 scenario 1)
+- [x] T031 [P] [US2] Write failing flows in `e2e/accounts/email.spec.ts` for US2 scenarios 1 to 7, with scripts on and off, and for going back after signing out, typed text that is kept when the session ends, and the edge cases of cookies, the used-up allowance and the service being down; the return to the page before (FR-004); with and without "Stay signed in" (FR-005); no protected page before the address is confirmed, and links that are old or used (FR-010)
+- [x] T032 [US2] Build the email part of `/login`, `/login/code` and `/auth/confirm` in `app/(site)/(auth)/` (FR-007)
+- [x] T033 [US2] Fill `accountSlot` with `components/auth/account-menu.tsx`, write `lib/auth/keep-form.ts` and the route for signing out (research R14), in `app/(site)/layout.tsx` and `app/not-found.tsx`, add the footer link, and sign out on this device only (contracts/pages.md, US7 scenario 1)
 
 ## Phase 5: User Story 3 - A customer uses a password (P1)
 
 **Independent test**: `npm run test:accounts -- password`.
 
-- [ ] T034 [P] [US3] Write failing flows in `e2e/accounts/password.spec.ts` for US3 scenarios 1 to 9 and `e2e/accounts/disclosure.spec.ts` for FR-013 and SC-003: same text, address and time for known and unknown addresses on every form
+- [x] T034 [P] [US3] Write failing flows in `e2e/accounts/password.spec.ts` for US3 scenarios 1 to 9 and `e2e/accounts/disclosure.spec.ts` for FR-013 and SC-003: same text, address and time for known and unknown addresses on every form
 - [ ] T035 [US3] Build `/signup` with its two screens in `app/(site)/(auth)/signup/page.tsx` (FR-008, FR-009, US7 scenario 3)
 - [ ] T036 [US3] Build `/reset-password` in `app/(site)/(auth)/reset-password/page.tsx` (FR-011)
 
