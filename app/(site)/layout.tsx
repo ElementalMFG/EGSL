@@ -1,3 +1,4 @@
+import { AccountInMenu, AccountNote, AccountSlot } from '@/components/auth/account-slot'
 import { SiteFrame } from '@/components/shell/site-frame'
 import { siteNav } from '@/lib/navigation/site-nav'
 import { readPublicSettings } from '@/lib/settings/public-settings'
@@ -9,7 +10,13 @@ export const instant = false
 
 export default async function SiteLayout({ children }: LayoutProps<'/'>) {
   return (
-    <SiteFrame nav={siteNav} settings={await readPublicSettings()}>
+    <SiteFrame
+      nav={siteNav}
+      settings={await readPublicSettings()}
+      accountSlot={<AccountSlot />}
+      accountInMenu={<AccountInMenu />}
+      accountNote={<AccountNote />}
+    >
       {children}
     </SiteFrame>
   )

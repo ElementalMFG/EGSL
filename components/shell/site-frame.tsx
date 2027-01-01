@@ -10,6 +10,8 @@ export function SiteFrame({
   nav = siteNav,
   settings,
   accountSlot,
+  accountInMenu,
+  accountNote,
   basketSlot,
   children,
 }: {
@@ -17,6 +19,10 @@ export function SiteFrame({
   settings: PublicSettingsResult
   /** What 006 and 011 put into the header (FR-020). */
   accountSlot?: ReactNode
+  /** The account in the phone menu, where it can be a plain list. Left out, it is the same as in the row. */
+  accountInMenu?: ReactNode
+  /** A line just below the header, over the page. */
+  accountNote?: ReactNode
   basketSlot?: ReactNode
   children: ReactNode
 }) {
@@ -27,7 +33,14 @@ export function SiteFrame({
     <>
       <SkipLink />
       <div aria-hidden="true" className="haze pointer-events-none absolute inset-0 -z-10" />
-      <SiteHeader nav={nav} settings={settings} accountSlot={accountSlot} basketSlot={basketSlot} />
+      <SiteHeader
+        nav={nav}
+        settings={settings}
+        accountSlot={accountSlot}
+        accountInMenu={accountInMenu}
+        accountNote={accountNote}
+        basketSlot={basketSlot}
+      />
       <main
         id="main"
         tabIndex={-1}

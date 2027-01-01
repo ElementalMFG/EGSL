@@ -13,9 +13,12 @@ import { claimsIn } from './old-claims'
 
 const readPublicSettings = vi.hoisted(() => vi.fn<() => Promise<PublicSettingsResult>>())
 vi.mock('@/lib/settings/public-settings', () => ({ readPublicSettings }))
+// Nobody is signed in; the account in the header has flows of its own (e2e/accounts/email.spec.ts).
+vi.mock('@/lib/auth/access', () => ({ readAccess: async () => ({ access: 'none', person: null }) }))
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
 }))
 
 /** Shown in place of the real content while it is set. */
