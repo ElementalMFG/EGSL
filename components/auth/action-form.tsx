@@ -6,6 +6,7 @@ import { Loader2Icon } from 'lucide-react'
 import { Notice } from '@/components/blocks/notice'
 import { Button } from '@/components/ui/button'
 import type { FormState } from '@/lib/auth/form-state'
+import { dropKept, keepTyped, putBack } from '@/lib/auth/keep-form'
 
 /**
  * A form that a Server Action answers, with `useActionState`, so it also works without scripts. It says itself what
@@ -15,6 +16,7 @@ export function ActionForm({
   state,
   pending,
   help,
+  keep,
   className,
   children,
   ...props
@@ -23,8 +25,18 @@ export function ActionForm({
   pending: boolean
   /** Stands below `state.problem`: whom to ask. */
   help?: ReactNode
+  /** What is typed there again when the session had ended, and the person comes back after signing in. */
+  keep?: { /** Stands for this form on the whole site. */ name: string; fields: readonly string[] }
 }) {
   const form = useRef<HTMLFormElement>(null)
+  const unanswered = useRef(state)
+  const name = keep?.name
+  const fields = keep?.fields.join()
+  useEffect(() => {
+    if (!name || !fields || !form.current) return
+    if (state === unanswered.current) putBack(name, fields.split(','), form.current)
+    else dropKept(name)
+  }, [state, name, fields])
   useEffect(() => {
     form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   }, [state])
@@ -35,7 +47,8 @@ export function ActionForm({
       noValidate
       aria-busy={pending}
       onSubmit={(event) => {
-        if (pending) event.preventDefault()
+        if (pending) return event.preventDefault()
+        if (keep) keepTyped(keep.name, keep.fields, event.currentTarget)
       }}
       className={cn('flex flex-col gap-5', className)}
       {...props}
@@ -50,17 +63,20 @@ export function ActionForm({
   )
 }
 
-/** The button that sends the form. While the form is on its way it says so, and keeps the focus. */
+/**
+ * The button that sends the form. While the form is on its way it says so, and keeps the focus. Of two buttons only
+ * the one that was pressed has something to say.
+ */
 export function SubmitButton({
   pending,
   busy,
   children,
   ...props
-}: ComponentProps<typeof Button> & { pending: boolean; /** What it says meanwhile. */ busy: string }) {
+}: ComponentProps<typeof Button> & { pending: boolean; /** What it says meanwhile. */ busy?: string }) {
   return (
     <Button type="submit" size="lg" aria-disabled={pending || undefined} {...props}>
-      {pending && <Loader2Icon aria-hidden="true" className="motion-safe:animate-spin" />}
-      {pending ? busy : children}
+      {pending && busy && <Loader2Icon aria-hidden="true" className="motion-safe:animate-spin" />}
+      {(pending && busy) || children}
     </Button>
   )
 }

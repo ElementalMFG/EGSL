@@ -199,7 +199,13 @@ export function AddAdminForm({ titleId, initial = {} }: { titleId: string; initi
   return (
     <div className="flex flex-col gap-5">
       {state.done && <Done change={state.done} />}
-      <ActionForm aria-labelledby={titleId} action={action} state={state} pending={pending}>
+      <ActionForm
+        aria-labelledby={titleId}
+        action={action}
+        state={state}
+        pending={pending}
+        keep={{ name: 'add-admin', fields: ['email'] }}
+      >
         <TextField
           label="Email"
           name="email"
