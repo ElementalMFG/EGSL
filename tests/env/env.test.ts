@@ -293,7 +293,15 @@ describe('the settings of sign-in', () => {
     expect(await messageOf({ ...live, [key]: '' })).toBe(rule)
   })
 
-  it.each([' https://example.com', '\thttps://example.com\n'])('knows a live site at %j', async (address) => {
+  it.each([
+    ' https://example.com',
+    '\thttps://example.com\n',
+    // A byte order mark, a no-break space, an ideographic space, a line separator.
+    '\uFEFFhttps://example.com',
+    '\u00A0https://example.com',
+    '\u3000https://example.com',
+    'https://example.com\u2028',
+  ])('knows a live site at %j', async (address) => {
     const catcher = { MAILPIT_URL: 'http://127.0.0.1:54324' }
     const message = await messageOf({ ...required, ...catcher, NEXT_PUBLIC_SITE_URL: address })
     for (const key of ['MAILPIT_URL', 'RESEND_API_KEY', 'EMAIL_FROM']) expect(message).toMatch(names(key))

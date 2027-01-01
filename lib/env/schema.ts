@@ -105,8 +105,8 @@ function betweenKeys(set: EnvSource): [string, string][] {
     if (set[key] === undefined) broken.push([key, `is required ${when}`])
   }
 
-  // `URL` reads an address as Zod does, spaces around it included.
-  if (URL.parse(set.NEXT_PUBLIC_SITE_URL ?? '')?.protocol === 'https:') {
+  // Trimmed first, as Zod does: `URL` alone stumbles over a byte order mark or a no-break space.
+  if (URL.parse((set.NEXT_PUBLIC_SITE_URL ?? '').trim())?.protocol === 'https:') {
     const live = 'when NEXT_PUBLIC_SITE_URL is https'
     need('RESEND_API_KEY', live)
     need('EMAIL_FROM', live)

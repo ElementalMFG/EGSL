@@ -119,10 +119,10 @@ test.describe('the stand-in for Microsoft', () => {
     const email = newEmail()
     await nextAtMicrosoft({ email, edov: true })
     const landed = await returnFrom(page)
-    expect(`${landed.origin}${landed.pathname}`).toBe(`${SITE_URL}/auth/callback`)
     const token = new URLSearchParams(landed.hash.slice(1)).get('access_token') ?? ''
     const { user } = (await asServer().auth.getUser(token)).data
     if (user) deleteLater(user.id)
+    expect(`${landed.origin}${landed.pathname}`).toBe(`${SITE_URL}/auth/callback`)
     expect(user?.email).toBe(email)
     expect(user?.email_confirmed_at).toBeTruthy()
     expect(user?.app_metadata.provider).toBe('azure')
