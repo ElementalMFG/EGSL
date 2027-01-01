@@ -329,15 +329,14 @@ reset role;
 
 -- Admins and the server ----------------------------------------------------------------------------
 
-insert into public.admin_users (user_id) values ('00000000-0000-4000-8000-000000007002');
-select tests.sign_in('00000000-0000-4000-8000-000000007002', 'aal2');
+select tests.as_admin('00000000-0000-4000-8000-000000007002');
 select ok((select count(*) from public.customers where email like '%-070@example.test') > 5,
   'an admin reads every customer');
 update public.customers set name = 'Changed by admin' where id = '00000000-0000-4000-8000-000000007001';
 reset role;
 select is((select name from public.customers where id = '00000000-0000-4000-8000-000000007001'), null,
   'an admin cannot change the row of a customer directly');
-select tests.sign_in('00000000-0000-4000-8000-000000007002', 'aal1');
+select tests.as_admin('00000000-0000-4000-8000-000000007002', 'aal1');
 select results_eq('select id from public.customers',
   $$ values ('00000000-0000-4000-8000-000000007002'::uuid) $$,
   'an admin without the second factor reads only their own row');

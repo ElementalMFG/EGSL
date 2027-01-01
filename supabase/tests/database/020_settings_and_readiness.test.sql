@@ -2,12 +2,17 @@
 -- The seed assertions need `supabase db reset` (supabase/seed/10-settings.sql); every other row is
 -- created here (zz020 keys). Users: ...2001 is an admin member, ...2002 is not.
 begin;
+\ir support/sign_in.psql
 select plan(106);
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-000000002001', 'member-020@example.com'),
   ('00000000-0000-4000-8000-000000002002', 'outsider-020@example.com');
-insert into public.admin_users (user_id) values ('00000000-0000-4000-8000-000000002001');
+-- The launch check looks at every admin. The rollback brings others back.
+alter table public.admin_users disable trigger keep_last_admin;
+delete from public.admin_users;
+alter table public.admin_users enable trigger keep_last_admin;
+select tests.make_admin('00000000-0000-4000-8000-000000002001');
 
 -- Shape ------------------------------------------------------------------------------------------
 
@@ -113,14 +118,7 @@ values
   ('zz020-item', '00000000-0000-4000-8000-0000000020c1', 'Item', 'serialized', 'self_serve',
    'active');
 
-create function pg_temp.admin_session() returns void
-language sql as $f$
-  select set_config('request.jwt.claims',
-    '{"sub":"00000000-0000-4000-8000-000000002001","role":"authenticated","aal":"aal2"}', true)
-$f$;
-
-set local role authenticated;
-select pg_temp.admin_session();
+select tests.as_admin('00000000-0000-4000-8000-000000002001');
 
 select results_eq(
   $$ select item collate "default" from public.launch_readiness() order by item collate "C" $$,
@@ -137,8 +135,7 @@ select is_empty(
 
 reset role;
 update public.equipment set status = 'retired';
-set local role authenticated;
-select pg_temp.admin_session();
+select tests.as_admin('00000000-0000-4000-8000-000000002001');
 
 select results_eq(
   $$ select item collate "default" from public.launch_readiness() order by item collate "C" $$,
@@ -381,9 +378,7 @@ reset role;
 select is(pg_temp.snapshot(), (select state from before_writes), 'the non-admin changed nothing');
 
 -- member without MFA
-set local role authenticated;
-select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-4000-8000-000000002001","role":"authenticated","aal":"aal1"}', true);
+select tests.as_admin('00000000-0000-4000-8000-000000002001', 'aal1');
 select is_empty('select key from public.business_settings',
   'an aal1 admin sees no row of the settings table');
 select is(pg_temp.outcome(statement), 'refused', 'an aal1 admin cannot ' || what)
@@ -395,8 +390,7 @@ reset role;
 select is(pg_temp.snapshot(), (select state from before_writes), 'the aal1 admin changed nothing');
 
 -- admin
-set local role authenticated;
-select pg_temp.admin_session();
+select tests.as_admin('00000000-0000-4000-8000-000000002001');
 select is(pg_temp.seen(), (select all_keys from expected), 'an aal2 admin reads every setting');
 select is(pg_temp.outcome((select statement from writes where n = 1)), 'wrote 1',
   'an aal2 admin can insert a setting');
@@ -416,8 +410,7 @@ select results_eq(
   $$ values (null::uuid, true) $$,
   'a seeded setting starts with no updated_by and an earlier updated_at');
 
-set local role authenticated;
-select pg_temp.admin_session();
+select tests.as_admin('00000000-0000-4000-8000-000000002001');
 select is(
   pg_temp.outcome($$ update public.business_settings
                         set value = '"zz020 phone"', status = 'set'
@@ -444,8 +437,7 @@ select results_eq(
 
 -- Re-seeding does not overwrite an admin edit ----------------------------------------------------
 
-set local role authenticated;
-select pg_temp.admin_session();
+select tests.as_admin('00000000-0000-4000-8000-000000002001');
 select is(
   pg_temp.outcome($$ update public.business_settings set value = '"zz020 name"'
                       where key = 'business.name' $$),
@@ -501,8 +493,7 @@ delete from public.business_settings where key like 'zz020.%';
 update public.business_settings set value = '"zz020 value"', status = 'set';
 update public.equipment set status = 'active' where import_key = 'zz020-item';
 
-set local role authenticated;
-select pg_temp.admin_session();
+select tests.as_admin('00000000-0000-4000-8000-000000002001');
 select is_empty('select * from public.launch_readiness()',
   'with every setting set and an active item, nothing blocks the launch');
 

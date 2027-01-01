@@ -348,10 +348,10 @@ create function pg_temp.retry(job text) returns void language sql as
 
 select tests.sign_in('00000000-0000-4000-8000-00000000a002', 'aal2');
 select throws_ok($$ select pg_temp.retry('retry-me') $$, '42501', null, 'a customer cannot retry a job');
-select tests.sign_in('00000000-0000-4000-8000-00000000a001', 'aal1');
+select tests.as_admin('00000000-0000-4000-8000-00000000a001', 'aal1');
 select throws_ok($$ select pg_temp.retry('retry-me') $$, '42501', null,
   'nor an admin without the second step');
-select tests.sign_in('00000000-0000-4000-8000-00000000a001', 'aal2');
+select tests.as_admin('00000000-0000-4000-8000-00000000a001');
 select lives_ok($$ select pg_temp.retry('retry-me') $$, 'an admin can');
 select throws_ok($$ select pg_temp.retry('retry-me') $$, '55000', 'this job has not failed',
   'but not twice');
@@ -448,11 +448,11 @@ insert into public.email_log (kind, result) values ('sign_in', 'sent');
 
 -- Who reads and who writes -------------------------------------------------------------------------
 
-select tests.sign_in('00000000-0000-4000-8000-00000000a001', 'aal2');
+select tests.as_admin('00000000-0000-4000-8000-00000000a001');
 select results_eq(
   $$ select (select count(*) from public.jobs), (select count(*) from public.email_log) $$,
   $$ values (3::bigint, 3::bigint) $$, 'an admin reads both tables');
-select tests.sign_in('00000000-0000-4000-8000-00000000a001', 'aal1');
+select tests.as_admin('00000000-0000-4000-8000-00000000a001', 'aal1');
 select results_eq(
   $$ select (select count(*) from public.jobs), (select count(*) from public.email_log) $$,
   $$ values (0::bigint, 0::bigint) $$, 'an admin without the second step reads nothing');
@@ -471,7 +471,7 @@ insert into writes values
   (5, $$ update public.email_log set result = 'failed' $$),
   (6, $$ delete from public.email_log $$);
 grant select on writes to anon, authenticated, service_role;
-select tests.sign_in('00000000-0000-4000-8000-00000000a001', 'aal2');
+select tests.as_admin('00000000-0000-4000-8000-00000000a001');
 select throws_ok(statement, '42501', null, format('an admin cannot: %s', btrim(statement)))
   from writes order by n;
 select tests.as_server();
@@ -488,8 +488,8 @@ reset role;
 select public.enqueue_job('reminder', 'many-' || n, '{}', now() + n * interval '1 minute')
   from generate_series(1, 5) as n;
 set local enable_seqscan = off;
--- EXPLAIN does not look inside a function, so the first query is a copy of the one in claim_jobs(): when
--- that one changes, change it here too.
+-- EXPLAIN does not look inside a function, so the first query is a reduced form of the choice in
+-- claim_jobs(): when that one changes, look whether this one must.
 create function pg_temp.plan_of(query text) returns text language plpgsql as $$
 declare
   line text;

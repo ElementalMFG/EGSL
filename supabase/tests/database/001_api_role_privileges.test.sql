@@ -8,21 +8,35 @@ create temp table allowed_functions (api_role text, func text);
 insert into allowed_functions values
   ('anon', 'is_admin()'),
   ('anon', 'public_settings()'),
+  ('authenticated', 'grant_admin(text, uuid)'),
   ('authenticated', 'is_admin()'),
   ('authenticated', 'launch_readiness()'),
+  ('authenticated', 'my_access()'),
   ('authenticated', 'public_settings()'),
+  ('authenticated', 'reset_admin_apps(uuid, uuid)'),
   ('authenticated', 'retry_job(bigint)'),
+  ('authenticated', 'revoke_admin(uuid, uuid)'),
   ('authenticated', 'session_is_live()'),
+  ('authenticated', 'touch_admin_session()'),
+  ('service_role', 'accept_setup_code(uuid, uuid, text)'),
+  ('service_role', 'add_admin_app(uuid, uuid, uuid, text)'),
+  ('service_role', 'change_customer_email(uuid, uuid, text)'),
   ('service_role', 'claim_jobs(integer, bigint)'),
   ('service_role', 'clean_up_sign_in()'),
   ('service_role', 'email_gate(text, bytea, inet, boolean)'),
   ('service_role', 'enqueue_job(text, text, jsonb, timestamp with time zone)'),
   ('service_role', 'finish_job(bigint, integer, text)'),
-  ('service_role', 'grant_admin(text)'),
+  ('service_role', 'grant_admin(text, uuid)'),
   ('service_role', 'log_email(text, uuid, text, text)'),
+  ('service_role', 'record_fresh_code(uuid, uuid)'),
+  ('service_role', 'register_admin_session(uuid, uuid, uuid)'),
+  ('service_role', 'remove_admin_app(uuid, uuid, uuid)'),
   ('service_role', 'repair_customers()'),
+  ('service_role', 'reset_admin_apps(uuid, uuid)'),
+  ('service_role', 'revoke_admin(uuid, uuid)'),
   ('service_role', 'sign_in_gate(text, bytea, uuid, inet, bytea)'),
-  ('service_role', 'sign_in_result(bigint, text, uuid, text, bytea)');
+  ('service_role', 'sign_in_result(bigint, text, uuid, text, bytea)'),
+  ('service_role', 'use_app_code(uuid, bigint)');
 
 -- Privileges reached through PUBLIC count too. Functions that belong to an extension are ignored.
 create function pg_temp.unlisted_functions() returns table (api_role text, func text)

@@ -1,8 +1,10 @@
 -- Task 2 (T007, T009): admin_users, is_admin() (MFA-gated) and grant_admin().
--- Users: ...101 is made a member directly, ...102 is never a member, ...103 is granted through
+-- Users: ...101 is made a finished admin by tests.as_admin(), ...102 is never a member, ...103 is granted through
 -- grant_admin(). ...105 is unconfirmed. ...106 to ...109 are two pairs sharing an email, which only an
 -- SSO account can do.
+-- The conditions of is_admin() one by one, and grant_admin() by an admin: 090.
 begin;
+\ir support/sign_in.psql
 select plan(44);
 
 insert into auth.users (id, email, email_confirmed_at, is_sso_user) values
@@ -20,10 +22,10 @@ insert into auth.users (id, email, email_confirmed_at, is_sso_user) values
 
 select has_table('public', 'admin_users', 'admin_users exists');
 select has_function('public', 'is_admin', array[]::text[], 'is_admin() exists');
-select has_function('public', 'grant_admin', array['text'], 'grant_admin(text) exists');
+select has_function('public', 'grant_admin', array['text', 'uuid'], 'grant_admin(text, uuid) exists');
 
 select columns_are(
-  'public', 'admin_users', array['user_id', 'created_at', 'created_by'],
+  'public', 'admin_users', array['user_id', 'created_at', 'created_by', 'setup_done_at'],
   'admin_users has the data-model columns'
 );
 select col_is_pk('public', 'admin_users', 'user_id', 'admin_users is keyed on user_id');
@@ -38,12 +40,13 @@ select results_eq(
   $$ select proname::text collate "default", prosecdef, coalesce('search_path=""' = any (proconfig), false)
        from pg_proc
       where oid in (to_regprocedure('public.is_admin()'),
-                    to_regprocedure('public.grant_admin(text)'))
+                    to_regprocedure('public.grant_admin(text, uuid)'))
       order by 1 $$,
   $$ values ('grant_admin', true, true), ('is_admin', true, true) $$,
   'is_admin and grant_admin are security definer with search_path=""'
 );
-select function_returns('public', 'grant_admin', array['text'], 'uuid', 'grant_admin returns uuid');
+select is(pg_get_function_result(to_regprocedure('public.grant_admin(text, uuid)')),
+  'TABLE(user_id uuid, setup_code text)', 'grant_admin returns the person and the set-up code');
 
 -- Execute grants ---------------------------------------------------------------------------------
 
@@ -51,25 +54,19 @@ select ok(has_function_privilege('anon', 'public.is_admin()', 'execute'),
   'anon can execute is_admin');
 select ok(has_function_privilege('authenticated', 'public.is_admin()', 'execute'),
   'authenticated can execute is_admin');
-select ok(not has_function_privilege('anon', 'public.grant_admin(text)', 'execute'),
+select ok(not has_function_privilege('anon', 'public.grant_admin(text, uuid)', 'execute'),
   'anon cannot execute grant_admin');
-select ok(not has_function_privilege('authenticated', 'public.grant_admin(text)', 'execute'),
-  'authenticated cannot execute grant_admin');
-select ok(has_function_privilege('service_role', 'public.grant_admin(text)', 'execute'),
+select ok(has_function_privilege('authenticated', 'public.grant_admin(text, uuid)', 'execute'),
+  'authenticated can execute grant_admin, which checks for an admin itself');
+select ok(has_function_privilege('service_role', 'public.grant_admin(text, uuid)', 'execute'),
   'service_role can execute grant_admin');
 
 -- is_admin() -------------------------------------------------------------------------------------
 
-insert into public.admin_users (user_id) values ('00000000-0000-4000-8000-000000000101');
-
-set local role authenticated;
-
-select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-4000-8000-000000000101","role":"authenticated","aal":"aal2"}', true);
+select tests.as_admin('00000000-0000-4000-8000-000000000101');
 select is(public.is_admin(), true, 'a member at aal2 is an admin');
 
-select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-4000-8000-000000000101","role":"authenticated","aal":"aal1"}', true);
+select tests.as_admin('00000000-0000-4000-8000-000000000101', 'aal1');
 select is(public.is_admin(), false, 'a member at aal1 is not an admin');
 
 select set_config('request.jwt.claims',
@@ -98,14 +95,11 @@ select throws_ok(
   'calling grant_admin as anon is refused'
 );
 
-reset role;
-set local role authenticated;
-select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-4000-8000-000000000101","role":"authenticated","aal":"aal2"}', true);
+select tests.as_admin('00000000-0000-4000-8000-000000000101');
 select throws_ok(
   $$ select public.grant_admin('outsider-010@example.com') $$,
   '42501', null,
-  'calling grant_admin as authenticated is refused, even for an admin'
+  'calling grant_admin as an admin is refused without a fresh code'
 );
 
 -- grant_admin() as the service role --------------------------------------------------------------
@@ -115,17 +109,17 @@ set local role service_role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
 select is(
-  public.grant_admin('granted-010@example.com'),
+  (select user_id from public.grant_admin('granted-010@example.com')),
   '00000000-0000-4000-8000-000000000103'::uuid,
   'grant_admin returns the user id'
 );
 select is(
-  public.grant_admin('granted-010@example.com'),
+  (select user_id from public.grant_admin('granted-010@example.com')),
   '00000000-0000-4000-8000-000000000103'::uuid,
   'granting again returns the same id'
 );
 select is(
-  public.grant_admin('Granted-010@Example.COM'),
+  (select user_id from public.grant_admin('Granted-010@Example.COM')),
   '00000000-0000-4000-8000-000000000103'::uuid,
   'grant_admin matches the email case-insensitively'
 );
@@ -175,23 +169,22 @@ select results_eq(
 select results_eq(
   $$ select action, actor, new_row ->> 'user_id' from public.audit_log
       where table_name = 'admin_users'
-        and record_id = '00000000-0000-4000-8000-000000000103' $$,
-  $$ values ('insert', null::uuid, '00000000-0000-4000-8000-000000000103') $$,
-  'grant_admin writes exactly one audit_log row, an insert'
+        and record_id = '00000000-0000-4000-8000-000000000103' order by id $$,
+  $$ values ('insert', null::uuid, '00000000-0000-4000-8000-000000000103'),
+            ('update', null, '00000000-0000-4000-8000-000000000103'), ('update', null, '00000000-0000-4000-8000-000000000103') $$,
+  'grant_admin writes an insert, and an update for each new set-up code'
 );
 
--- created_by records the granter when the call carries a subject.
-set local role service_role;
-select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-4000-8000-000000000101","role":"service_role"}', true);
-select public.grant_admin('second-010@example.com');
+-- The server names who asked.
+select tests.as_server();
+select public.grant_admin('second-010@example.com', '00000000-0000-4000-8000-000000000101');
 reset role;
 
 select is(
   (select created_by from public.admin_users
     where user_id = '00000000-0000-4000-8000-000000000104'),
   '00000000-0000-4000-8000-000000000101'::uuid,
-  'created_by is auth.uid() of the granter'
+  'created_by is the actor the server named'
 );
 
 -- Row-level security -----------------------------------------------------------------------------
@@ -202,16 +195,14 @@ select set_config('request.jwt.claims',
 select is_empty('select 1 from public.admin_users', 'a non-admin reads no admin_users rows');
 select is_empty('select 1 from public.audit_log', 'a non-admin reads no audit_log rows');
 
-select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-4000-8000-000000000101","role":"authenticated","aal":"aal1"}', true);
+select tests.as_admin('00000000-0000-4000-8000-000000000101', 'aal1');
 select is(
   (select count(*) from public.admin_users) + (select count(*) from public.audit_log),
   0::bigint,
   'a member without MFA reads no admin_users or audit_log rows'
 );
 
-select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-4000-8000-000000000101","role":"authenticated","aal":"aal2"}', true);
+select tests.as_admin('00000000-0000-4000-8000-000000000101');
 select is(
   (select count(*) from public.admin_users
     where user_id in ('00000000-0000-4000-8000-000000000101',

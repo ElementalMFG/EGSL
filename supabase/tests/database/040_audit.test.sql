@@ -1,6 +1,7 @@
 -- Task 3 (T011): every table is audited, by its whole primary key, and nobody writes the log
 -- directly. Users: ...4001 is an admin member, ...4002 is not.
 begin;
+\ir support/sign_in.psql
 select plan(22);
 
 -- Coverage, read from the catalog so that a future table cannot be missed -------------------------
@@ -23,15 +24,18 @@ create temp view public_tables as
 -- jobs and email_log are left out on purpose: only functions write them, they change all the time, and
 -- each is a log of its own (006 research R13). The same holds for sign_in_events. browser_marks only says
 -- which browsers are known, and a line for each sign-in would say nothing that sign_in_events does not.
+-- The same holds for admin_sessions. admin_setup holds the hash of a code, which no log may keep; who gave a
+-- code is logged with admin_users.
 select is_empty(
   $$ select p.name from public_tables p
-      where p.name not in ('audit_log', 'jobs', 'email_log', 'sign_in_events', 'browser_marks')
+      where p.name not in ('audit_log', 'jobs', 'email_log', 'sign_in_events', 'browser_marks',
+                           'admin_setup', 'admin_sessions')
         and coalesce((select bit_or(t.tgtype::int & 28) from audit_triggers t
                         join pg_trigger g on g.tgrelid = t.tgrelid and g.tgname = t.tgname
                        where t.tgrelid = p.oid and t.tgtype::int & 67 = 1
                          and g.tgenabled in ('O', 'A') and g.tgqual is null
                          and cardinality(g.tgattr::int2[]) = 0), 0) <> 28 $$,
-  'every public table except the logs, jobs and browser_marks audits insert, update and delete'
+  'every public table except the logs, jobs, marks, set-up codes and sessions audits insert, update and delete'
 );
 
 select set_eq(
@@ -63,7 +67,7 @@ select is_empty(
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-000000004001', 'member-040@example.com'),
   ('00000000-0000-4000-8000-000000004002', 'outsider-040@example.com');
-insert into public.admin_users (user_id) values ('00000000-0000-4000-8000-000000004001');
+select tests.make_admin('00000000-0000-4000-8000-000000004001');
 
 create temp table log_writes (n int, verb text, statement text);
 insert into log_writes values
@@ -79,9 +83,7 @@ select throws_ok(statement, '42501', null, format('anon cannot %s audit_log', ve
   from log_writes order by n;
 reset role;
 
-set local role authenticated;
-select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-4000-8000-000000004001","role":"authenticated","aal":"aal2"}', true);
+select tests.as_admin('00000000-0000-4000-8000-000000004001');
 select throws_ok(statement, '42501', null,
     format('authenticated cannot %s audit_log, even as an admin', verb))
   from log_writes order by n;
@@ -105,9 +107,7 @@ grant select on admin_log to authenticated;
 create temp table states (step text primary key, row_state jsonb);
 grant select, insert on states to authenticated;
 
-set local role authenticated;
-select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-4000-8000-000000004001","role":"authenticated","aal":"aal2"}', true);
+select tests.as_admin('00000000-0000-4000-8000-000000004001');
 
 insert into public.equipment
   (id, import_key, category_id, name, tracking, pool_quantity, booking_mode, status)
@@ -181,9 +181,7 @@ values ('00000000-0000-4000-8000-0000000040e2', 'zz040-part', '00000000-0000-400
 insert into public.kits (id, import_key, name, booking_mode, status)
 values ('00000000-0000-4000-8000-0000000040b1', 'zz040-kit', 'Kit', 'self_serve', 'active');
 
-set local role authenticated;
-select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-4000-8000-000000004001","role":"authenticated","aal":"aal2"}', true);
+select tests.as_admin('00000000-0000-4000-8000-000000004001');
 insert into public.kit_items (kit_id, equipment_id, quantity)
 values ('00000000-0000-4000-8000-0000000040b1', '00000000-0000-4000-8000-0000000040e2', 1);
 update public.kit_items set quantity = 2 where kit_id = '00000000-0000-4000-8000-0000000040b1';
@@ -209,8 +207,7 @@ select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-4000-8000-000000004002","role":"authenticated","aal":"aal2"}', true);
 select is_empty('select 1 from public.audit_log', 'a non-admin reads no audit_log rows');
 
-select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-4000-8000-000000004001","role":"authenticated","aal":"aal2"}', true);
+select tests.as_admin('00000000-0000-4000-8000-000000004001');
 select isnt_empty(
   $$ select 1 from public.audit_log
       where record_id = '00000000-0000-4000-8000-0000000040e1' $$,

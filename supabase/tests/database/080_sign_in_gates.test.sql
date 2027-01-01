@@ -567,7 +567,7 @@ delete from auth.sessions where id = current_setting('t.session')::uuid;
 set local role authenticated;
 select is_empty('select 1 from public.sign_in_events', 'nothing is readable once the session is gone');
 reset role;
-select tests.sign_in(pg_temp.person('adi'), 'aal2');
+select tests.as_admin(pg_temp.person('adi'));
 select is((select count(*) from public.sign_in_events), 15::bigint, 'an admin reads all events');
 select throws_ok('select 1 from public.browser_marks', '42501', null, 'but no marks');
 reset role;

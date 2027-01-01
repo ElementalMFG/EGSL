@@ -2,6 +2,7 @@
 -- Every row used here is created here (zz030 keys), so seed data does not matter.
 -- Users: ...3001 is an admin member, ...3002 is not.
 begin;
+\ir support/sign_in.psql
 select plan(195);
 
 -- Shape ------------------------------------------------------------------------------------------
@@ -50,7 +51,7 @@ select fk_ok('public', 'kit_items', 'equipment_id', 'public', 'equipment', 'id')
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-000000003001', 'member-030@example.com'),
   ('00000000-0000-4000-8000-000000003002', 'outsider-030@example.com');
-insert into public.admin_users (user_id) values ('00000000-0000-4000-8000-000000003001');
+select tests.make_admin('00000000-0000-4000-8000-000000003001');
 
 -- Categories: c1 active, c2 inactive, c3 active with no equipment.
 insert into public.equipment_categories (id, slug, name, active) values
@@ -451,9 +452,7 @@ reset role;
 select is(pg_temp.snapshot(), (select state from before_writes), 'the non-admin changed nothing');
 
 -- member without MFA
-set local role authenticated;
-select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-4000-8000-000000003001","role":"authenticated","aal":"aal1"}', true);
+select tests.as_admin('00000000-0000-4000-8000-000000003001', 'aal1');
 select is(pg_temp.seen(query), public_sees, 'an aal1 admin reads only the public rows of ' || what)
   from reads order by n;
 select is(pg_temp.outcome(statement), 'refused', 'an aal1 admin cannot ' || what)
@@ -462,9 +461,7 @@ reset role;
 select is(pg_temp.snapshot(), (select state from before_writes), 'the aal1 admin changed nothing');
 
 -- admin
-set local role authenticated;
-select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-4000-8000-000000003001","role":"authenticated","aal":"aal2"}', true);
+select tests.as_admin('00000000-0000-4000-8000-000000003001');
 select is(pg_temp.seen(query), admin_sees, 'an aal2 admin reads every row of ' || what)
   from reads order by n;
 -- One statement at a time, in order: the deletes follow the inserts and updates.
