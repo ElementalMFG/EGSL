@@ -74,6 +74,8 @@ From 002 (design system and shell). The full rules are in `specs/002-design-syst
 - **003, 004, 005, 006, 007, 011:** every new page adds its address to `e2e/support/pages.ts`, which the browser
   checks use. A new main section or sub-page also goes into `lib/navigation/site-nav.ts`, and the menu and the footer
   then show it. A tile or card becomes a link, and a button appears, only when its page exists.
+- **Every later feature:** a changed look needs a new approved picture
+  (`npm run test:e2e -- pictures --update-snapshots`). The pull request shows the old picture beside the new one.
 - **003:** add what the home page still lacks: the remaining content and the brand logos, which turn and grow slightly
   on hover. The four number tiles show `TODO(owner)` until the owner supplies the numbers.
 - **003:** make one shared part for a title with a breathing glow before inner pages use it, and give `SectionHeading`
@@ -106,7 +108,11 @@ From 002 (design system and shell). The full rules are in `specs/002-design-syst
   still to be set.
 - **018:** send faults to the error-monitoring service; 002 only shows the visitor a reference code. When a whole page
   fails, a visitor without scripts sees an empty page; this was accepted as rare.
-- **018:** measure the speed for real visitors. `e2e/performance.spec.ts` measures a pretended phone only.
+- **018:** measure the speed for real visitors. `e2e/performance.spec.ts` measures a pretended phone only, and
+  does not time a press while the page still starts.
+- **018:** measure what the sparkle really costs, on a computer with a graphics chip and on a real phone: long pauses,
+  pictures a second, battery, and the start of its drawing context. The speed test judges its script with painting
+  switched off.
 - **018:** the owner saves the phone number and email address as public settings in production. Until then the site
   shows `TODO(owner)`.
 

@@ -33,5 +33,7 @@ Rules:
 - Accessibility is a gate: add every new page to `e2e/support/pages.ts`. The browser checks then visit it, and it must
   pass axe at WCAG 2.2 AA. A new main section or sub-page also goes into `lib/navigation/site-nav.ts`; `lib/` is
   outside your area, so ask for that line.
+- A changed look needs a new approved picture: `npm run test:e2e -- pictures --update-snapshots`. Show the old picture
+  beside the new one in your report, so that the pull request can show both.
 - Check your work in the browser (Playwright MCP) at desktop and mobile widths, and attach screenshots
   to your report.

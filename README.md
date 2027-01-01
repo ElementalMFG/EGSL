@@ -24,7 +24,7 @@ npm run dev
 CI runs all of them, plus a secret scan of the full history, on every pull request.
 
 `e2e/performance.spec.ts` measures speed, so it runs alone, after the other browser tests. To run only it:
-`npm run test:e2e -- --project=speed --no-deps`.
+`npm run test:e2e -- --project=speed --no-deps`. In a full run it is skipped when a test before it fails.
 
 ## Reference page
 

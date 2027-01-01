@@ -68,7 +68,9 @@ Sources: the installed Next.js guides (`node_modules/next/dist/docs`), the insta
 
 ## R12: Speed
 
-- **Decision**: a Playwright test in Chromium with a 4x slower processor and a slow-4G connection measures largest contentful paint, layout shift and the delay after opening the menu, against 2.5 s, 0.1 and 200 ms.
+- **Decision**: a Playwright test in Chromium on a pretended phone measures largest contentful paint, layout shift and the delay after opening the menu, against 2.5 s, 0.1 and 200 ms. The first and the last are medians of several loads; the layout shift must hold in every load.
+- **The pretended phone**: slow 4G, and a processor 4 times slower than a quick computer. A fixed piece of work is timed once per run, and its best time decides how much the computer is slowed down: 4 times at most, less when the computer is slower itself. A load waits while the computer is much slower than in its best moment, for a minute in all at most. Below 2 times the test fails, because it would measure the computer. This makes different computers more alike, but not equal: each report names the slowdown.
+- **Not measured**: a press while the page still starts, painting with the pixels of a real phone, and what it costs to paint the sparkle (018): the tests of the press and of the long tasks switch its painting off, because without a graphics chip the browser copies each picture through the slowed-down page.
 - **Rationale**: no new tool or service. 018 owns field monitoring and Lighthouse budgets.
 
 ## R13: The sparkle (2026-12-31)
