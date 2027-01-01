@@ -35,6 +35,8 @@ Also: `/auth/signed-out-everywhere` is the page behind the new-device email: one
 | email asked for                 | "An email is on its way to {address}. It has a code and a link, valid for one hour. If no new email comes, use the newest one you have." |
 | wrong password, unknown address | "Email or password is not right."                                                                                                        |
 | paused                          | "Too many tries. Wait 15 minutes, or sign in with an email."                                                                             |
+| paused, app code or set-up code | "Too many tries. Wait 15 minutes, then try again."                                                                                       |
+| app code used already           | "This code was used already. Please wait for the next one."                                                                              |
 | wrong or old code               | "That code is not right or too old."                                                                                                     |
 | old link                        | "This link no longer works."                                                                                                             |
 | email used up                   | "We cannot send email just now. Please use another way to sign in."                                                                      |
