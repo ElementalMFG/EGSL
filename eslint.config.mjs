@@ -26,7 +26,12 @@ const SECRET_KEY = {
     'lib/jobs/database.ts',
     'lib/storage/private-files.ts',
   ],
-  'lib/auth/service-client': ['lib/auth/service.ts', 'lib/auth/session.ts', 'lib/auth/visit.ts'],
+  'lib/auth/service-client': [
+    'lib/auth/robots.ts',
+    'lib/auth/service.ts',
+    'lib/auth/session.ts',
+    'lib/auth/visit.ts',
+  ],
   'lib/auth/visit': ['lib/auth/admin-apps.ts', 'lib/auth/providers.ts', 'lib/auth/service.ts'],
   'lib/auth/admin-apps': ['lib/auth/actions.ts', 'lib/auth/service.ts'],
   'lib/auth/providers': [],

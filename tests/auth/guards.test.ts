@@ -63,7 +63,13 @@ const SECRET_KEY: Record<string, string[]> = {
     'lib/storage/private-files.ts',
   ],
   // session.ts: a renewal must name the visitor, which the service believes only with the secret key.
-  'lib/auth/service-client': ['lib/auth/service.ts', 'lib/auth/session.ts', 'lib/auth/visit.ts'],
+  // robots.ts counts the tries of a visitor and hands out only yes or no.
+  'lib/auth/service-client': [
+    'lib/auth/robots.ts',
+    'lib/auth/service.ts',
+    'lib/auth/session.ts',
+    'lib/auth/visit.ts',
+  ],
   // visit.ts hands out a client with the key; the other two can sign people in and add admins' apps.
   'lib/auth/visit': ['lib/auth/admin-apps.ts', 'lib/auth/providers.ts', 'lib/auth/service.ts'],
   'lib/auth/admin-apps': ['lib/auth/actions.ts', 'lib/auth/service.ts'],
