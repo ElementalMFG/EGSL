@@ -359,7 +359,10 @@ describe('requestCode', () => {
                 { email_confirmed_at: null, identities: [{ provider: 'email' }, { provider: 'azure' }] },
                 { email_otp: codes.shift() },
               )
-            : made({ id: uuid(), email_confirmed_at: null }, { email_otp: codes.shift() }),
+            : made(
+                { id: uuid(), email_confirmed_at: null },
+                { email_otp: codes.shift(), verification_type: 'signup' },
+              ),
         ),
       )
       service.on('DELETE auth/admin/users/:id', {})

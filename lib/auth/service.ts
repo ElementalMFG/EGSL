@@ -1,5 +1,5 @@
 import 'server-only'
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { after } from 'next/server'
 import { appsOf, tryAppCode } from '@/lib/auth/admin-apps'
 import { atLeast } from '@/lib/auth/at-least'
@@ -167,6 +167,19 @@ async function sendCode(
     made = await make('magiclink')
   }
   if (!made) return { ok: true }
+
+  // The service keeps the first code of a new address in another place than all later ones, and both would sign in
+  // (research R2). This one takes the place of the first, and nobody hears of it. Never send it instead: it would
+  // leave a password that a stranger set.
+  if (!made.user.email_confirmed_at && made.properties.verification_type !== 'signup') {
+    const { error } = await server.auth.admin.generateLink({
+      type: 'signup',
+      email,
+      password: randomBytes(32).toString('base64url'),
+    })
+    // Confirmed meanwhile, which ended the first one too.
+    if (error && error.code !== 'email_exists') unanswered('ending an older code', error)
+  }
 
   const link = new URL('/auth/confirm', serverEnv.NEXT_PUBLIC_SITE_URL)
   link.searchParams.set('token', made.properties.hashed_token)
