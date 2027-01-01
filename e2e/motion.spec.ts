@@ -4,7 +4,7 @@ import { build as bundle } from 'vite'
 import { ROOT } from '../tests/design/css'
 import { hold, openOverlay, OVERLAYS, type Overlay } from './support/overlays'
 import { PAGES } from './support/pages'
-import { plant } from './support/pixels'
+import { largestChange, plant } from './support/pixels'
 import { settled, visit } from './support/visit'
 
 // What moves, and what does not for visitors who asked for less (T029, T054; FR-011, FR-012, FR-024, SC-007,
@@ -203,6 +203,12 @@ const lasting = (page: Page) =>
 /** How long a page is watched after those five seconds: movement that rests for less than this is seen. */
 const WATCH = 6_000
 
+/**
+ * A smaller change of colour, of 255, does not count: browsers draw a round corner up to 7 differently now and
+ * then. The faintest movement of the site, the breathing title, changes by 22 or more while it is watched.
+ */
+const CLEAR_CHANGE = 16
+
 /** Whether the page still changes its looks after five seconds, however it is drawn. */
 async function keepsChanging(page: Page): Promise<boolean> {
   const look = () => page.screenshot({ fullPage: true, scale: 'css' })
@@ -225,7 +231,7 @@ async function keepsChanging(page: Page): Promise<boolean> {
     // Uneven rests, or what flips to and fro could be in the same place in every picture.
     await page.waitForTimeout(200 + ((more * 170) % 500))
     const next = await look()
-    if (next.equals(first)) continue
+    if ((await largestChange(page, first, next)) < CLEAR_CHANGE) continue
     // So that a failure shows what moved.
     await test.info().attach('before the change', { body: first, contentType: 'image/png' })
     await test.info().attach('after the change', { body: next, contentType: 'image/png' })
@@ -773,6 +779,27 @@ test.describe('the check itself', () => {
       setInterval(() => (box.style.marginLeft = `${++steps * 10}px`), 2_000)
     })
     expect(await keepsChanging(page), 'a box that steps every 2 seconds').toBe(true)
+  })
+
+  test('names a slow fade, but not a corner that is drawn a little differently', async ({ page }) => {
+    test.setTimeout(FIVE_WATCHES)
+    await visit(page, '/contact')
+    await page.locator('h1').evaluate((heading) => {
+      heading.insertAdjacentHTML('afterend', '<i id="box" style="width:9px;height:9px;background:#000"></i>')
+      const box = document.querySelector<HTMLElement>('#box')!
+      box.style.display = 'block'
+      let drawn = 0
+      // The most that was seen: 7 of 255.
+      setInterval(() => (box.style.background = ++drawn % 2 ? '#070707' : '#000'), 300)
+    })
+    expect(await keepsChanging(page), 'a corner').toBe(false)
+    await page.locator('#box').evaluate((box) => {
+      const fading = box.cloneNode() as HTMLElement
+      fading.style.background = '#fff'
+      box.after(fading)
+      fading.animate({ opacity: [1, 0] }, { duration: 40_000, direction: 'alternate', iterations: Infinity })
+    })
+    expect(await keepsChanging(page), 'a fade of 40 seconds').toBe(true)
   })
 
   test('does not take an image that arrives late for movement', async ({ page }) => {

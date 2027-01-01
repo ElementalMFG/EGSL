@@ -19,6 +19,31 @@ export async function coloursAt(page: Page, picture: Buffer, places: [number, nu
   )
 }
 
+/** The largest difference between two pictures: of any pixel, in any of red, green and blue, from 0 to 255. */
+export async function largestChange(page: Page, before: Buffer, after: Buffer): Promise<number> {
+  if (before.equals(after)) return 0
+  return page.evaluate(
+    async (pictures) => {
+      const read = async (data: string) => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob())
+        const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')
+        if (!canvas) throw new Error('no canvas')
+        canvas.drawImage(image, 0, 0)
+        return canvas.getImageData(0, 0, image.width, image.height)
+      }
+      const [before, after] = [await read(pictures[0]!), await read(pictures[1]!)]
+      // Another size is another page.
+      if (before.width !== after.width || before.height !== after.height) return 255
+      let most = 0
+      for (let i = 0; i < before.data.length; i++) {
+        most = Math.max(most, Math.abs(before.data[i]! - after.data[i]!))
+      }
+      return most
+    },
+    [before.toString('base64'), after.toString('base64')],
+  )
+}
+
 /** How far outside a letter its contrast still counts, in CSS pixels: contracts/design-tokens.md. */
 const BESIDE = 2
 
