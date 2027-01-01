@@ -36,7 +36,7 @@ The person reads own rows with `ok`, `wrong` and `paused`; admins read all. Only
 
 ### `browser_marks`
 
-`mark_hash` bytea, `user_id` uuid (key together), `last_used_at`. Server only. An admin's browser is marked only by an app code: a mark for the password alone would lead past the limit of 50. Deleted after 400 days without use, and all of a person's on "sign out everywhere".
+`mark_hash` bytea, `user_id` uuid (key together), `last_used_at`. Server only. Any sign-in marks the browser. `by_app_code` (boolean) says that an app code was given there: only such a mark counts for app codes and set-up codes, so a mailbox never leads past their limit, and a stranger cannot keep an admin from using their password on a new device. A new password and "sign out everywhere" remove all marks of the person. Deleted after 400 days without use, and all of a person's on "sign out everywhere".
 
 ### `admin_users` (exists) and its helpers
 
