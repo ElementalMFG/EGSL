@@ -1,0 +1,44 @@
+import { safeNext as pathOfThisSite } from '@/lib/auth/next'
+
+// Which pages belong to signing in, and how the others lead to them.
+
+/** The page that was asked for, with its query. proxy.ts sets it on every request, so nobody can type it. */
+export const PAGE_HEADER = 'x-eg-page'
+
+const ACCOUNT = '/customer'
+
+const decoded = (path: string) => {
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return path
+  }
+}
+
+/** Whether the path is this page or lies below it, however it is written. */
+export const isBelow = (path: string, page: string): boolean => {
+  const plain = decoded(path)
+  return plain === page || plain.startsWith(`${page}/`)
+}
+
+export const isSignInPage = (path: string): boolean =>
+  ['/login', '/signup', '/reset-password', '/auth'].some((page) => isBelow(path, page))
+
+/** Where to go after signing in. Never a page of signing in, which would go in circles, nor an answer for programs. */
+export function returnPath(value: unknown, siteOrigin: string): string {
+  const path = pathOfThisSite(value, siteOrigin)
+  const { pathname } = new URL(path, siteOrigin)
+  return isSignInPage(pathname) || isBelow(pathname, '/api') ? ACCOUNT : path
+}
+
+/** The sign-in page, or the next step of an admin, that leads back to `page` afterwards. */
+export function signInAddress(
+  step: '/login' | '/login/admin',
+  page: string | null,
+  siteOrigin: string,
+): string {
+  const next = page && returnPath(page, siteOrigin)
+  // Without a page, or from a page of signing in, there is nothing to return to.
+  if (!next || (next === ACCOUNT && page !== ACCOUNT)) return step
+  return `${step}?${new URLSearchParams({ next })}`
+}

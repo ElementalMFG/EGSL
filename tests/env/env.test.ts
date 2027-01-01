@@ -216,6 +216,7 @@ describe('the settings of sign-in', () => {
     EMAIL_FROM: 'bookings@example.com',
     AUTH_HASH_KEY: random('hash'),
     JOBS_SECRET: random('jobs'),
+    TRUST_PROXY_HEADER: '1',
   }
 
   it.each(['AUTH_HASH_KEY', 'JOBS_SECRET'])('wants at least 32 characters in %s', async (key) => {
@@ -362,6 +363,17 @@ describe('the settings of sign-in', () => {
       'Invalid configuration: TRUST_PROXY_HEADER: must be unset on Vercel',
     )
     expect(() => parseEnv({ ...required, VERCEL: '1' })).not.toThrow()
+  })
+
+  it('wants an https site to know its visitors, or all of them share one count', async () => {
+    const { parseEnv } = await load()
+    const unknown = { ...live, TRUST_PROXY_HEADER: '', VERCEL: '' }
+    expect(await messageOf(unknown)).toBe(
+      'Invalid configuration: TRUST_PROXY_HEADER: is required when NEXT_PUBLIC_SITE_URL is https and the site is not on Vercel',
+    )
+    expect(() => parseEnv({ ...unknown, TRUST_PROXY_HEADER: '1' })).not.toThrow()
+    expect(() => parseEnv({ ...unknown, VERCEL: '1' })).not.toThrow()
+    expect(() => parseEnv({ ...required, TRUST_PROXY_HEADER: '' })).not.toThrow()
   })
 
   it('names a broken rule between two keys beside a broken key', async () => {

@@ -18,6 +18,14 @@ const RAW_COLOURS = [
   `(?<![\\w-])${COLOUR_CLASS}-\\[(?:color:)?[a-z]+\\]`,
 ].join('|')
 
+// Who may use the secret key (constitution VII). tests/auth/guards.test.ts holds the same list for CI.
+const SECRET_KEY_USERS = [
+  'lib/auth/service-client.ts',
+  'lib/auth/service.ts',
+  'lib/auth/session.ts',
+  'lib/storage/private-files.ts',
+]
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -40,6 +48,29 @@ const eslintConfig = defineConfig([
       'no-restricted-properties': [
         'error',
         { object: 'Number', property: 'parseFloat', message: 'Money is integer cents.' },
+      ],
+    },
+  },
+  {
+    files: [
+      '*.ts',
+      'app/**/*.{ts,tsx}',
+      'components/**/*.{ts,tsx}',
+      'emails/**/*.{ts,tsx}',
+      'lib/**/*.{ts,tsx}',
+    ],
+    ignores: SECRET_KEY_USERS,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '(^|/)(supabase/admin|auth/service-client|service-client)(\\.ts)?$',
+              message: 'This uses the secret key, which passes all access rules: see constitution VII.',
+            },
+          ],
+        },
       ],
     },
   },

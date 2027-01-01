@@ -81,6 +81,8 @@ const serverSchema = clientSchema.extend({
   TURNSTILE_SECRET_KEY: text.optional(),
   // Believe `x-forwarded-for`. Only behind a proxy of our own that sets it.
   TRUST_PROXY_HEADER: z.literal('1', message('must be 1 or unset')).optional(),
+  // Set by Vercel itself to `1`.
+  VERCEL: z.string().optional(),
 })
 
 export type ClientEnv = z.infer<typeof clientSchema>
@@ -117,6 +119,8 @@ function betweenKeys(set: EnvSource): [string, string][] {
     refuse('JOBS_SECRET', sameSecret, `must differ from AUTH_HASH_KEY ${live}`)
     refuse('NEXT_PUBLIC_TURNSTILE_SITE_KEY', isRobotTestKey, `must not be a test key ${live}`)
     refuse('TURNSTILE_SECRET_KEY', isRobotTestKey, `must not be a test key ${live}`)
+    // Without either, all visitors would share one count, and one of them could lock out the rest.
+    if (set.VERCEL !== '1') need('TRUST_PROXY_HEADER', `${live} and the site is not on Vercel`)
   }
   if (set.AUTH_PROVIDERS?.split(',').some((name) => name.trim() === 'apple')) {
     need('NEXT_PUBLIC_APPLE_CLIENT_ID', 'when AUTH_PROVIDERS has apple')

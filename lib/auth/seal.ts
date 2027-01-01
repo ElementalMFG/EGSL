@@ -13,7 +13,13 @@ const keyFor = (purpose: string, key: string) =>
 
 /** The step a value is made for. Another step refuses it. */
 export type SealPurpose =
-  'sign_in_address' | 'sign_up_address' | 'reset_address' | 'link_token' | 'sign_out_everywhere'
+  | 'sign_in_address'
+  | 'sign_up_address'
+  | 'reset_address'
+  | 'link_token'
+  | 'sign_out_everywhere'
+  | 'admin_app'
+  | 'provider_return'
 
 const envelope = z.object({ endsAt: z.number(), value: z.unknown() })
 

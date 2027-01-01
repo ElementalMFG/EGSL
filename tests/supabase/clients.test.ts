@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import type { Database } from '@/types/database'
 
-// The three typed factories of 001 Task 5. Only `next/headers` is mocked: the clients are real, and
+// The two typed factories of 001 Task 5. The browser has no client: its session cookies are HttpOnly. Only `next/headers` is mocked: the clients are real, and
 // a stubbed `fetch` records what they would send.
 
 const jar = vi.hoisted(() => {
@@ -62,8 +62,6 @@ async function sentBy(client: SupabaseClient<Database>) {
 }
 
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
-const imports = (path: string) =>
-  Array.from(read(path).matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"]([^'"]+)['"]/g), (m) => m[1])
 
 beforeEach(() => {
   vi.resetModules()
@@ -138,8 +136,23 @@ describe('createServerSupabase', () => {
       expect(jar.set).toHaveBeenCalledWith(
         expect.stringContaining(AUTH_COOKIE),
         expect.any(String),
-        expect.any(Object),
+        expect.objectContaining({ httpOnly: true, sameSite: 'lax' }),
       )
+      expect(jar.set.mock.calls[0]?.[2]).not.toHaveProperty('maxAge')
+    })
+
+    it('keeps the choice of "Stay signed in"', async () => {
+      jar.values.set('eg-stay', '1')
+      await (await (await load())()).auth.getSession()
+      expect(jar.set.mock.calls[0]?.[2]).toMatchObject({ httpOnly: true, maxAge: expect.any(Number) })
+    })
+
+    it('removes nothing while the service is down, and tries only once', async () => {
+      fetchMock.mockRejectedValue(new TypeError('fetch failed'))
+      const { data, error } = await (await (await load())()).auth.getSession()
+      expect([data.session, error?.code]).toEqual([null, 'service_down'])
+      expect(fetchMock).toHaveBeenCalledOnce()
+      expect(jar.set).not.toHaveBeenCalled()
     })
 
     // Next.js throws from `cookies().set` while a Server Component renders; `proxy.ts` refreshes.
@@ -154,25 +167,6 @@ describe('createServerSupabase', () => {
       expect(data.session?.access_token).toBe('renewed')
       expect(jar.set).toHaveBeenCalled()
     })
-  })
-})
-
-describe('createBrowserSupabase', () => {
-  it('returns a typed client using the publishable key, with no server key present', async () => {
-    vi.stubEnv('SUPABASE_SECRET_KEY', undefined)
-    const { createBrowserSupabase } = await import('@/lib/supabase/client')
-    const client = createBrowserSupabase()
-    expectTypeOf(client).toEqualTypeOf<SupabaseClient<Database>>()
-
-    const sent = await sentBy(client)
-    expect(sent.url.startsWith(`${URL_}/rest/v1/admin_users`)).toBe(true)
-    expect(sent.apikey).toBe(PUBLISHABLE)
-  })
-
-  it('imports neither the server environment nor the secret key', () => {
-    const source = read('lib/supabase/client.ts')
-    expect(source).not.toContain('SUPABASE_SECRET_KEY')
-    expect(imports('lib/supabase/client.ts').filter((s) => /env\/server|\/admin/.test(s!))).toEqual([])
   })
 })
 
