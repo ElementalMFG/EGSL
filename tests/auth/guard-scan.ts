@@ -89,6 +89,25 @@ export function scan(path: string, text: string): Entry[] {
     }
   }
 
+  // What is assigned again later is not the function that was read here. Scopes are not looked at: a name that
+  // is assigned anywhere in the file counts.
+  const assigned = new Set<string>()
+  const collect = (target: ts.Node) => {
+    if (ts.isIdentifier(target)) assigned.add(target.text)
+    else if (!ts.isPropertyAccessExpression(target)) ts.forEachChild(target, collect)
+  }
+  const isAssignment = (node: ts.Node): node is ts.BinaryExpression =>
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+    node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+  const findAssigned = (node: ts.Node) => {
+    if (isAssignment(node)) collect(node.left)
+    if (ts.isForOfStatement(node) || ts.isForInStatement(node)) collect(node.initializer)
+    ts.forEachChild(node, findAssigned)
+  }
+  findAssigned(file)
+  const localOf = (name: string) => (assigned.has(name) ? undefined : declared.get(name))
+
   // Any other thing of that name in the file, such as an argument, could stand before the real one.
   const shadow = (node: ts.Node) => {
     const names =
@@ -111,11 +130,32 @@ export function scan(path: string, text: string): Entry[] {
     ts.isTaggedTemplateExpression(node) ||
     !!ts.forEachChild(node, calls)
 
-  /** `params` or `props.searchParams`, which a page may need first. They hold what the visitor typed. */
-  const isInput = (node: ts.Expression) =>
-    /^(params|searchParams)$/.test(
-      ts.isIdentifier(node) ? node.text : ts.isPropertyAccessExpression(node) ? node.name.text : '',
+  /**
+   * `params` or `props.searchParams` out of the function's own arguments, which a page may need first. They hold
+   * what the visitor typed. Anything else of that name could do something.
+   */
+  const isInput = (node: ts.Expression, { parameters }: Callable) => {
+    const isOne = (name: ts.Node) => ts.isIdentifier(name) && /^(params|searchParams)$/.test(name.text)
+    if (ts.isPropertyAccessExpression(node)) {
+      const { expression, name } = node
+      return (
+        isOne(name) &&
+        ts.isIdentifier(expression) &&
+        parameters.some((given) => ts.isIdentifier(given.name) && given.name.text === expression.text)
+      )
+    }
+    return (
+      ts.isIdentifier(node) &&
+      isOne(node) &&
+      parameters.some(
+        ({ name: pattern }) =>
+          ts.isObjectBindingPattern(pattern) &&
+          pattern.elements.some(
+            ({ name, propertyName }) => !propertyName && ts.isIdentifier(name) && name.text === node.text,
+          ),
+      )
     )
+  }
 
   /** The guard that is awaited before anything else happens in the function. */
   function guardOf(node: ts.Node | undefined): Entry['guard'] {
@@ -137,7 +177,7 @@ export function scan(path: string, text: string): Entry[] {
         return guard && imported.has(guard) ? guard : null
       }
       const alone = !ts.isVariableStatement(statement) || statement.declarationList.declarations.length === 1
-      if (!isInput(waited) || !alone) return null
+      if (!isInput(waited, node) || !alone) return null
       // `const { id = wipe() } = await params`
       if (ts.isVariableStatement(statement) && calls(statement.declarationList.declarations[0]!.name))
         return null
@@ -146,30 +186,64 @@ export function scan(path: string, text: string): Entry[] {
   }
 
   const exported = new Map<string, ts.Node | undefined>()
+  /** Every name that a pattern such as `{ a: GET, b: [POST] }` binds. */
+  const namesIn = (name: ts.BindingName): string[] =>
+    ts.isIdentifier(name)
+      ? [name.text]
+      : name.elements.flatMap((element) => (ts.isBindingElement(element) ? namesIn(element.name) : []))
   for (const statement of file.statements) {
     const modifiers = ts.canHaveModifiers(statement) ? (ts.getModifiers(statement) ?? []) : []
     const has = (kind: ts.SyntaxKind) => modifiers.some((modifier) => modifier.kind === kind)
     if (ts.isExportAssignment(statement)) {
       const { expression } = statement
-      exported.set('default', ts.isIdentifier(expression) ? declared.get(expression.text) : expression)
+      exported.set('default', ts.isIdentifier(expression) ? localOf(expression.text) : expression)
     } else if (ts.isExportDeclaration(statement) && !statement.isTypeOnly) {
       if (!statement.exportClause) exported.set('*', undefined)
       else if (ts.isNamedExports(statement.exportClause)) {
         for (const { name, propertyName, isTypeOnly } of statement.exportClause.elements) {
-          const inner = statement.moduleSpecifier ? undefined : declared.get((propertyName ?? name).text)
+          const inner = statement.moduleSpecifier ? undefined : localOf((propertyName ?? name).text)
           if (!isTypeOnly) exported.set(name.text, inner)
         }
       }
     } else if (has(ts.SyntaxKind.ExportKeyword)) {
       if (ts.isFunctionDeclaration(statement)) {
-        exported.set(has(ts.SyntaxKind.DefaultKeyword) ? 'default' : statement.name!.text, statement)
+        const name = statement.name?.text
+        const node = name ? localOf(name) : statement
+        exported.set(has(ts.SyntaxKind.DefaultKeyword) ? 'default' : name!, node)
       } else if (ts.isVariableStatement(statement)) {
-        for (const { name, initializer } of statement.declarationList.declarations) {
-          exported.set(name.getText(), initializer)
+        for (const { name } of statement.declarationList.declarations) {
+          // What comes out of a pattern cannot be read here, so it counts as unguarded.
+          if (ts.isIdentifier(name)) exported.set(name.text, localOf(name.text))
+          else for (const bound of namesIn(name)) exported.set(bound, undefined)
         }
       }
     }
   }
+
+  // The older way, in .js files: `exports.GET = …`, or anything else done with `exports`.
+  const findExports = (node: ts.Node) => {
+    const { parent } = node
+    const isExports =
+      ts.isIdentifier(node) &&
+      node.text === 'exports' &&
+      !(
+        ts.isPropertyAccessExpression(parent) &&
+        parent.name === node &&
+        parent.expression.getText() !== 'module'
+      )
+    if (isExports) {
+      const whole = ts.isPropertyAccessExpression(parent) && parent.name === node ? parent : node
+      const member = whole.parent
+      const named =
+        ts.isPropertyAccessExpression(member) &&
+        member.expression === whole &&
+        isAssignment(member.parent) &&
+        member.parent.left === member
+      exported.set(named ? member.name.text : '*', undefined)
+    }
+    ts.forEachChild(node, findExports)
+  }
+  findExports(file)
 
   const entries: Entry[] = []
   const add = (name: string, node: ts.Node | undefined) => entries.push({ name, area, guard: guardOf(node) })

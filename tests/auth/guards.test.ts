@@ -112,8 +112,23 @@ describe('the check itself', () => {
     ['app/(site)/admin/page.tsx', page("'use memo'; await requireAdmin(); return null")],
     [
       'app/admin/[id]/page.tsx',
-      page('const { id } = await params; const q = await props.searchParams; await requireAdmin()', 'props'),
+      page(
+        'const { id } = await props.params; const q = await props.searchParams; await requireAdmin()',
+        'props',
+      ),
     ],
+    [
+      'app/admin/[id]/page.tsx',
+      page(
+        'const { id } = await params; await searchParams; await requireAdmin()',
+        '{ params, searchParams }',
+      ),
+    ],
+    [
+      'app/a/route.ts',
+      'export async function GET(request, { params }) { await params; await requireAdmin() }',
+    ],
+    ['app/a/route.ts', 'let calls = 0\nexport async function GET() { await requireAdmin(); calls += 1 }'],
     ['app/a/route.ts', 'export async function GET() { await requireAdmin(); return new Response() }'],
     ['lib/a.ts', "export const save = async () => { 'use server'; await requireAdmin() }"],
     ['lib/a.ts', 'export const notCalledByBrowsers = async () => {}'],
@@ -201,6 +216,40 @@ describe('the check itself', () => {
     ...['icon1', 'apple-icon', 'sitemap', 'robots', 'manifest'],
   ])('finds the special file %s', (name) => {
     expect(check(`app/a/${name}.tsx`, 'export default function It() { return read() }')).toHaveLength(1)
+  })
+
+  const real = 'async () => { await requireAdmin() }'
+  it.each([
+    ['taken out of an object', 'export const { GET, POST } = handlers', ['GET', 'POST']],
+    ['renamed', 'export const { read: GET, write: { now: POST } } = handlers', ['GET', 'POST']],
+    ['with a default', `export const { GET = ${real} } = handlers`, ['GET']],
+    ['taken out of an array', 'export const [GET, , ...[POST]] = handlers', ['GET', 'POST']],
+    ['taken out and then exported', 'const { GET } = handlers\nexport { GET }', ['GET']],
+    ['assigned again', `export let GET = ${real}\nGET = other`, ['GET']],
+    ['assigned again in a pattern', `let GET = ${real}\nexport { GET }\n;({ a: GET } = handlers)`, ['GET']],
+    ['assigned again in a loop', `export let GET = ${real}\nfor (GET of handlers) {}`, ['GET']],
+    [
+      'a function assigned again',
+      `export async function GET() { await requireAdmin() }\nGET = other`,
+      ['GET'],
+    ],
+    ['exports.GET', 'exports.GET = other', ['GET']],
+    ['module.exports.GET', 'module.exports.GET = other', ['GET']],
+    ['module.exports', 'module.exports = handlers', ['*']],
+    ['exports in another way', "Object.assign(exports, handlers); exports['GET'] = other", ['*']],
+  ])('finds the methods of a route: %s', (_, text, names) => {
+    const found = check('app/a/route.js', guard + text).map((fault) => fault.split(':')[0])
+    expect(found.toSorted()).toEqual(names.map((name) => `app/a/route.js ${name}`))
+  })
+
+  it.each([
+    ['of a call', 'await wipe().params; await requireAdmin()', 'props'],
+    ['of something else', 'await other.params; await requireAdmin()', 'props'],
+    ['from outside the function', 'await params; await requireAdmin()', 'props'],
+    ['of a deeper thing', 'await props.a.params; await requireAdmin()', 'props'],
+    ['of another argument', 'await params; await requireAdmin()', '{ other: params }'],
+  ])('allows no params %s before the guard', (_, body, given) => {
+    expect(check('app/a/page.tsx', guard + page(body, given))).toHaveLength(1)
   })
 
   it('finds one action of a file, also when it is a constant or given on', () => {
