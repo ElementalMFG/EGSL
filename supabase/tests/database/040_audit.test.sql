@@ -2,7 +2,7 @@
 -- directly. Users: ...4001 is an admin member, ...4002 is not.
 begin;
 \ir support/sign_in.psql
-select plan(23);
+select plan(22);
 
 -- Coverage, read from the catalog so that a future table cannot be missed -------------------------
 
@@ -25,28 +25,18 @@ create temp view public_tables as
 -- each is a log of its own (006 research R13). The same holds for sign_in_events. browser_marks only says
 -- which browsers are known, and a line for each sign-in would say nothing that sign_in_events does not.
 -- The same holds for admin_sessions. admin_setup holds the hash of a code, which no log may keep; who gave a
--- code is logged with admin_users.
+-- code is logged with admin_users. admin_used_codes changes with every app code and keeps each for minutes;
+-- sign_in_events has the tries.
 select is_empty(
   $$ select p.name from public_tables p
       where p.name not in ('audit_log', 'jobs', 'email_log', 'sign_in_events', 'browser_marks',
-                           'admin_setup', 'admin_sessions')
+                           'admin_setup', 'admin_sessions', 'admin_used_codes')
         and coalesce((select bit_or(t.tgtype::int & 28) from audit_triggers t
                         join pg_trigger g on g.tgrelid = t.tgrelid and g.tgname = t.tgname
                        where t.tgrelid = p.oid and t.tgtype::int & 67 = 1
                          and g.tgenabled in ('O', 'A') and g.tgqual is null
-                         and (cardinality(g.tgattr::int2[]) = 0 or p.name = 'admin_apps')), 0) <> 28 $$,
-  'every public table except the logs, jobs, marks, set-up codes and sessions audits insert, update and delete'
-);
-
--- admin_apps is no exception, except for last_step: every app code writes it, and sign_in_events has the code.
-select results_eq(
-  $$ select a.attname::text collate "default" from pg_attribute a
-      where a.attrelid = 'public.admin_apps'::regclass and a.attnum > 0 and not a.attisdropped
-        and not exists (select 1 from pg_trigger g join audit_triggers t on t.tgrelid = g.tgrelid and t.tgname = g.tgname
-                         where g.tgrelid = a.attrelid and a.attnum = any (g.tgattr::int2[]))
-      order by 1 $$,
-  $$ values ('added_at'), ('last_step') $$,
-  'the audit of admin_apps leaves out only when the app was added and its last code'
+                         and cardinality(g.tgattr::int2[]) = 0), 0) <> 28 $$,
+  'every public table except the logs, jobs, marks, set-up codes, used codes and sessions audits insert, update and delete'
 );
 
 select set_eq(

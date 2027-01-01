@@ -182,10 +182,17 @@ describe('signing in', () => {
 
   it('takes an app code once', async () => {
     const { app } = await makeAdmin()
-    const results = await atOnce(
-      connections(8).map((connection) => [connection, `select public.use_app_code('${app}', 100)`]),
-    )
-    expect(answers(results)).toEqual([...times(7, 'f'), 't'])
+    const use = () =>
+      atOnce(
+        connections(8).map((connection) => [
+          connection,
+          `select public.use_app_code('${app}', sha256('code'))`,
+        ]),
+      )
+    expect(answers(await use())).toEqual([...times(7, 'f'), 't'])
+    // The same digits again, long after: the old row has to go first, and still only one gets through.
+    await owner.query("update public.admin_used_codes set used_at = now() - interval '1 hour'")
+    expect(answers(await use())).toEqual([...times(7, 'f'), 't'])
   })
 
   it('registers a session once', async () => {

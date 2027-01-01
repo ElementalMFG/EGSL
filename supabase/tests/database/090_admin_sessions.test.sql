@@ -3,7 +3,7 @@
 -- tests/db (T013).
 begin;
 \ir support/sign_in.psql
-select plan(267);
+select plan(276);
 
 -- Objects and rights -------------------------------------------------------------------------------
 
@@ -12,20 +12,22 @@ select columns_are('public', 'admin_users', array['user_id', 'created_at', 'crea
 select columns_are('public', 'admin_setup',
   array['user_id', 'code_hash', 'expires_at', 'tries', 'accepted_at', 'accepted_session_id'],
   'admin_setup has the data-model columns');
-select columns_are('public', 'admin_apps', array['factor_id', 'user_id', 'name', 'added_at', 'last_step'],
+select columns_are('public', 'admin_apps', array['factor_id', 'user_id', 'name', 'added_at'],
   'admin_apps has the data-model columns');
 select columns_are('public', 'admin_sessions',
   array['session_id', 'user_id', 'factor_id', 'started_at', 'last_used_at', 'fresh_code_at'],
   'admin_sessions has the data-model columns');
+select columns_are('public', 'admin_used_codes', array['factor_id', 'code_hash', 'used_at'],
+  'admin_used_codes has the data-model columns');
 select results_eq(
   $$ select c.relname::text collate "default", a.grantee::regrole::text, a.privilege_type
        from pg_class c, aclexplode(c.relacl) a
       where c.oid in ('public.admin_setup'::regclass, 'public.admin_apps'::regclass,
-                      'public.admin_sessions'::regclass)
+                      'public.admin_sessions'::regclass, 'public.admin_used_codes'::regclass)
         and a.grantee in (0, 'anon'::regrole, 'authenticated'::regrole, 'service_role'::regrole)
       order by 1, 2, 3 $$,
   $$ values ('admin_apps', 'authenticated', 'SELECT'), ('admin_apps', 'service_role', 'SELECT') $$,
-  'the apps may be read; set-up codes and sessions are open to no API role');
+  'the apps may be read; set-up codes, used codes and sessions are open to no API role');
 
 -- anon, authenticated, service_role.
 create temp table rights (name text, rights text);
@@ -40,7 +42,7 @@ insert into rights values
   ('add_admin_app(uuid, uuid, uuid, text)', 'false false true'),
   ('remove_admin_app(uuid, uuid, uuid)', 'false false true'),
   ('register_admin_session(uuid, uuid, uuid)', 'false false true'),
-  ('use_app_code(uuid, bigint)', 'false false true'),
+  ('use_app_code(uuid, bytea)', 'false false true'),
   ('record_fresh_code(uuid, uuid)', 'false false true'),
   ('change_customer_email(uuid, uuid, text)', 'false false true'),
   ('admin_session_is_open(uuid, text)', 'false false false'),
@@ -343,22 +345,29 @@ reset role;
 -- App codes and fresh codes ------------------------------------------------------------------------
 
 select set_config('t.audited', (select count(*) from public.audit_log)::text, true);
-select is(
-  (select string_agg(pg_temp.server('select public.use_app_code(%L, %s)', pg_temp.app('adi')::text, s.step), ' '
-                     order by s.n)
-     from unnest(array['100', '100', '99', '101', '101', 'null']) with ordinality as s(step, n)),
-  'true false false true false false', 'an app code works once, and no older one after it');
-select is(pg_temp.server('select public.use_app_code(%L, 100)', pg_temp.app('adi', 2)::text), 'true',
-  'each app counts on its own');
-select is(pg_temp.server('select public.use_app_code(%L, 1000)', pg_temp.factor('adi')::text), 'false',
-  'an app our page did not add is refused');
--- now() stands still in this test, the clock does not: one step of room.
-select is(
-  (select string_agg(pg_temp.server('select public.use_app_code(%L, %s)', pg_temp.app('adi')::text,
-                                    (floor(extract(epoch from clock_timestamp()) / 30)::bigint + s.ahead)::text), ' '
-                     order by s.n)
-     from unnest(array[4, 1000000000, 0, 2]) with ordinality as s(ahead, n)),
-  'false false true true', 'a step far ahead of the clock is refused, or it would block the app for good');
+-- One code of an app after the other: "a" stands for the keyed hash of a code.
+create function pg_temp.use(app uuid, variadic codes text[]) returns text language sql as $$
+  select string_agg(pg_temp.server('select public.use_app_code(%L, %L)', app::text, sha256(c.code::bytea)::text), ' '
+                    order by c.n)
+    from unnest(codes) with ordinality as c(code, n);
+$$;
+create function pg_temp.pass_codes(pause interval) returns void language sql as
+  'update public.admin_used_codes set used_at = used_at - pause';
+select is(pg_temp.use(pg_temp.app('adi'), 'a', 'a', 'b', 'a', 'b'), 'true false true false false',
+  'an app code works once, and the next one at once');
+select is(pg_temp.use(pg_temp.app('adi', 2), 'a'), 'true', 'each app counts on its own');
+select is(pg_temp.use(pg_temp.factor('adi'), 'a'), 'false', 'an app our page did not add is refused');
+select is(pg_temp.server('select public.use_app_code(null, sha256(''a''))'), 'false', 'so is no app');
+select is(pg_temp.use(pg_temp.app('adi'), null), 'false', 'and no code');
+select throws_ok($$ select pg_temp.server('select public.use_app_code(%L, %L)', pg_temp.app('adi')::text, '123456') $$,
+  '23514', null, 'a code that is not hashed is not kept');
+select pg_temp.pass_codes('1 minute 55 seconds');
+select is(pg_temp.use(pg_temp.app('adi'), 'a'), 'false', 'a used code is refused for two minutes');
+select pg_temp.pass_codes('6 seconds');
+select is(pg_temp.use(pg_temp.app('adi'), 'a'), 'true', 'after that the same digits are a new code');
+select results_eq(
+  $$ select factor_id = pg_temp.app('adi'), count(*) from public.admin_used_codes group by 1 order by 1 $$,
+  $$ values (false, 1::bigint), (true, 1::bigint) $$, 'and the old ones of this app are gone, not those of others');
 select is((select count(*) from public.audit_log), current_setting('t.audited')::bigint,
   'an app code writes nothing into the audit log');
 update public.admin_apps set name = 'Renamed' where factor_id = pg_temp.app('ada', 2);
@@ -413,7 +422,7 @@ select throws_ok(c.statement, '42501', null, 'a customer cannot: ' || c.statemen
     'select public.add_admin_app(pg_temp.person(''ben''), gen_random_uuid(), gen_random_uuid(), ''x'')',
     'select public.remove_admin_app(pg_temp.person(''ada''), gen_random_uuid(), gen_random_uuid())',
     'select public.register_admin_session(pg_temp.person(''ben''), gen_random_uuid(), gen_random_uuid())',
-    'select public.use_app_code(gen_random_uuid(), 1)',
+    'select public.use_app_code(gen_random_uuid(), sha256(''a''))', 'select 1 from public.admin_used_codes',
     'select public.record_fresh_code(gen_random_uuid(), gen_random_uuid())',
     'select public.change_customer_email(pg_temp.person(''dee''), pg_temp.person(''ben''), ''x@example.test'')',
     'select 1 from public.admin_setup', 'select 1 from public.admin_sessions',
@@ -433,7 +442,7 @@ select tests.as_admin(pg_temp.person('adi'));
 select is((select count(*) from public.admin_apps), 4::bigint, 'an admin reads the apps of all');
 select throws_ok(c.statement, '42501', null, 'not even an admin can: ' || c.statement)
   from unnest(array['select 1 from public.admin_setup', 'select 1 from public.admin_sessions',
-    'delete from public.admin_apps', 'update public.admin_apps set last_step = 0',
+    'delete from public.admin_apps', 'update public.admin_apps set name = ''x''', 'select 1 from public.admin_used_codes',
     'select public.remove_admin_app(pg_temp.person(''adi''), gen_random_uuid(), gen_random_uuid())']) as c(statement);
 reset role;
 
@@ -765,7 +774,9 @@ select pg_temp.enter('adi', '{otp,totp}', 'aal2', factor => :'lost') as halfway 
 reset role;
 select pg_temp.server('select public.record_fresh_code(%L, %L)', :'first', pg_temp.app('adi')::text);
 delete from public.jobs;
+select count(pg_temp.use(:'lost', 'a'));
 select pg_temp.server('select public.remove_admin_app(%L, %L, %L)', pg_temp.person('adi')::text, :'first', :'lost');
+select is((select count(*) from public.admin_used_codes where factor_id = :'lost'), 0::bigint, 'its used codes go with it');
 select pg_temp.told_about_apps_of('adi', 'removed');
 select is_empty(format('select 1 from auth.mfa_factors where id = %L', :'lost'), 'a removed app is gone from the service');
 select is_empty(format('select 1 from auth.sessions where id in (%L, %L)', :'stolen', :'halfway'),

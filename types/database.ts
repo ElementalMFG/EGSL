@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "admin_apps": {
                   Row: {
-                    "added_at": string,"factor_id": string,"last_step": number | null,"name": string,"user_id": string
+                    "added_at": string,"factor_id": string,"name": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "added_at"?: string,"factor_id": string,"last_step"?: number | null,"name": string,"user_id": string
+                    "added_at"?: string,"factor_id": string,"name": string,"user_id": string
                   }
                   Update: {
-                    "added_at"?: string,"factor_id"?: string,"last_step"?: number | null,"name"?: string,"user_id"?: string
+                    "added_at"?: string,"factor_id"?: string,"name"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -87,6 +87,26 @@ isOneToOne: false
 isOneToOne: true
       referencedRelation: "admin_users"
       referencedColumns: ["user_id"]
+    }
+                  ]
+                },"admin_used_codes": {
+                  Row: {
+                    "code_hash": string,"factor_id": string,"used_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code_hash": string,"factor_id": string,"used_at": string
+                  }
+                  Update: {
+                    "code_hash"?: string,"factor_id"?: string,"used_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "admin_used_codes_factor_id_fkey"
+      columns: ["factor_id"]
+isOneToOne: false
+      referencedRelation: "admin_apps"
+      referencedColumns: ["factor_id"]
     }
                   ]
                 },"admin_users": {
@@ -463,7 +483,7 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "use_app_code":
-{ Args: { "p_factor": string,"p_step": number }; Returns: boolean
+{ Args: { "p_code_hash": string,"p_factor": string }; Returns: boolean
                            },
 "use_fresh_code":
 { Args: { "p_session": string,"p_user": string }; Returns: undefined

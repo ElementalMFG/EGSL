@@ -37,7 +37,7 @@ insert into allowed_functions values
   ('service_role', 'revoke_admin(uuid, uuid)'),
   ('service_role', 'sign_in_gate(text, bytea, uuid, inet, bytea)'),
   ('service_role', 'sign_in_result(bigint, text, uuid, text, bytea)'),
-  ('service_role', 'use_app_code(uuid, bigint)');
+  ('service_role', 'use_app_code(uuid, bytea)');
 
 -- Privileges reached through PUBLIC count too. Functions that belong to an extension are ignored.
 create function pg_temp.unlisted_functions() returns table (api_role text, func text)
