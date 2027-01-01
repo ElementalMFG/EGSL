@@ -1,22 +1,13 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { ArrowLeftIcon, type LucideIcon } from 'lucide-react'
+import { ArrowLeftIcon, LogOutIcon, type LucideIcon } from 'lucide-react'
 import { Logo } from '@/components/blocks/logo'
 import { AdminMenu, AdminNav } from '@/components/shell/admin-nav'
 import { RememberEarlyPress } from '@/components/shell/early-press'
 import { SkipLink } from '@/components/shell/skip-link'
 
-const wayBack = (
-  <div className="border-border border-t p-3">
-    <Link
-      href="/"
-      className="text-muted-foreground hover:text-foreground duration-fast flex min-h-11 items-center gap-3 rounded-sm px-3 -outline-offset-2 transition-colors"
-    >
-      <ArrowLeftIcon aria-hidden="true" className="size-5 shrink-0" />
-      Back to website
-    </Link>
-  </div>
-)
+const ENTRY =
+  'text-muted-foreground hover:text-foreground duration-fast flex min-h-11 w-full items-center gap-3 rounded-sm px-3 -outline-offset-2 transition-colors'
 
 /**
  * The frame of the admin area (FR-016): plain black, with one menu, which stands at the side from 1024 pixels
@@ -25,9 +16,12 @@ const wayBack = (
  */
 export function AdminFrame({
   nav,
+  signOut,
   children,
 }: {
   nav: readonly { label: string; href: string; icon: LucideIcon }[]
+  /** Where a form is sent to sign out. Left out, there is no button for it. */
+  signOut?: string
   children: ReactNode
 }) {
   // Drawn here, because a component cannot be handed to the browser's part of the menu.
@@ -36,6 +30,22 @@ export function AdminFrame({
     icon: <Icon aria-hidden="true" className="size-5 shrink-0" />,
   }))
   const [start] = nav
+  const waysOut = (
+    <div className="border-border border-t p-3">
+      <Link href="/" className={ENTRY}>
+        <ArrowLeftIcon aria-hidden="true" className="size-5 shrink-0" />
+        Back to website
+      </Link>
+      {signOut && (
+        <form action={signOut} method="post">
+          <button type="submit" className={ENTRY}>
+            <LogOutIcon aria-hidden="true" className="size-5 shrink-0" />
+            Sign out
+          </button>
+        </form>
+      )}
+    </div>
+  )
 
   return (
     <>
@@ -53,12 +63,12 @@ export function AdminFrame({
                 </Link>
               )}
               <AdminMenu nav={items} className="-mr-3 lg:hidden noscript:hidden">
-                {wayBack}
+                {waysOut}
               </AdminMenu>
             </div>
             <div className="hidden min-h-0 flex-1 flex-col lg:flex noscript:flex">
               <AdminNav nav={items} />
-              {wayBack}
+              {waysOut}
             </div>
           </div>
         </header>

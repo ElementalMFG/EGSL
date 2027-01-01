@@ -165,12 +165,6 @@ export async function addSetupApp(state: AddAppState, form: FormData): Promise<A
   return code ? { ...kept, faults: { code } } : { ...kept, problem: SAYS.down }
 }
 
-/** For somebody who stands at a step of an account that is not the one they want. */
-export async function switchAccount(form: FormData): Promise<void> {
-  await signOut('this')
-  redirect(signInPage('/login', form.get('next')))
-}
-
 // The Team page -------------------------------------------------------------------------------------
 
 /** The fresh code that every change to an admin uses up. Null when it is right. */

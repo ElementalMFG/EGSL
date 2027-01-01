@@ -19,7 +19,7 @@ const NAV = [
 export default async function AdminLayout({ children }: LayoutProps<'/admin'>) {
   await requireAdmin()
   return (
-    <AdminFrame nav={NAV}>
+    <AdminFrame nav={NAV} signOut="/auth/sign-out">
       <WaitForPage>{children}</WaitForPage>
     </AdminFrame>
   )

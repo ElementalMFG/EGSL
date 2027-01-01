@@ -158,7 +158,17 @@ const layoutFaults = (root: Locator): Promise<string[]> =>
       })
     }
     compare(texts, (a, b) => (a.box.height + b.box.height) / 4)
-    compare(controls, () => 0)
+    // A button in the wider padding of a field, such as the eye of a password, covers nothing that is typed.
+    const typedIn = ({ element, box }: Piece) => {
+      const { paddingLeft, paddingRight } = getComputedStyle(element)
+      const kept =
+        element instanceof HTMLInputElement ? parseFloat(paddingRight) - parseFloat(paddingLeft) : 0
+      return new DOMRect(box.left, box.top, box.width - Math.max(0, kept), box.height)
+    }
+    compare(
+      controls.map((control) => ({ ...control, ...place(typedIn(control), control.element.parentElement) })),
+      () => 0,
+    )
     return [...faults]
   })
 

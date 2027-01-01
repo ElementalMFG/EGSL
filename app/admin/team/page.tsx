@@ -8,17 +8,19 @@ import { Notice } from '@/components/blocks/notice'
 import { ResponsiveTable } from '@/components/blocks/responsive-table'
 import { AdminPage } from '@/components/shell/admin-frame'
 import { Badge } from '@/components/ui/badge'
+import { buttonVariants } from '@/components/ui/button'
 import { requireAdmin } from '@/lib/auth/access'
 import { SAYS } from '@/lib/auth/form-state'
+import { lastSignInWords } from '@/lib/auth/last-sign-in'
 import { inWords } from '@/lib/settings/moment'
 import { createServerSupabase } from '@/lib/supabase/server'
 
 export const metadata: Metadata = { title: 'Team' }
 export const instant = false
 
-/** As many as somebody reads. The history keeps 90 days. */
-const EVENTS = 20
-const HISTORY_MS = 90 * 86_400_000
+/** How many events stand on the page at once, and how many there are with the older ones. */
+const NEWEST = 10
+const EVENTS = 50
 
 const PAUSED: Record<string, string> = {
   password: 'Password',
@@ -95,8 +97,6 @@ async function readTeam(me: string) {
   return {
     admins: admins.map((admin): AdminRow => {
       const person = personOf.get(admin.user_id)
-      const last = lastOf.get(admin.user_id)
-      const isOld = Date.now() - Date.parse(admin.created_at) > HISTORY_MS
       return {
         id: admin.user_id,
         email: person?.email ?? 'No confirmed address',
@@ -104,7 +104,7 @@ async function readTeam(me: string) {
         isMe: admin.user_id === me,
         finished: admin.setup_done_at !== null,
         apps: admin.admin_apps.length,
-        lastSignIn: last ? when(last) : isOld ? 'Not in the last 90 days' : 'Never',
+        lastSignIn: lastSignInWords(lastOf.get(admin.user_id), admin.setup_done_at !== null, when),
       }
     }),
     apps: admins
@@ -154,6 +154,37 @@ function Panel({
   )
 }
 
+const EVENTS_TITLE = 'New devices and pauses'
+
+function EventTable({
+  events,
+  ...props
+}: {
+  caption: string
+  events: Awaited<ReturnType<typeof readTeam>>['events']
+  className?: string
+}) {
+  return (
+    <ResponsiveTable
+      compact
+      columns={[
+        { key: 'who', label: 'Email' },
+        { key: 'what', label: 'What' },
+        { key: 'detail', label: 'Details' },
+        { key: 'when', label: 'When' },
+      ]}
+      rows={events.map(({ isPause, who, ...event }) => ({
+        ...event,
+        who: <span className="wrap-anywhere">{who}</span>,
+        what: (
+          <Badge variant={isPause ? 'destructive' : 'secondary'}>{isPause ? 'Paused' : 'New device'}</Badge>
+        ),
+      }))}
+      {...props}
+    />
+  )
+}
+
 /** Who can open the admin area, the admin's own code apps, and what to look at (FR-016, FR-019). */
 export default async function TeamPage({ searchParams }: PageProps<'/admin/team'>) {
   const params = await searchParams
@@ -194,24 +225,21 @@ export default async function TeamPage({ searchParams }: PageProps<'/admin/team'
         </div>
         {events.length > 0 ? (
           <div className="flex flex-col gap-3">
-            <ResponsiveTable
-              caption="New devices and pauses"
-              columns={[
-                { key: 'who', label: 'Email' },
-                { key: 'what', label: 'What' },
-                { key: 'detail', label: 'Details' },
-                { key: 'when', label: 'When' },
-              ]}
-              rows={events.map(({ isPause, who, ...event }) => ({
-                ...event,
-                who: <span className="wrap-anywhere">{who}</span>,
-                what: (
-                  <Badge variant={isPause ? 'destructive' : 'secondary'}>
-                    {isPause ? 'Paused' : 'New device'}
-                  </Badge>
-                ),
-              }))}
-            />
+            <EventTable caption={EVENTS_TITLE} events={events.slice(0, NEWEST)} />
+            {events.length > NEWEST && (
+              <details className="group flex flex-col">
+                <summary
+                  className={buttonVariants({
+                    variant: 'outline',
+                    className: 'w-fit cursor-pointer list-none md:h-11 [&::-webkit-details-marker]:hidden',
+                  })}
+                >
+                  <span className="group-open:hidden">Show older</span>
+                  <span className="hidden group-open:inline">Hide older</span>
+                </summary>
+                <EventTable caption="Older ones" events={events.slice(NEWEST)} className="mt-3" />
+              </details>
+            )}
             <p className="text-muted-foreground max-w-prose">
               Paused means five wrong tries, and nobody got in that way. If you do not know a new device of
               yours, set a new password.
@@ -220,7 +248,7 @@ export default async function TeamPage({ searchParams }: PageProps<'/admin/team'
         ) : (
           <section aria-labelledby="events" className="flex flex-col gap-2">
             <h2 id="events" className="text-2xl">
-              New devices and pauses
+              {EVENTS_TITLE}
             </h2>
             <p className="text-muted-foreground">Nothing so far.</p>
           </section>

@@ -1,10 +1,15 @@
+import { bringSession } from './support/browser.ts'
 import { makeAdmin, makePerson } from './support/people.ts'
 import {
   addAdmin,
+  beginApp,
+  changeForm,
+  DESKTOP,
   expectAt,
   field,
   givePassword,
   heading,
+  PHONE,
   setupCodeIn,
   shownSetupCode,
   signInAsAdmin,
@@ -75,4 +80,48 @@ test('a set-up code is not shown again to somebody who comes back to the page', 
   await expect(heading(page)).toHaveText('Team')
   // Hidden parts count too.
   expect(setupCodeIn((await page.locator('body').textContent()) ?? '')).toBeFalsy()
+})
+
+for (const { how, viewport, javaScriptEnabled } of [
+  { how: 'at the side of a wide screen', viewport: DESKTOP, javaScriptEnabled: true },
+  { how: 'in the menu of a phone', viewport: PHONE, javaScriptEnabled: true },
+  { how: 'on a phone with scripts off', viewport: PHONE, javaScriptEnabled: false },
+]) {
+  test(`"Sign out" ${how} ends this device only`, async ({ newVisitor }) => {
+    const admin = await makeAdmin()
+    const elsewhere = await newVisitor()
+    await bringSession(elsewhere.context(), admin.session)
+
+    const page = await newVisitor({ viewport, javaScriptEnabled })
+    await signInAsAdmin(page, admin, admin.apps[0], '/admin/team')
+    await expect(heading(page)).toHaveText('Team')
+    if (viewport === PHONE && javaScriptEnabled) {
+      await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    }
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+    await expectAt(page, '/login')
+    await expect(heading(page)).toHaveText('Sign In')
+
+    // Nothing of the admin area comes back, neither by "Back" nor by its address.
+    await page.goBack()
+    await expect(heading(page)).toHaveText('Sign In')
+    await expect(page.getByText(admin.email)).toHaveCount(0)
+    await page.goto('/admin/team')
+    await expectAt(page, '/login', '/admin/team')
+
+    await elsewhere.goto('/admin/team')
+    await expect(heading(elsewhere)).toHaveText('Team')
+  })
+}
+
+test('the QR code is as large as a phone allows', async ({ page }) => {
+  const admin = await makeAdmin()
+  await page.setViewportSize(PHONE)
+  await signInAsAdmin(page, admin, admin.apps[0], '/admin/team')
+  const form = changeForm(page, 'Add a code app')
+  await field(form, 'App code').fill(await admin.apps[1].code())
+  await beginApp(form, 'New phone')
+  const box = await form.getByRole('img', { name: 'QR code' }).boundingBox()
+  expect(box?.width).toBeGreaterThanOrEqual(260)
+  expect(box?.height).toBe(box?.width)
 })

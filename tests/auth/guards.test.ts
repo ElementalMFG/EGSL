@@ -29,7 +29,7 @@ const PUBLIC: Record<string, string> = {
   'lib/auth/actions.ts giveSetupCode': 'before an admin is in: admin-apps.ts checks the session and its step',
   'lib/auth/actions.ts giveAppCode': 'before an admin is in: admin-apps.ts checks the session and its step',
   'lib/auth/actions.ts addSetupApp': 'before an admin is in: admin-apps.ts checks the session and its step',
-  'lib/auth/actions.ts switchAccount': 'signs this browser out, and nothing else',
+  'app/auth/sign-out/route.ts POST': 'signs this browser out, and nothing else',
   'app/api/jobs/tick/route.ts POST': 'the clock, which brings a secret (tests/jobs/tick.test.ts)',
   // Samples, only built with ENABLE_REFERENCE_PAGE.
   'app/design/layout.tsx': 'reference page',

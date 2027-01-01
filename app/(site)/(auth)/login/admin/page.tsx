@@ -10,7 +10,6 @@ import { StepIndicator } from '@/components/blocks/step-indicator'
 import { AuthFrame } from '@/components/shell/auth-frame'
 import { Button } from '@/components/ui/button'
 import { readAccess } from '@/lib/auth/access'
-import { switchAccount } from '@/lib/auth/actions'
 import { addedApps } from '@/lib/auth/added-apps'
 import { SAYS } from '@/lib/auth/form-state'
 import { pageAfter, signInAddress } from '@/lib/auth/sign-in-pages'
@@ -39,7 +38,8 @@ export default async function AdminLoginPage({ searchParams }: PageProps<'/login
       {setup && <StepIndicator label="Steps of your set-up" steps={SETUP} current={setup} />}
       {children}
       <form
-        action={switchAccount}
+        action="/auth/sign-out"
+        method="post"
         className="text-muted-foreground border-border flex flex-col items-center border-t pt-4 text-center"
       >
         {next && <input type="hidden" name="next" value={next} />}

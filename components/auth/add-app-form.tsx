@@ -50,16 +50,17 @@ function AppKey({ app }: { app: NewApp }) {
       <p className="text-muted-foreground">
         Open the code app on that device, choose to add an account, and point its camera at the picture.
       </p>
-      {/* A camera needs white around the code. */}
-      <div className="bg-foreground self-center rounded-md p-5">
+      {/* As large as the card allows, for the camera. The white margin it needs is part of the picture, which has no
+          ground of its own. */}
+      <div className="bg-foreground w-full max-w-81 self-center overflow-hidden rounded-md">
         <Image
           src={app.qrCode}
           alt="QR code"
-          width={200}
-          height={200}
+          width={324}
+          height={324}
           unoptimized
           loading="eager"
-          className="size-50"
+          className="h-auto w-full"
         />
       </div>
       <div className="flex flex-col gap-2">

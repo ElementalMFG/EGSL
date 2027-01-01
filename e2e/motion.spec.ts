@@ -657,7 +657,8 @@ test.describe('without scripts', () => {
 
   for (const { path } of PAGES) {
     test(`${path} shows everything, and nothing moves for ever`, async ({ page }) => {
-      test.skip(path === '/design/faults/page', 'Next.js sends a failed page empty; only scripts fill it')
+      const failed = ['/design/faults/page', '/design/admin/fault'].includes(path)
+      test.skip(failed, 'Next.js sends a failed page empty; only scripts fill it')
       expect((await page.goto(path))?.status()).toBe(200)
       await expect(page.locator('h1').first()).toBeVisible()
       // Not settled(): it needs scripts itself.
