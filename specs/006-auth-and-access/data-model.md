@@ -12,7 +12,7 @@ All tables: RLS on, every right revoked first, `security definer` functions with
 | `email`                    | text, unique in lower case, or null | the confirmed address; follows `auth.users` by trigger. Null when there is no confirmed address any more or another account holds it: a row never keeps an address that is no longer its own |
 | `name`, `phone`, `company` | text                                | 1 to 120, 5 to 40, 1 to 120 characters, or null                                                                                                                                              |
 | `news_consent_at`          | timestamptz                         | null means no                                                                                                                                                                                |
-| `password_set_at`          | timestamptz                         | null: has no password of their own (the service sets a random one); written by our server only                                                                                               |
+| `password_set_at`          | timestamptz                         | null: has no password of their own (the service sets a random one); written by the trigger `password_is_told`                                                                                |
 | `created_at`, `updated_at` | timestamptz                         |                                                                                                                                                                                              |
 
 Made by a trigger when an address becomes confirmed, so never for an unconfirmed one. A fault in the trigger never stops signing in, confirming or a change of address: it leaves a warning with the person's id, and `repair_customers()` (server, part of the clean-up) mends missing or differing rows. Deleting a person, also softly, removes the row; only a failing audit entry may stop a deletion, because an unrecorded one is worse. The person reads their row and may update `name`, `phone`, `company`, `news_consent_at`; admins read all. Audited with `audit_changes()`.
@@ -30,6 +30,7 @@ Made by a trigger when an address becomes confirmed, so never for an unconfirmed
 | `device`       | text, up to 120     | browser and system in words, not the raw text                                                                                            |
 | `new_device`   | boolean             |                                                                                                                                          |
 | `mark_hash`    | bytea, null         | the mark the browser showed; a marked browser has its own count                                                                          |
+| `by_app_code`  | boolean             | whether that mark had been given by an app code, so that a new password does not take this away                                          |
 | `email_kind`   | text, null          | for `email_request`: which email was asked for                                                                                           |
 
 The person reads own rows with `ok`, `wrong` and `paused`; admins read all. Only functions write. Deleted after 90 days (setting).
