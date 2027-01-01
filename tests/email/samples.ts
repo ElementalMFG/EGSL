@@ -50,7 +50,7 @@ export const SAMPLES: { [Kind in EmailKind]: Record<string, EmailProps[Kind]> } 
   setup_code_dead: { '': change, self: own },
   email_allowance: { '': {} },
   provider_key_ends: {
-    '': { provider: 'Apple', date: 'June 1, 2027', ended: false },
+    '': { provider: 'Google', date: 'June 1, 2027', ended: false },
     ended: { provider: 'Microsoft', date: 'December 20, 2026', ended: true },
   },
 }

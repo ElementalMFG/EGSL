@@ -74,8 +74,8 @@ async function timeInWords(at: string): Promise<string> {
   return momentInWords(at, await setting('business.timezone'))
 }
 
-const PROVIDERS = { google: 'Google', azure: 'Microsoft', apple: 'Apple' } as const
-const provider = z.enum(['google', 'azure', 'apple'])
+const PROVIDERS = { google: 'Google', azure: 'Microsoft' } as const
+const provider = z.enum(['google', 'azure'])
 
 const always = () => true
 

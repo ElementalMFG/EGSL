@@ -62,8 +62,9 @@ export async function runJob(id: number): Promise<string | null> {
 }
 
 const DAY_MS = 86_400_000
-/** The setting `auth.provider_key_ends`: the last day of each provider's key, such as {"apple": "2027-06-01"}. */
-const keyEndsSchema = z.partialRecord(z.enum(['google', 'azure', 'apple']), z.iso.date())
+/** The setting `auth.provider_key_ends`: the last day of each provider's key, such as {"azure": "2027-06-01"}. */
+const keyEndsSchema = z.record(z.string(), z.unknown())
+const keyEndSchema = z.tuple([z.enum(['google', 'azure']), z.iso.date()])
 
 /** Makes the jobs that depend only on the time. Their keys name the hour or the month, so a second call adds none. */
 export async function makeTimedJobs(): Promise<void> {
@@ -71,10 +72,13 @@ export async function makeTimedJobs(): Promise<void> {
   await enqueueJob({ kind: 'clean_up', key: `clean_up:${now.slice(0, 13)}`, payload: {} })
 
   const ends = keyEndsSchema.safeParse((await setting('auth.provider_key_ends')) ?? {})
-  if (!ends.success)
-    return console.error('The setting auth.provider_key_ends is not a date for each provider')
+  // Each by itself: a typing mistake at one provider must not silence the warning for another.
+  const entries = Object.entries(ends.data ?? {}).map((entry) => keyEndSchema.safeParse(entry).data)
+  if (!ends.success || entries.includes(undefined)) {
+    console.error('The setting auth.provider_key_ends has an entry that is no provider with a date')
+  }
   const lastDay = new Date(Date.now() + 30 * DAY_MS).toISOString().slice(0, 10)
-  const due = Object.entries(ends.data).filter(([, day]) => day <= lastDay)
+  const due = entries.filter((entry) => entry !== undefined).filter(([, day]) => day <= lastDay)
   if (due.length === 0) return
   for (const userId of await adminIds()) {
     for (const [provider, day] of due) {

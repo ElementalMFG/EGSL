@@ -285,10 +285,10 @@ describe('the kinds', () => {
     ['email_allowance', { user_id: ME }, /80%/],
     [
       'provider_key_ends',
-      { user_id: ME, provider: 'apple', ends: '2099-06-01' },
-      /Apple ends on June 1, 2099/,
+      { user_id: ME, provider: 'google', ends: '2099-06-01' },
+      /Google ends on June 1, 2099/,
     ],
-    ['provider_key_ends', { user_id: ME, provider: 'apple', ends: '2026-12-01' }, /Apple ended on/],
+    ['provider_key_ends', { user_id: ME, provider: 'google', ends: '2026-12-01' }, /Google ended on/],
   ])('%s %o', async (kind, payload, words) => {
     const { state, error, email } = await one(kind, payload)
     expect({ state, error }).toEqual({ state: 'done', error: null })
@@ -306,7 +306,7 @@ describe('the kinds', () => {
     ['admin_app_changed', { ...admin, change: 'added' }],
     ['setup_code_dead', { user_id: ME, about_user_id: OTHER }],
     ['email_allowance', { user_id: ME }],
-    ['provider_key_ends', { user_id: ME, provider: 'apple', ends: '2099-06-01' }],
+    ['provider_key_ends', { user_id: ME, provider: 'google', ends: '2099-06-01' }],
   ])('%s does not go to somebody who is no admin any more: %o', async (kind, payload) => {
     database.admins = [OTHER]
     expect(await one(kind, payload)).toEqual({ state: 'done', error: null, email: undefined })
@@ -332,11 +332,11 @@ describe('the kinds', () => {
   })
 
   it.each([
-    ['2027-01-01', /Apple ends on January 1, 2027/],
-    ['2026-12-31', /Apple ended on December 31, 2026/],
+    ['2027-01-01', /Google ends on January 1, 2027/],
+    ['2026-12-31', /Google ended on December 31, 2026/],
   ])('a provider key works until the end of its last day: %s', async (ends, words) => {
     vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2027-01-01T23:59:00Z') })
-    const { email } = await one('provider_key_ends', { user_id: ME, provider: 'apple', ends })
+    const { email } = await one('provider_key_ends', { user_id: ME, provider: 'google', ends })
     expect(email!.text).toMatch(words)
   })
 
@@ -398,28 +398,59 @@ describe('the jobs the clock makes', () => {
 
   it('warns every admin of a key that ends within 30 days, once a month', async () => {
     database.admins = [person(1), person(2)]
-    database.settings['auth.provider_key_ends'] = { apple: '2027-02-10', azure: '2027-08-01' }
+    database.settings['auth.provider_key_ends'] = { google: '2027-02-10', azure: '2027-08-01' }
     at('2027-01-10T23:59:00Z')
     await tick()
     expect(keys().filter((key) => !key.startsWith('clean_up'))).toEqual([])
     vi.setSystemTime(Date.parse('2027-01-11T00:01:00Z'))
     await tick()
     await tick()
-    const first = [1, 2].map((n) => `provider_key_ends:apple:2027-02-10:2027-01:${person(n)}`)
+    const first = [1, 2].map((n) => `provider_key_ends:google:2027-02-10:2027-01:${person(n)}`)
     expect(keys().filter((key) => !key.startsWith('clean_up'))).toEqual(first)
     vi.setSystemTime(Date.parse('2027-02-01T00:01:00Z'))
     await tick()
     expect(keys().filter((key) => key.includes(':2027-02:'))).toHaveLength(2)
   })
 
-  it.each([null, 'soon', { apple: 'soon' }, { myspace: '2027-01-02' }])(
-    'a setting that makes no sense warns nobody: %o',
+  it.each([
+    [{ myspace: '2027-01-02' }],
+    [{ apple: '2027-01-02' }],
+    [{ google: '20.1.2027' }],
+    [{ google: null, myspace: 'soon' }],
+  ])('a wrong entry silences no other provider: %o', async (wrong) => {
+    at('2027-01-01T12:00:00Z')
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    database.admins = [person(1)]
+    database.settings['auth.provider_key_ends'] = { ...wrong, azure: '2027-01-20' }
+    await tick()
+    expect(keys()).toEqual([
+      'clean_up:2027-01-01T12',
+      `provider_key_ends:azure:2027-01-20:2027-01:${person(1)}`,
+    ])
+    expect(log.mock.calls).toEqual([
+      ['The setting auth.provider_key_ends has an entry that is no provider with a date'],
+    ])
+  })
+
+  it.each(['soon', 7, ['2027-01-02']])(
+    'a setting that is no list of providers warns nobody: %o',
     async (value) => {
       at('2027-01-01T12:00:00Z')
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
       database.admins = [person(1)]
       database.settings['auth.provider_key_ends'] = value
       await tick()
       expect(keys()).toEqual(['clean_up:2027-01-01T12'])
+      expect(log).toHaveBeenCalledOnce()
     },
   )
+
+  it('a missing setting is no fault', async () => {
+    at('2027-01-01T12:00:00Z')
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    database.admins = [person(1)]
+    await tick()
+    expect(keys()).toEqual(['clean_up:2027-01-01T12'])
+    expect(log).not.toHaveBeenCalled()
+  })
 })
