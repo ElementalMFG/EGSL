@@ -43,6 +43,9 @@ const tryPassword = async (page: Page, email: string, password = WRONG) => {
 /** One answer to a wrong password has to be there before the next try. */
 const expectWrong = (page: Page) => expectFault(field(main(page), 'Password'), SAYS.wrongPassword)
 const pausedText = 'Too many tries. Wait 15 minutes, or sign in with an email.'
+/** After ten wrong ones over all addresses: this pause is an hour long. */
+const pausedVisitorText =
+  'Too many tries from this connection. Sign in with an email, or try again in an hour.'
 
 /** What our gate said to the newest request for an email by this visitor: `refused` means that nothing is sent. */
 const lastRequest = async (address: string) =>
@@ -522,7 +525,7 @@ for (const robots of ['refuse', 'blocked', 'pass'] as const) {
       // The same for an address without an account and for one with the right password.
       for (const { email, password } of [{ email: unknown, password: WRONG }, known]) {
         await send(email, password)
-        await expectFault(field(main(thief), 'Password'), pausedText)
+        await expectFault(field(main(thief), 'Password'), pausedVisitorText)
         expect(await isSignedIn(thief.context())).toBe(false)
       }
       // The email stays open, its code too.
