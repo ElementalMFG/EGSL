@@ -116,11 +116,14 @@ test('scenario 3: a failed frame shows a simple branded page', async ({ page }) 
 
 test('a failed admin page keeps the menu, and leads to the dashboard (006 FR-022)', async ({ page }) => {
   await open(page, ADMIN_PAGE)
-  await expect(page.getByRole('navigation')).toBeVisible()
   await expect(mainOf(page).getByRole('link', { name: 'Go to the dashboard' })).toHaveAttribute(
     'href',
     '/admin',
   )
+  // On a phone it is folded away behind a button.
+  const menu = page.getByRole('button', { name: 'Menu', exact: true })
+  if (await menu.isVisible()) await menu.click()
+  await expect(page.getByRole('navigation')).toBeVisible()
   await expect(page.locator('body')).not.toContainText(SECRET)
 })
 
