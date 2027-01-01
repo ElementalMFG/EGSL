@@ -92,6 +92,41 @@ test('an early press on the menu button is not lost when the button is replaced'
   await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible()
 })
 
+// React answers a press on a button it is just taking over by itself. Repeating it as well would close the menu.
+for (const [name, width] of [
+  ['Services', 1440],
+  ['Menu', 390],
+] as const) {
+  test(`a press on "${name}" while React takes over the header counts once`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.addInitScript((label) => {
+      const taken = (element: Element) => Object.keys(element).some((key) => key.startsWith('__reactProps$'))
+      const { port1, port2 } = new MessageChannel()
+      port1.onmessage = () => {
+        const link = document.querySelector('header a')
+        const button = [...document.querySelectorAll('header button')].find((one) =>
+          one.textContent.startsWith(label),
+        )
+        if (!link || !button || !taken(link)) return port2.postMessage(null)
+        // The page is taken over in parts, and the header's links come before its buttons.
+        document.documentElement.dataset.pressed = button.closest('[data-ready]') ? 'late' : 'in time'
+        // Unlike click(), this lets a second press happen inside the first, as a visitor's press does.
+        button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
+      }
+      port2.postMessage(null)
+    }, name)
+    await page.goto('/design/frame')
+    await expect(page.locator('html')).toHaveAttribute('data-pressed', 'in time')
+    // Long enough for a repeated press to have closed it.
+    await page.waitForTimeout(500)
+    await expect(
+      name === 'Menu'
+        ? page.getByRole('dialog', { name: 'Menu' })
+        : page.getByRole('link', { name: 'Sample: domes' }),
+    ).toBeVisible()
+  })
+}
+
 // The router keeps the page a visitor leaves and runs its effects again when they come back, so an old
 // press must not be repeated then.
 for (const [how, press] of [

@@ -27,7 +27,7 @@ export function StatTile({
       role="group"
       aria-labelledby={id}
       className={cn(
-        'tint-panel flex flex-col items-center justify-center gap-1 rounded-md px-3 py-5 text-center md:px-5 md:py-6',
+        'tint-panel flex flex-col items-center justify-center gap-1 rounded-md px-2 py-5 text-center sm:px-3 md:px-5 md:py-6',
         edge,
         className,
       )}

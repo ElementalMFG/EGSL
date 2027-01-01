@@ -202,10 +202,7 @@ for (const { path } of PAGES) {
     for (const size of [...WIDTHS, ...ZOOMED]) {
       await page.setViewportSize(size)
       await expectFits(page, at(size))
-      // The one word of this title is wider than the smallest window.
-      const allowed = path === '/design/sparkle' && size.width === 320 ? ['movement'] : []
-      const broken = (await brokenWords(page)).filter((word) => !allowed.includes(word))
-      expect.soft(broken, `${at(size)}: broken words`).toEqual([])
+      expect.soft(await brokenWords(page), `${at(size)}: broken words`).toEqual([])
     }
   })
 
@@ -216,9 +213,11 @@ for (const { path } of PAGES) {
       content: `* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }
         p { margin-bottom: 2em !important }`,
     })
-    for (const width of [1440, 768, 360, 320]) {
+    // At 476 the buttons of a card just fit beside its title.
+    for (const width of [1440, 768, 476, 360, 320]) {
       await page.setViewportSize({ width, height: 900 })
       await expectFits(page, `${width} pixels wide`)
+      expect.soft(await brokenWords(page), `${width} pixels wide: broken words`).toEqual([])
     }
   })
 

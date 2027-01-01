@@ -117,6 +117,12 @@ function Hero() {
       <div aria-hidden="true" className="haze pointer-events-none absolute inset-0 -z-20 mask-b-from-85%" />
       <SparkleScene />
 
+      {/* Below the header: the foot of the hero can lie below the first screen. It is seen first, so the
+          Tab key reaches it first. */}
+      <div className="absolute top-0 right-0 h-[calc(var(--header-height)+5.125rem)]">
+        <PauseEffects />
+      </div>
+
       <div className="my-auto flex w-full flex-col items-center gap-6 md:gap-7">
         {/* Its limits leave room for the pause button beside it on a phone. */}
         <p
@@ -195,11 +201,6 @@ function Hero() {
           </span>
           <span className="sr-only">Scroll to the equipment</span>
         </a>
-      </div>
-
-      {/* Below the header: the foot of the hero can lie below the first screen. */}
-      <div className="absolute top-0 right-0 h-[calc(var(--header-height)+5.125rem)]">
-        <PauseEffects />
       </div>
     </section>
   )

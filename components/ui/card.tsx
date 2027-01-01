@@ -25,13 +25,17 @@ function Card({
   )
 }
 
-/** A `CardAction` stands beside the title, or on a line below where the title would get too narrow. */
+/**
+ * A `CardAction` stands beside the title, or on a line below where the title would get too narrow: its longest
+ * word sets its least width, and only a word wider than the card breaks. The size containment keeps such a
+ * word from widening what is around the card.
+ */
 function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="card-header"
       className={cn(
-        'flex flex-col gap-2 rounded-t-[inherit] px-(--card-spacing) has-data-[slot=card-action]:flex-row has-data-[slot=card-action]:flex-wrap has-data-[slot=card-action]:items-start has-data-[slot=card-action]:*:data-[slot=card-title]:flex-[1_1_8rem] [.border-b]:pb-(--card-spacing)',
+        'flex flex-col gap-2 rounded-t-[inherit] px-(--card-spacing) has-data-[slot=card-action]:flex-row has-data-[slot=card-action]:flex-wrap has-data-[slot=card-action]:items-start has-data-[slot=card-action]:contain-inline-size has-data-[slot=card-action]:*:data-[slot=card-title]:max-w-full has-data-[slot=card-action]:*:data-[slot=card-title]:flex-[1_1_8rem] has-data-[slot=card-action]:*:data-[slot=card-title]:wrap-break-word [.border-b]:pb-(--card-spacing)',
         className,
       )}
       {...props}

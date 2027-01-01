@@ -6,7 +6,7 @@ import { SiteFrame } from '@/components/shell/site-frame'
 import { assertReferencePage } from '@/lib/design/reference-page'
 import { readPublicSettings } from '@/lib/settings/public-settings'
 
-const TITLE = 'Endless movement'
+const TITLE = 'Endless sparkle'
 
 export const metadata: Metadata = { title: TITLE }
 
