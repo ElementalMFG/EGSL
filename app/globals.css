@@ -174,6 +174,10 @@
     /* Firefox leaves up to 28px more of a link behind the header when the focus moves up. */
     scroll-padding-top: calc(var(--header-height) + 2.75rem);
   }
+  /* The header itself is always in view. With the padding, each Tab in it would scroll the page in Chromium and Safari. */
+  html:has(header:not(main *) :focus) {
+    scroll-padding-top: 0;
+  }
   body {
     /*
      * A long word breaks rather than widening the page. `anywhere`, unlike `break-word`, also lets the flex or
@@ -422,7 +426,11 @@
   }
 }
 
-/* Centred words jump when only a part of them has arrived, so they get nearly their full height at once, never more. */
+/*
+ * Centred words jump when only a part of them has arrived, so they get nearly their full height at once, never more.
+ * The numbers are the measured height of today's words less a few pixels; 14.4vw is two lines of the title at 7.2vw.
+ * Lower them when a line goes or the name gets shorter: e2e/arrival.spec.ts then fails.
+ */
 @utility hero-words {
   min-height: 44rem;
 
@@ -442,6 +450,8 @@
  * On <main>. A short page is stretched so that the footer ends at the foot of the window, and would jump with each
  * part of the footer that arrives. So until its last line is here, main gets the height it will end with, from about
  * the height of the footer: its blocks stand in 1, 2 or 4 columns. The finished page does not use this.
+ * The numbers fit a menu with 0, 1, 4 or 5 sections; with 2 or 3 the height comes out up to 11rem too high. To renew
+ * them, measure the finished footer in each number of columns and run e2e/arrival.spec.ts.
  */
 @utility footer-stays {
   body:not(:has(#footer-end)) > & {
