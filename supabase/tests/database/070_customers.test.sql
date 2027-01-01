@@ -1,7 +1,7 @@
 -- 006 Task 2 (T005; FR-014, FR-018, US3 scenario 8): customers, session_is_live() and audit_changes().
 begin;
 \ir support/sign_in.psql
-select plan(114);
+select plan(118);
 
 -- Objects and rights -------------------------------------------------------------------------------
 
@@ -101,6 +101,9 @@ select is(pg_temp.by_provider('00000000-0000-4000-8000-000000007010', 'p10-070@e
 select is(pg_temp.by_provider('00000000-0000-4000-8000-000000007011', 'p11-070@example.test',
     jsonb_build_object('name', E'  Eve\r\n\tBcc:\u0007 x\u202E\u200By\u00a0 ')),
   'Eve Bcc: xy', 'control and invisible characters and spare spaces are removed');
+select is(pg_temp.by_provider('00000000-0000-4000-8000-00000000701c', 'p1c-070@example.test',
+    jsonb_build_object('name', E'\u061cEve\u061c Ann')),
+  'Eve Ann', 'the Arabic letter mark, which turns the direction too, is removed');
 select is(pg_temp.by_provider('00000000-0000-4000-8000-000000007012', 'p12-070@example.test',
     jsonb_build_object('name', repeat('é', 119) || ' ' || repeat('x', 500))),
   repeat('é', 119), 'a long name is cut to 120 characters, without a space at the end');
@@ -263,6 +266,8 @@ from (values
   ('name', E'Ann\u007f', 'delete'), ('name', E'Ann\u202etxt', 'U+202E'), ('name', E'Ann\u202a', 'U+202A'),
   ('name', E'Ann\u2066x', 'U+2066'), ('name', E'Ann\u2069', 'U+2069'), ('name', E'Ann\u200e', 'U+200E'),
   ('name', E'Ann\u200f', 'U+200F'), ('name', E'\u200b\u00a0', 'nothing visible'),
+  ('name', E'Ann\u061c', 'U+061C'), ('phone', E'555-0170\u061c', 'U+061C'),
+  ('company', E'\u061cLtd', 'U+061C'),
   ('phone', E'555\t0170', 'a tab'), ('phone', E'555-0170\u202e', 'U+202E'),
   ('phone', E'\u00a0\u00a0\u00a0\u00a0\u00a0', 'nothing visible'),
   ('company', E'Ann\rLtd', 'a line break'), ('company', E'\u2067Ltd', 'U+2067'),
