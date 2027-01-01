@@ -119,7 +119,12 @@ describe.each(CASES)('%s', (_, kind, props) => {
     expect(page.body.getAttribute('bgcolor')).toBe('#000000')
     const pictures = [...page.querySelectorAll('img')]
     expect(pictures.map(({ src }) => src)).toEqual(['https://site.example.test/brand/eg-wordmark.png'])
-    expect(pictures[0]!.parentElement!.textContent).toContain(sender.name)
+    // Without it, its place says the name in the same size of letters: large, bold and light.
+    expect(pictures[0]!.alt).toBe(sender.name)
+    expect(pictures[0]!.style).toMatchObject({ fontWeight: '700', color: 'rgb(250, 250, 250)' })
+    expect(Number.parseInt(pictures[0]!.style.fontSize, 10)).toBeGreaterThanOrEqual(24)
+    // Beside the picture the name would stand twice: only the last lines have it.
+    expect(page.body.textContent!.split(sender.name)).toHaveLength(2)
     // Nothing else is loaded: no tracking, no fonts.
     expect(email.html).not.toMatch(/<link|<script|@import|url\(/i)
   })

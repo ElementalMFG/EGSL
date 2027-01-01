@@ -6,6 +6,8 @@ import { z } from 'zod'
 export const PROVIDER_PORT = 3198
 export const SITE_PORT = 3110
 export const SITE_URL = `http://localhost:${SITE_PORT}`
+/** What the clock sends to the site of the flows. */
+export const JOBS_SECRET = 'accounts-jobs-'.repeat(3)
 
 const stackSchema = z.object({
   API_URL: z.url(),

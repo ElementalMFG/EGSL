@@ -135,6 +135,8 @@ describe('a sending that fails', () => {
     answer = refusal('invalid_idempotent_request', 409)
     const sendEmail = await sender(resendKeys)
     expect(await sendEmail('welcome', TO, {}, { key: 'welcome:1' })).toBe('sent')
+    expect(said).toEqual([expect.stringMatching(/went out before.*welcome/)])
+    expect(said.join()).not.toContain('person')
   })
 
   it('an email that went out stays sent when the log does not answer', async () => {

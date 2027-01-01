@@ -30,12 +30,17 @@ let outbox: Map<string, { to: string; subject: string; text: string }>
 /** What happens to a request, by its number for this key, from 1. */
 let trouble: (key: string, attempt: number) => 'none' | 'refused' | 'answer lost'
 let requests: Map<string, number>
+/** The body that came first with each key, and how often another one followed: Resend refuses that one. */
+let bodies: Map<string, string>
+let refusedBodies: number
 let said: string[]
 
 beforeEach(() => {
   held.database = database = fakeDatabase()
   outbox = new Map()
   requests = new Map()
+  bodies = new Map()
+  refusedBodies = 0
   trouble = () => 'none'
   said = []
   const env: Record<string, string | undefined> = {
@@ -56,7 +61,13 @@ beforeEach(() => {
     requests.set(key, attempt)
     const fate = trouble(key, attempt)
     if (fate === 'refused') return Response.json({ name: 'internal_server_error' }, { status: 500 })
-    if (!outbox.has(key)) outbox.set(key, JSON.parse(String(init.body)) as never)
+    const body = String(init.body)
+    if ((bodies.get(key) ?? body) !== body) {
+      refusedBodies++
+      return Response.json({ name: 'invalid_idempotent_request', statusCode: 409 }, { status: 409 })
+    }
+    bodies.set(key, body)
+    outbox.set(key, JSON.parse(body) as never)
     if (fate === 'answer lost') throw new Error('the connection ended')
     return Response.json({ id: key })
   })
@@ -120,6 +131,7 @@ describe('100 jobs, every third fails at first (SC-006)', () => {
     database.now += 10 * 60_000
     expect(await runDueJobs(10)).toEqual({ done: 1, failed: 0, waiting: 0 })
     expect(requests.get('new_device:1')).toBe(2)
+    expect(refusedBodies).toBe(1)
     expect(outbox.size).toBe(1)
   })
 })
@@ -144,9 +156,8 @@ describe('a run', () => {
     await fill(50)
     database.cleanUp = async () => void vi.advanceTimersByTime(20_000)
     const { done } = await runDueJobs(50)
-    // Far below the ten minutes of the lock, which begin with each batch.
-    expect(done).toBeLessThanOrEqual(10)
-    expect(done).toBeGreaterThan(0)
+    // The first batch takes 100 seconds, and after 30 no other one begins.
+    expect(done).toBe(5)
     expect(database.rows.filter(({ state }) => state === 'running')).toEqual([])
   })
 
@@ -171,7 +182,11 @@ describe('a run', () => {
       database.now += 12 * HOUR
     }
     expect(failed).toBe(1)
-    expect(row(id)).toMatchObject({ state: 'failed', error: 'the email could not be sent', tries: 6 })
+    expect(row(id)).toMatchObject({
+      state: 'failed',
+      error: 'Resend did not answer or had a fault',
+      tries: 6,
+    })
   })
 
   it('a fault in one job does not stop the others', async () => {
@@ -196,6 +211,19 @@ describe('one job', () => {
     expect(row(1).state).toBe('waiting')
     // Taken or done already.
     expect(await runJob(id)).toBeNull()
+  })
+
+  it.each([
+    ['daily_quota_exceeded', 429, 'the emails of today are used up at Resend'],
+    ['validation_error', 422, 'Resend refused the address or the sender'],
+    ['person_1_example', 400, 'Resend refused the email'],
+  ])('keeps why the email was not taken, in our words: %s', async (name, status, words) => {
+    database.people.set(person(1), 'person-1@example.test')
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ name, message: 'person-1@example.test', statusCode: status }, { status }),
+    )
+    expect(await one('welcome', { user_id: person(1) })).toMatchObject({ state: 'waiting', error: words })
+    expect(said.join()).not.toMatch(/person/)
   })
 
   it('of an unknown kind fails with its own reason', async () => {
@@ -229,6 +257,7 @@ describe('the kinds', () => {
   beforeEach(() => {
     database.people.set(ME, 'me@example.test').set(OTHER, 'other@example.test')
     database.events.set(7, { at: '2027-01-01T20:05:00Z', device: 'Firefox on Linux' })
+    database.admins = [ME, OTHER]
   })
   const admin = { user_id: ME, about_user_id: OTHER, by: 'server' }
 
@@ -266,6 +295,49 @@ describe('the kinds', () => {
     expect(email).toMatchObject({ to: 'me@example.test' })
     expect(email!.text).toMatch(words)
     expect(database.log).toEqual([[kind, ME, 'sent', `${kind}:1`]])
+  })
+
+  it.each<[string, Record<string, unknown>]>([
+    ['pause_notice', { user_id: ME, about_user_id: OTHER, event_id: 7 }],
+    ['admin_added', admin],
+    ['admin_removed', admin],
+    ['admin_reset', admin],
+    ['admin_reset', { ...admin, about_user_id: ME }],
+    ['admin_app_changed', { ...admin, change: 'added' }],
+    ['setup_code_dead', { user_id: ME, about_user_id: OTHER }],
+    ['email_allowance', { user_id: ME }],
+    ['provider_key_ends', { user_id: ME, provider: 'apple', ends: '2099-06-01' }],
+  ])('%s does not go to somebody who is no admin any more: %o', async (kind, payload) => {
+    database.admins = [OTHER]
+    expect(await one(kind, payload)).toEqual({ state: 'done', error: null, email: undefined })
+    expect(requests.size).toBe(0)
+  })
+
+  it.each<[string, Record<string, unknown>]>([
+    ['admin_removed', { ...admin, about_user_id: ME }],
+    ['pause_notice', { user_id: ME, event_id: 7 }],
+    ['password_changed', { user_id: ME }],
+    ['provider_added', { user_id: ME, provider: 'google' }],
+    ['new_device', { user_id: ME, event_id: 7 }],
+    ['welcome', { user_id: ME }],
+  ])('%s needs no admin: %o', async (kind, payload) => {
+    database.admins = [OTHER]
+    expect((await one(kind, payload)).email).toMatchObject({ to: 'me@example.test' })
+  })
+
+  it('an admin notice waits when the list of admins does not answer', async () => {
+    database.adminIds = () => Promise.reject(new Error('down'))
+    expect(await one('email_allowance', { user_id: ME })).toMatchObject({ state: 'waiting' })
+    expect(requests.size).toBe(0)
+  })
+
+  it.each([
+    ['2027-01-01', /Apple ends on January 1, 2027/],
+    ['2026-12-31', /Apple ended on December 31, 2026/],
+  ])('a provider key works until the end of its last day: %s', async (ends, words) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2027-01-01T23:59:00Z') })
+    const { email } = await one('provider_key_ends', { user_id: ME, provider: 'apple', ends })
+    expect(email!.text).toMatch(words)
   })
 
   it('email_changed goes to the old address, also when the person is gone', async () => {

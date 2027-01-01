@@ -26,9 +26,26 @@ type Email = {
 /** Hands an email over and returns its id there. Throws a JobFault when it was not taken. */
 type WayOut = (email: Email) => Promise<string | null>
 
+/** The errors of Resend that the operator can do something about. Its own words are kept nowhere. */
+const RESEND_SAYS: Record<string, string | undefined> = {
+  daily_quota_exceeded: 'the emails of today are used up at Resend',
+  monthly_quota_exceeded: 'the emails of this month are used up at Resend',
+  rate_limit_exceeded: 'Resend got too many emails at once',
+  concurrent_idempotent_requests: 'the try before was still running at Resend',
+  validation_error: 'Resend refused the address or the sender',
+  invalid_from_address: 'Resend refused the sender',
+  missing_api_key: 'Resend refused the key of the site',
+  invalid_api_key: 'Resend refused the key of the site',
+  restricted_api_key: 'Resend refused the key of the site',
+  suspended_api_key: 'Resend refused the key of the site',
+  application_error: 'Resend did not answer or had a fault',
+  internal_server_error: 'Resend did not answer or had a fault',
+  service_unavailable: 'Resend did not answer or had a fault',
+}
+
 const throughResend =
   (apiKey: string): WayOut =>
-  async ({ key, from, to, replyTo, subject, html, text }) => {
+  async ({ kind, key, from, to, replyTo, subject, html, text }) => {
     const { data, error } = await new Resend(apiKey).emails.send(
       {
         from: `"${from.name}" <${from.email}>`,
@@ -43,8 +60,12 @@ const throughResend =
     if (!error) return data.id
     // Resend keeps only the keys of emails it has taken. So this one went out before, and only a detail
     // differs now, such as the time in a sealed link.
-    if (error.name === 'invalid_idempotent_request') return null
-    throw new JobFault(`Resend: ${/^[a-z_]{1,60}$/.exec(error.name) ?? 'an unknown error'}`)
+    if (error.name === 'invalid_idempotent_request') {
+      console.error(`An email went out before, with other details (${kind}): it counts as sent`)
+      return null
+    }
+    const known = Object.hasOwn(RESEND_SAYS, error.name) ? RESEND_SAYS[error.name] : undefined
+    throw new JobFault(known ?? 'Resend refused the email')
   }
 
 const catcherAnswer = z.object({ ID: z.string() })
@@ -87,18 +108,18 @@ const asSenderName = (name: string) =>
     .trim() || CONFIRMED_NAME
 
 /**
- * Sends one email and writes down the attempt, without the address. An email that could not be sent is `failed`;
- * only a site on which nothing can send throws. `key` names the event: with the same one again, within a day,
+ * Sends one email and writes down the attempt, without the address. Returns why it was not sent, in words of ours
+ * that may be kept, or null when it was; only a site on which nothing can send throws. `key` names the event: with the same one again, within a day,
  * Resend sends nothing twice.
  */
-export async function sendEmail<Kind extends EmailKind>(
+export async function trySendEmail<Kind extends EmailKind>(
   kind: Kind,
   to: string,
   props: EmailProps[Kind],
   { key, userId = null }: { key: string; userId?: string | null },
-): Promise<'sent' | 'failed'> {
+): Promise<string | null> {
   const { send, from } = wayOut()
-  let result: 'sent' | 'failed' = 'failed'
+  let fault: string | null = null
   let providerId: string | null = null
   try {
     const read = await readPublicSettings()
@@ -119,13 +140,19 @@ export async function sendEmail<Kind extends EmailKind>(
       from: { name: asSenderName(name), email: from },
       replyTo: email,
     })
-    result = 'sent'
   } catch (error) {
-    console.error(`An email was not sent (${kind}): ${faultWords(error)}`)
+    fault = faultWords(error)
+    console.error(`An email was not sent (${kind}): ${fault}`)
   }
+  const result = fault === null ? 'sent' : 'failed'
   // Whatever happens here, the email went out or did not.
   await logEmail(kind, userId, result, providerId).catch((error: unknown) =>
     console.error(`An email was not written down (${kind}, ${result}): ${faultWords(error)}`),
   )
-  return result
+  return fault
 }
+
+/** The same, for a caller who needs no reason. */
+export const sendEmail = async <Kind extends EmailKind>(
+  ...email: Parameters<typeof trySendEmail<Kind>>
+): Promise<'sent' | 'failed'> => ((await trySendEmail(...email)) === null ? 'sent' : 'failed')

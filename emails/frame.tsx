@@ -133,18 +133,23 @@ export function EmailFrame({ content, sender }: { content: Content; sender: Send
           style={{ maxWidth: 600, backgroundColor: PAGE, padding: '24px 12px' }}
         >
           <Section style={{ margin: '0 0 20px' }}>
-            {/* Empty text: the name stands below it, also when pictures are off. */}
+            {/* With pictures off, its text stands there instead and carries the name. */}
             <Img
               src={new URL('/brand/eg-wordmark.png', siteUrl).href}
-              alt=""
+              alt={name}
               width={320}
-              style={{ width: '100%', maxWidth: 320, height: 'auto', margin: '0 auto' }}
+              style={{
+                width: '100%',
+                maxWidth: 320,
+                height: 'auto',
+                margin: '0 auto',
+                fontSize: 26,
+                lineHeight: '34px',
+                fontWeight: 700,
+                textAlign: 'center',
+                color: TEXT,
+              }}
             />
-            <Words>
-              <Text style={{ ...paragraph, margin: '8px 0 0', textAlign: 'center', fontWeight: 600 }}>
-                {name}
-              </Text>
-            </Words>
           </Section>
 
           <Section

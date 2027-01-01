@@ -2,9 +2,9 @@ import 'server-only'
 import { z } from 'zod'
 import type { EmailKind, EmailProps } from '@/emails'
 import { seal } from '@/lib/auth/seal'
-import { sendEmail } from '@/lib/email/send'
+import { trySendEmail } from '@/lib/email/send'
 import { serverEnv } from '@/lib/env/server'
-import { addressOf, cleanUp, type Job, setting, signInEvent } from '@/lib/jobs/database'
+import { addressOf, adminIds, cleanUp, type Job, setting, signInEvent } from '@/lib/jobs/database'
 import { JobFault } from '@/lib/jobs/fault'
 
 // What each kind of job does. A later feature adds a line to JOB_KINDS; an email also gets its words in emails/.
@@ -28,12 +28,14 @@ async function send<Kind extends JobEmail>(
   userId: string,
   props: EmailProps[Kind],
 ) {
-  if ((await sendEmail(kind, to, props, { key, userId })) === 'failed') {
-    throw new JobFault('the email could not be sent')
-  }
+  const fault = await trySendEmail(kind, to, props, { key, userId })
+  if (fault !== null) throw new JobFault(fault)
 }
 
-/** An email to the person `user_id`. Somebody who is gone needs none, and the job is done. */
+/**
+ * An email to the person `user_id`. Somebody who is gone needs none, and the job is done. So it is for somebody who
+ * was an admin when the job was made and is none any more, when the email is `forAdmins`.
+ */
 const toPerson =
   <Kind extends JobEmail, Shape extends z.ZodRawShape>(
     kind: Kind,
@@ -42,10 +44,12 @@ const toPerson =
       payload: z.output<z.ZodObject<Shape>>,
       userId: string,
     ) => EmailProps[Kind] | Promise<EmailProps[Kind]>,
+    forAdmins: (payload: z.output<z.ZodObject<Shape>>, userId: string) => boolean = () => false,
   ): Run =>
   async (job) => {
     const { user_id: userId } = read(z.object({ user_id: person }), job)
     const payload = read(z.object(shape), job)
+    if (forAdmins(payload, userId) && !(await adminIds()).includes(userId)) return
     const address = await addressOf(userId)
     if (address) await send(job, kind, address, userId, await props(payload, userId))
   }
@@ -90,17 +94,25 @@ async function timeInWords(at: string): Promise<string> {
 const PROVIDERS = { google: 'Google', azure: 'Microsoft', apple: 'Apple' } as const
 const provider = z.enum(['google', 'azure', 'apple'])
 
+const always = () => true
+
 /** An admin in an email: the address, which another admin knows, never a name somebody typed. */
 const inWords = async (userId: string) => (await addressOf(userId)) ?? 'a person whose account is gone'
 const aboutAdmin = { about_user_id: person }
 const byAdmin = { ...aboutAdmin, by: z.union([z.literal('server'), person]) }
 
 const adminChange = (kind: 'admin_added' | 'admin_removed' | 'admin_reset') =>
-  toPerson(kind, byAdmin, async ({ about_user_id, by }, userId) => ({
-    about: await inWords(about_user_id),
-    self: about_user_id === userId,
-    by: by === 'server' ? 'the command on the server' : await inWords(by),
-  }))
+  toPerson(
+    kind,
+    byAdmin,
+    async ({ about_user_id, by }, userId) => ({
+      about: await inWords(about_user_id),
+      self: about_user_id === userId,
+      by: by === 'server' ? 'the command on the server' : await inWords(by),
+    }),
+    // Who was removed hears of it all the same.
+    ({ about_user_id }, userId) => kind !== 'admin_removed' || about_user_id !== userId,
+  )
 
 /** Emails with a code are missing on purpose: a code is never stored (FR-025, research R2). */
 type JobEmail = Exclude<EmailKind, 'sign_in' | 'sign_up' | 'account_exists' | 'reset'>
@@ -125,6 +137,7 @@ export const JOB_KINDS = {
     { about_user_id: person.optional() },
     async ({ about_user_id: about }, userId) =>
       about ? { of: 'app_code', about: await inWords(about), self: about === userId } : { of: 'password' },
+    ({ about_user_id: about }) => about !== undefined,
   ),
   // To the address that was given up, which is stored nowhere else.
   email_changed: async (job) => {
@@ -143,17 +156,28 @@ export const JOB_KINDS = {
       self: about_user_id === userId,
       change: change ?? null,
     }),
+    always,
   ),
-  setup_code_dead: toPerson('setup_code_dead', aboutAdmin, async ({ about_user_id }, userId) => ({
-    about: await inWords(about_user_id),
-    self: about_user_id === userId,
-  })),
-  email_allowance: toPerson('email_allowance', {}, () => ({})),
-  provider_key_ends: toPerson('provider_key_ends', { provider, ends: z.iso.date() }, (payload) => ({
-    provider: PROVIDERS[payload.provider],
-    date: new Date(payload.ends).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' }),
-    ended: payload.ends < new Date().toISOString().slice(0, 10),
-  })),
+  setup_code_dead: toPerson(
+    'setup_code_dead',
+    aboutAdmin,
+    async ({ about_user_id }, userId) => ({
+      about: await inWords(about_user_id),
+      self: about_user_id === userId,
+    }),
+    always,
+  ),
+  email_allowance: toPerson('email_allowance', {}, () => ({}), always),
+  provider_key_ends: toPerson(
+    'provider_key_ends',
+    { provider, ends: z.iso.date() },
+    (payload) => ({
+      provider: PROVIDERS[payload.provider],
+      date: new Date(payload.ends).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' }),
+      ended: payload.ends < new Date().toISOString().slice(0, 10),
+    }),
+    always,
+  ),
 
   clean_up: () => cleanUp(),
 } satisfies Record<JobEmail, Run> & Record<string, Run>

@@ -24,7 +24,8 @@ async function tryJob(job: Job): Promise<string | null> {
   try {
     return await finishJob(job.id, job.tries, error)
   } catch (fault) {
-    // It comes back when its lock ends, and its key keeps a second email from going out.
+    // It comes back when its lock ends. Resend then knows the key of its email and sends no second one, but only
+    // for 24 hours: whoever starts a job again later than that can send its email twice.
     console.error(`Job ${job.id} (${job.kind}) was not closed: ${faultWords(fault)}`)
     return null
   }

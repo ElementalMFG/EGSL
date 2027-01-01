@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import { localStack, PROVIDER_PORT, SITE_PORT, SITE_URL } from './e2e/accounts/support/stack.ts'
+import { JOBS_SECRET, localStack, PROVIDER_PORT, SITE_PORT, SITE_URL } from './e2e/accounts/support/stack.ts'
 
 // The flows of sign-in, against the real service and mail catcher of the local stack (specs/006 research
 // R12). Everything else about the site is tested with playwright.config.ts, which needs no stack.
@@ -49,7 +49,7 @@ export default defineConfig({
         SUPABASE_SECRET_KEY: stack.SECRET_KEY,
         NEXT_PUBLIC_SITE_URL: SITE_URL,
         AUTH_HASH_KEY: 'accounts-hash-'.repeat(3),
-        JOBS_SECRET: 'accounts-jobs-'.repeat(3),
+        JOBS_SECRET,
         MAILPIT_URL: stack.MAILPIT_URL,
         RESEND_API_KEY: '',
         EMAIL_FROM: 'site@example.test',
