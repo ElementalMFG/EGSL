@@ -53,7 +53,7 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      # Only the database is needed for these checks; skip the other services to save time.
+      # Only the database and storage-api are needed for these checks; skip the other services to save time.
       - run: npx supabase start -x gotrue,realtime,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - run: npx supabase db reset
       - run: npx supabase test db
@@ -73,10 +73,23 @@ jobs:
           path: ${{ runner.temp }}/database.ts
           retention-days: 7
 
-  e2e:
-    name: E2E + accessibility (production build)
+  # The browser tests, spread over several machines. The required check is the job "e2e" below.
+  browsers:
+    name: Browser tests (${{ matrix.part.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: desktop-1, args: '--project=desktop --shard=1/2' }
+          - { name: desktop-2, args: '--project=desktop --shard=2/2' }
+          - { name: mobile-1, args: '--project=mobile --shard=1/2' }
+          - { name: mobile-2, args: '--project=mobile --shard=2/2' }
+          - { name: firefox, args: '--project=firefox' }
+          - { name: safari, args: '--project=safari' }
+          - { name: settings-change, args: '--project=settings-change --no-deps' }
+          - { name: speed, args: '--project=speed --no-deps' }
     # Not secrets: fake placeholders so next.config.ts's configuration check passes.
     env:
       NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
@@ -91,13 +104,24 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run e2e:install -- --with-deps
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- ${{ matrix.part.args }}
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: ${{ !cancelled() }}
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part.name }}
           path: playwright-report/
           retention-days: 7
+
+  e2e:
+    name: E2E + accessibility (production build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: browsers
+    # Always, because a skipped job counts as passed for a required check.
+    if: always()
+    steps:
+      - name: Every part of the browser tests passed
+        run: test "${{ needs.browsers.result }}" = success
 
   secrets:
     name: Secret scan (full history)

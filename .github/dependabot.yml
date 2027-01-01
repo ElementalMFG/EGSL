@@ -1,5 +1,5 @@
 # Dependency updates (ADR 0003). Dependabot is built into GitHub: free, no third-party app.
-# Every update arrives as a PR and must pass the four required CI checks; a human merges.
+# Every update arrives as a PR and must pass the four required CI checks; patch and minor updates merge under constitution XI.
 version: 2
 updates:
   - package-ecosystem: npm

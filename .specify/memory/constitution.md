@@ -84,7 +84,8 @@ legacy feature (F-01…) in `docs/rebuild/legacy-app-inventory.md`.
   reason.
 - A spec lists the R-ids it satisfies.
 - Dropping or deferring a requirement is an explicit, owner-visible change to the backlog.
-- Legacy code and documents are evidence of intent, never a template: read them, don't port them.
+- The legacy app is the model for pages, functions, flows, look and motion. Its code, invented facts and
+  faults are not carried over.
 
 ### X. Current, native, minimal stack
 
@@ -130,8 +131,8 @@ Each `plan.md` Technical Context must conform to this section. Changing it requi
 - **Data:** Supabase Postgres 17, local stack during the build; supabase-js plus database functions;
   Postgres full-text and trigram search; Supabase Storage with signed direct uploads for files over
   4.5 MB.
-- **Auth:** Supabase Auth with asymmetric JWT signing keys and `getClaims()`. Customers sign in with a
-  magic link or OTP; admins with a password plus TOTP.
+- **Auth:** Supabase Auth with asymmetric JWT signing keys and `getClaims()`. Customers sign in with
+  Google, Apple, Microsoft, email and password, or an email link; admins with a password plus TOTP.
 - **Payments:** hosted Stripe Checkout (full payment or deposit, card saved with consent), Stripe
   invoices for balances, and Radar.
 - **Email:** Resend with `react-email` 6 templates.
@@ -171,4 +172,4 @@ Amend by PR with `/speckit-constitution`, and the owner approves. Versions follo
 - MINOR: a principle is added.
 - PATCH: wording changes only.
 
-**Version**: 2.0.0 | **Ratified**: 2026-12-24 (owner approved by merging PR #1) | **Last Amended**: 2026-12-30
+**Version**: 3.0.0 | **Ratified**: 2026-12-24 (owner approved by merging PR #1) | **Last Amended**: 2026-12-31

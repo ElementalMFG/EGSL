@@ -124,7 +124,8 @@ describe('context (SessionStart)', () => {
     const r = spawnSync(process.execPath, [path.join(HOOKS, 'context.mjs')], {
       input: '{}',
       encoding: 'utf8',
-      env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+      // An empty PATH: without `gh` the hook does not ask GitHub, which takes seconds and needs a network.
+      env: { ...process.env, CLAUDE_PROJECT_DIR: dir, PATH: '' },
     })
     expect(r.status).toBe(0)
     expect(r.stdout).toContain('003-catalog (Approved, 1/2 tasks)')

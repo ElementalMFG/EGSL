@@ -8,8 +8,8 @@ _Revision 3 · 2026-12-24 · Status: D1, D2, D4 accepted; D3 and D5 superseded b
 >
 > - Principles, domain rules, stack constraints, workflow gates: `.specify/memory/constitution.md`
 > - Scope and build order (replaces §5.2 and Phase 3 of §6): `docs/rebuild/backlog.md`, enforced by `npm run check:backlog`
-> - Evidence: `docs/rebuild/requirements-register.md` (250 R-ids), `docs/rebuild/legacy-app-inventory.md` (104 F-ids), `docs/rebuild/stack-research.md`
-> - Decision record: `docs/decisions/0002-spec-kit-and-full-coverage.md`
+> - Evidence: `docs/rebuild/requirements-register.md` (577 R-ids), `docs/rebuild/legacy-app-inventory.md` (104 F-ids), `docs/rebuild/stack-research.md`
+> - Decision records: `docs/decisions/` (0002 workflow and coverage, 0003 Dependabot, 0004 design system, 0005 the original look and full scope)
 > - Entry point for building: `/rebuild-next`
 >   _Replaces: the BMAD v4 workflow and the "Agentic SDLC Factory" spec. Revision 1 (2026-11-07/09) was audited on 2026-12-23; §0 lists what changed._
 
@@ -444,8 +444,8 @@ Path limits are enforced by a `hooks: PreToolUse` block inside each agent file. 
 ### 5.6 Content, brand and assets
 
 - **Content model:** page copy, projects/portfolio, testimonials and brands live in the repo as MDX/JSON, edited via PRs (Claude can do it from an issue). Equipment photos upload through admin to Supabase Storage. A CMS is deferred to v2.
-- **Brand (superseded by `docs/rebuild/business-facts.md`: the real logo is in `docs/brand/`, the brand colour is blue, and 194 real photos are listed):** dark (#000) + neon accent theme and Inter (from the PRD NFRs, UI/UX spec §6 and CLAUDE.md), written as Tailwind 4 theme tokens by feature `002-design-system-and-shell`. Logo, favicon and OG image are **owner-supplied**; none exist in the repo today.
-- **3D/WebGL hero:** deferred to v2 by decision. v1 uses a video or photo hero within the LCP budget.
+- **Brand (decided in ADR `0004-design-system.md`; this line is superseded by `docs/rebuild/business-facts.md`: the real logo is in `docs/brand/` and 194 real photos are listed; the colours are the old app's neon ones, ADR 0005):** dark (#000) + neon accent theme and Inter (from the PRD NFRs, UI/UX spec §6 and CLAUDE.md), written as Tailwind 4 theme tokens by feature `002-design-system-and-shell`. Logo, favicon and OG image are **owner-supplied**; none exist in the repo today.
+- **3D/WebGL hero:** a subtle 3D sparkle ships in 002, loaded after the text (ADR 0005).
 - **Drawbridge:** the `/bridge` command can stay. `.moat/` has never existed, so there's no UI task backlog to import.
 - **No owner PII or business-sensitive data in git:** contact details come from env/config, and pricing comes from the DB.
 
@@ -583,7 +583,7 @@ Sources: GitHub, Supabase, Vercel, Netlify, OpenNext, AWS, Railway, Stripe and N
   - Railway: no built-in cron.
 - **Launch cost:** about **$45/mo** + Stripe fees (+ Stripe Tax 0.5% if used).
 
-### D5. v1 scope → (**scope superseded by the full backlog; "no sales cart" stands as a Parked row**) **self-serve online booking for dry-hire items; everything else through quotes that convert into reservations; no sales cart**
+### D5. v1 scope → (**scope superseded by the full backlog; "no sales cart" superseded by ADR 0005: equipment sales with a cart come in stage F**) **self-serve online booking for dry-hire items; everything else through quotes that convert into reservations; no sales cart**
 
 - **Evidence:**
   - The inventory sheet is a rental fleet: quantities and a single "PRICE" column (the period isn't stated; day rates are likely but must be confirmed), with no sale SKUs.
@@ -598,7 +598,7 @@ Sources: GitHub, Supabase, Vercel, Netlify, OpenNext, AWS, Railway, Stripe and N
 | D2  | Database | Local Supabase only during the build; hosted production DB chosen at Phase 4 (Supabase Pro default) | $0 → ~$25/mo at launch |
 | D3  | Workflow | Spec Kit v1.5.1 + Superpowers v7.1.0 (ADR 0002)                                                     | $0                     |
 | D4  | Hosting  | Vercel Pro from first public deploy                                                                 | $0 → $20/mo            |
-| D5  | v1 scope | Dry-hire self-booking + quote→reservation; no sales cart                                            | Stripe fees            |
+| D5  | v1 scope | Dry-hire self-booking + quote→reservation; sales cart later (ADR 0005)                              | Stripe fees            |
 
 ---
 

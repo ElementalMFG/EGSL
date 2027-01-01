@@ -2,129 +2,707 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
-@custom-variant dark (&:is(.dark *));
+/* Files that name classes without using them, such as the samples the colour rule refuses. */
+@source not '../tests';
+@source not '../docs';
+@source not '../specs';
+@source not '../eslint.config.mjs';
+
+/*
+ * The look of the whole site: specs/002-design-system-and-shell/contracts/design-tokens.md.
+ * Colours are written here and nowhere else (eslint.config.mjs refuses them in app/ and components/).
+ */
+
+/* There is one theme and it is dark, so the dark: styles inside shadcn components always apply. */
+@custom-variant dark (&);
+
+@theme {
+  /*
+   * Body sizes are Tailwind's own: text-base 16px, text-sm 14px, text-xs 12px (badges only).
+   * Heading sizes keep Tailwind's names, because cn() mistakes new ones (text-h1) for colours and
+   * drops them. No size grows past 2.5 times its smallest, so zooming to 200% and beyond still
+   * enlarges it. The home title has a size of its own: hero-title.
+   */
+  --text-2xl: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
+  --text-2xl--line-height: 1.3;
+  --text-3xl: clamp(1.375rem, 1.2rem + 0.8vw, 1.875rem);
+  --text-3xl--line-height: 1.25;
+  --text-4xl: clamp(1.5rem, 1.15rem + 1.4vw, 2.375rem);
+  --text-4xl--line-height: 1.2;
+  --text-5xl: clamp(1.75rem, 1.375rem + 1.9vw, 3rem);
+  --text-5xl--line-height: 1.15;
+  --text-6xl: clamp(2rem, 1.5rem + 3.6vw, 4.5rem);
+  --text-6xl--line-height: 1.1;
+
+  /* Buttons and fields; cards, menus and dialogs; large tiles. */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.625rem;
+
+  --shadow-card: 0 8px 32px rgb(0 0 0 / 0.3);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Passes its end by less than 5% and settles. */
+  --ease-spring: linear(
+    0,
+    0.183 8%,
+    0.505 16%,
+    0.778 24%,
+    0.947 32%,
+    1.025 40%,
+    1.046 50%,
+    1.032 60%,
+    1.014 70%,
+    1.003 80%,
+    1
+  );
+}
 
 @theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-glow: var(--glow);
+  --color-neon-green: var(--neon-green);
+  --color-neon-cyan: var(--neon-cyan);
+  --color-neon-purple: var(--neon-purple);
+  --color-neon-purple-text: var(--neon-purple-text);
+  --color-neon-orange: var(--neon-orange);
+  --color-neon-yellow: var(--neon-yellow);
+  --color-neon-pink: var(--neon-pink);
+  --color-type-audio: var(--type-audio);
+  --color-type-lighting: var(--type-lighting);
+  --color-type-staging: var(--type-staging);
+  --color-type-video: var(--type-video);
+  --color-type-effects: var(--type-effects);
+  --color-type-rigging: var(--type-rigging);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --color-info: var(--info);
+
+  /* The classes duration-fast, duration-base, duration-reveal and duration-spring. */
+  --transition-duration-fast: var(--duration-fast);
+  --transition-duration-base: var(--duration-base);
+  --transition-duration-reveal: var(--duration-reveal);
+  --transition-duration-spring: var(--duration-spring);
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
+  color-scheme: dark;
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #000000;
+  --foreground: #fafafa;
+  --card: #0a0a0a;
+  --card-foreground: var(--foreground);
+  --popover: #0a0a0a;
+  --popover-foreground: var(--foreground);
+  --muted: #111827;
+  --muted-foreground: #a3a3a3;
+  --secondary: #111827;
+  --secondary-foreground: var(--foreground);
+  --accent: #111827;
+  --accent-foreground: var(--foreground);
+  --border: #262626;
+  --input: #7a7a7a;
+  --ring: #00ff88;
+
+  --primary: #00ff88;
+  /* Also the text on every gradient. */
+  --primary-foreground: #000000;
+  --brand: #00ff88;
+  /* Never painted: the brightest the haze can be, which text contrast is measured on. */
+  --glow: #0f2f37;
+
+  /* Purple, yellow and pink are never small text; neon-purple-text is the purple for that. */
+  --neon-green: #00ff88;
+  --neon-cyan: #06b6d4;
+  --neon-purple: #8b5cf6;
+  --neon-purple-text: #b39bff;
+  --neon-orange: #ff8500;
+  --neon-yellow: #ffff00;
+  --neon-pink: #ff0080;
+
+  /* Equipment types: small accents, always beside the type's name. */
+  --type-audio: #b39bff;
+  --type-video: #b39bff;
+  --type-lighting: #ff8500;
+  --type-rigging: #ff8500;
+  --type-staging: #00ff88;
+  --type-effects: #00ff88;
+
+  /* Status: always with an icon and words. */
+  --success: #4ade80;
+  --warning: #facc15;
+  --destructive: #ff8080;
+  --info: #7cc4ff;
+
+  --duration-fast: 150ms;
+  --duration-base: 300ms;
+  --duration-reveal: 500ms;
+  --duration-spring: 450ms;
+  --duration-breathe: 4000ms;
+
+  /* Jump targets stop below the sticky header. */
+  --header-height: 4rem;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground;
+    @apply border-border outline-ring;
   }
   html {
     @apply font-sans;
+    /* Firefox leaves up to 28px more of a link behind the header when the focus moves up. */
+    scroll-padding-top: calc(var(--header-height) + 2.75rem);
+  }
+  /* The header itself is always in view. With the padding, each Tab in it would scroll the page in Chromium and Safari. */
+  html:has(header:not(main *) :focus) {
+    scroll-padding-top: 0;
+  }
+  body {
+    /*
+     * A long word breaks rather than widening the page. `anywhere`, unlike `break-word`, also lets the flex or
+     * grid box around it get narrower. Not in tables, where it would squeeze the columns.
+     */
+    @apply bg-background text-foreground text-base wrap-anywhere;
+  }
+  table {
+    @apply wrap-break-word;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading max-w-full font-bold text-balance;
+  }
+  h1 {
+    @apply text-6xl font-extrabold;
+  }
+  h2 {
+    @apply text-4xl;
+  }
+  h3 {
+    @apply text-2xl;
+  }
+  :focus-visible {
+    /* Firefox has a colour of its own from Tailwind, the text's, which is black on black beside a bright button. */
+    outline-color: var(--ring);
+    outline-width: 2px;
+    outline-style: solid;
+    outline-offset: 2px;
+  }
+  ::selection {
+    @apply bg-primary text-primary-foreground;
+  }
+}
+
+/*
+ * The haze: purple on the left, green top right, cyan below. Painted once for each page, on a layer over
+ * its whole height. Only the hero of the home page paints it once more, as in the original; its brightest
+ * spot is measured there (e2e/home.spec.ts), because twice at full strength is too bright for quiet text.
+ */
+@utility haze {
+  background-image:
+    radial-gradient(
+      circle at 20% 50%,
+      color-mix(in srgb, var(--neon-purple) 10%, transparent),
+      transparent 50%
+    ),
+    radial-gradient(
+      circle at 80% 20%,
+      color-mix(in srgb, var(--neon-green) 10%, transparent),
+      transparent 50%
+    ),
+    radial-gradient(circle at 40% 80%, color-mix(in srgb, var(--neon-cyan) 10%, transparent), transparent 50%);
+
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+
+/* The three gradients, one for each tone (lib/design/tones.ts). Text on them is primary-foreground. */
+@utility gradient-neon {
+  background-image: linear-gradient(135deg, var(--neon-green), var(--neon-cyan));
+
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+@utility gradient-audio {
+  background-image: linear-gradient(135deg, var(--neon-purple), var(--neon-cyan));
+
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+@utility gradient-lighting {
+  background-image: linear-gradient(135deg, var(--neon-orange), var(--neon-yellow));
+
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+
+/* Shows the element's gradient through its letters. Only for large text: 24 pixels, or bold from 18.66. */
+@utility gradient-text {
+  /* Tight lines end above the foot of a "g", where the gradient would stop. This takes up no room. */
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+
+  &::selection {
+    -webkit-text-fill-color: var(--primary-foreground);
+  }
+
+  @media (forced-colors: active) {
+    -webkit-text-fill-color: CanvasText;
+  }
+}
+
+@utility heading-gradient {
+  @apply gradient-neon gradient-text;
+}
+
+/*
+ * A card that leads somewhere: when it is pointed at, or it or anything inside it has keyboard focus, it
+ * grows and glows in the colour of its edge. `--edge` sets that colour and `--grow` the size. It brings
+ * its own border; overflow-hidden would cut the glow off.
+ */
+@utility card-glow {
+  position: relative;
+  isolation: isolate;
+  border: 2px solid color-mix(in srgb, var(--edge, var(--neon-green)) 30%, transparent);
+  background-color: var(--card);
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color var(--duration-base) var(--ease-out),
+    scale var(--duration-base) var(--ease-out);
+
+  /* The glow is a layer of its own, so that only its opacity changes. */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    box-shadow: 0 0 20px var(--edge, var(--neon-green));
+    opacity: 0;
+    transition: opacity var(--duration-base) var(--ease-out);
+  }
+
+  /* Only where a pointer can hover: a tap would leave the card lit. */
+  @media (hover: hover) {
+    &:hover {
+      border-color: color-mix(in srgb, var(--edge, var(--neon-green)) 60%, transparent);
+      @media (prefers-reduced-motion: no-preference) {
+        scale: var(--grow, 1.02);
+      }
+      &::before {
+        opacity: 1;
+      }
+    }
+  }
+  &:is(:focus-visible, :has(:focus-visible)) {
+    border-color: color-mix(in srgb, var(--edge, var(--neon-green)) 60%, transparent);
+    @media (prefers-reduced-motion: no-preference) {
+      scale: var(--grow, 1.02);
+    }
+    &::before {
+      opacity: 1;
+    }
+  }
+
+  @media (forced-colors: active) {
+    &::before {
+      content: none;
+    }
+  }
+}
+
+/*
+ * The same light for gradient tiles and buttons, which grow more. On an element with a border, pull the
+ * glow out over it with before:-inset-px.
+ */
+@utility tile-glow {
+  position: relative;
+  isolation: isolate;
+  transition:
+    color var(--duration-base) var(--ease-out),
+    background-color var(--duration-base) var(--ease-out),
+    border-color var(--duration-base) var(--ease-out),
+    scale var(--duration-base) var(--ease-out);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    box-shadow: 0 0 20px var(--edge, var(--neon-green));
+    opacity: 0;
+    transition: opacity var(--duration-base) var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      @media (prefers-reduced-motion: no-preference) {
+        scale: 1.05;
+      }
+      &::before {
+        opacity: 1;
+      }
+    }
+  }
+  &:focus-visible {
+    @media (prefers-reduced-motion: no-preference) {
+      scale: 1.05;
+    }
+    &::before {
+      opacity: 1;
+    }
+  }
+
+  @media (forced-colors: active) {
+    &::before {
+      content: none;
+    }
+  }
+}
+
+/* A panel with a trace of --edge, on card and never on the bare haze, where quiet text would be too faint. */
+@utility tint-panel {
+  border: 2px solid color-mix(in srgb, var(--edge, var(--neon-green)) 30%, transparent);
+  background-color: var(--card);
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--edge, var(--neon-green)) 10%, transparent),
+    transparent
+  );
+
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+
+/*
+ * Beside tint-panel, for a tile that leads nowhere: its edge brightens when it is pointed at, as in the old
+ * site, and it does not grow or glow as a link does.
+ */
+@utility edge-light {
+  transition: border-color var(--duration-base) var(--ease-out);
+
+  @media (hover: hover) {
+    &:hover {
+      border-color: color-mix(in srgb, var(--edge, var(--neon-green)) 60%, transparent);
+    }
+  }
+}
+
+/* A line of light between sections. A border, because forced colours would paint over a background. */
+@utility divider-glow {
+  height: 0;
+  border-top: 1px solid color-mix(in srgb, var(--neon-green) 20%, transparent);
+}
+
+/*
+ * The home title. With its halo it is three layers of the same words: title-breath at the back, then
+ * title-shade, then the real text. The two copies are aria-hidden and select-none.
+ */
+@utility hero-title {
+  font-size: clamp(3rem, 1.25rem + 7.2vw, 7rem);
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+
+  /* A wide but low window, such as a small laptop: the first screen still shows what is below. */
+  @media (width > 64rem) and (height < 51rem) {
+    font-size: 6rem;
+  }
+}
+
+/*
+ * Centred words jump when only a part of them has arrived, so they get nearly their full height at once, never more.
+ * The numbers are the measured height of today's words less a few pixels; 14.4vw is two lines of the title at 7.2vw.
+ * Lower them when a line goes or the name gets shorter: e2e/arrival.spec.ts then fails.
+ */
+@utility hero-words {
+  min-height: 44rem;
+
+  @media (width >= 40rem) {
+    min-height: 38rem;
+  }
+  /* From here it grows with the title. */
+  @media (width >= 48rem) {
+    min-height: min(26.5rem + 14.4vw, 38.5rem);
+  }
+  @media (width > 64rem) and (height < 51rem) {
+    min-height: 36.25rem;
+  }
+}
+
+/*
+ * On <main>. A short page is stretched so that the footer ends at the foot of the window, and would jump with each
+ * part of the footer that arrives. So until its last line is here, main gets the height it will end with, from about
+ * the height of the footer: its blocks stand in 1, 2 or 4 columns. The finished page does not use this.
+ * The numbers fit a menu with 0, 1, 4 or 5 sections; with 2 or 3 the height comes out up to 11rem too high. To renew
+ * them, measure the finished footer in each number of columns and run e2e/arrival.spec.ts.
+ */
+@utility footer-stays {
+  body:not(:has(#footer-end)) > & {
+    --footer-height: calc(17.5rem * var(--footer-blocks) - 11.4rem);
+    flex: none;
+    min-height: calc(100svh - var(--header-height) - var(--footer-height));
+
+    @media (width >= 48rem) {
+      --footer-height: calc(17.25rem * round(up, var(--footer-blocks) / 2, 1) - 2.1rem);
+    }
+    @media (width >= 64rem) {
+      --footer-height: calc(18.5rem * round(up, var(--footer-blocks) / 4, 1) + 6.1rem);
+    }
+  }
+}
+
+/* The halo. Only its opacity changes: an animated filter would repaint the letters in every frame. */
+@utility title-breath {
+  filter: drop-shadow(0 0 20px color-mix(in srgb, var(--neon-green) 70%, transparent));
+  opacity: 0.7;
+
+  [data-effects='playing'] & {
+    /* Starts half a breath in, at the strength it has while still, so it does not jump. */
+    animation: breathe var(--duration-breathe) ease-in-out calc(var(--duration-breathe) / -2) infinite
+      alternate;
+  }
+
+  @media (forced-colors: active) {
+    display: none;
+  }
+}
+
+@keyframes breathe {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/*
+ * Darkens the halo close to the letters of the gradient line, or its cyan end would melt into it: at most
+ * 20% green is left up to 2 pixels outside a letter (13% at 1440 pixels wide, 18% at 390). White letters
+ * are readable on the full halo and need no copy here.
+ */
+@utility title-shade {
+  color: var(--background);
+  text-shadow:
+    0 0 0.2em var(--background),
+    0 0 0.2em var(--background),
+    0 0 6px var(--background);
+
+  @media (forced-colors: active) {
+    display: none;
+  }
+}
+
+/* The scroll cue. */
+@utility cue {
+  [data-effects='playing'] & {
+    animation: cue 1.5s ease-in-out infinite;
+  }
+}
+
+@keyframes cue {
+  50% {
+    transform: translateY(10px);
+  }
+}
+
+/*
+ * The parts of the hero arrive one after the other, each after its --delay. A part that holds the main
+ * heading only moves: the title is never see-through.
+ */
+@utility arrive {
+  animation: arrive 600ms var(--ease-out) min(var(--delay, 0ms), 400ms) backwards;
+
+  &:is(h1, :has(h1)) {
+    animation-name: arrive-title;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem);
+  }
+}
+
+@keyframes arrive-title {
+  from {
+    transform: translateY(1.25rem);
+  }
+}
+
+/* Dots where the moving sparkle cannot be: without scripts or WebGL2, and under reduced motion. */
+@utility still-sparkles {
+  --dot: var(--neon-green) 1px, transparent 1.5px;
+  background-image:
+    radial-gradient(circle at 4% 18%, var(--dot)), radial-gradient(circle at 9% 71%, var(--dot)),
+    radial-gradient(circle at 14% 40%, var(--dot)), radial-gradient(circle at 19% 88%, var(--dot)),
+    radial-gradient(circle at 23% 9%, var(--dot)), radial-gradient(circle at 28% 57%, var(--dot)),
+    radial-gradient(circle at 33% 30%, var(--dot)), radial-gradient(circle at 38% 79%, var(--dot)),
+    radial-gradient(circle at 44% 14%, var(--dot)), radial-gradient(circle at 49% 93%, var(--dot)),
+    radial-gradient(circle at 55% 6%, var(--dot)), radial-gradient(circle at 60% 84%, var(--dot)),
+    radial-gradient(circle at 66% 26%, var(--dot)), radial-gradient(circle at 71% 62%, var(--dot)),
+    radial-gradient(circle at 77% 12%, var(--dot)), radial-gradient(circle at 82% 91%, var(--dot)),
+    radial-gradient(circle at 86% 44%, var(--dot)), radial-gradient(circle at 91% 73%, var(--dot)),
+    radial-gradient(circle at 96% 21%, var(--dot)), radial-gradient(circle at 97% 55%, var(--dot));
+
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+
+/*
+ * The site header: clear over the top of a page, solid as soon as the page moves. The background is
+ * switched in one step by the scroll position, so no script watches the scrolling, and that also holds
+ * for reduced motion (hence !important, which wins over the rule at the end of this file). The blur and
+ * the line below only fade. Always solid where the browser has no scroll timelines.
+ */
+@utility header-surface {
+  background-color: color-mix(in srgb, var(--background) 80%, transparent);
+
+  @supports (animation-timeline: scroll()) {
+    background-color: transparent;
+    animation: header-solid 1ms steps(1, jump-end) both !important;
+    animation-timeline: scroll(root) !important;
+    animation-range: 0px 1px !important;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      border-bottom: 1px solid color-mix(in srgb, var(--neon-green) 20%, transparent);
+      backdrop-filter: blur(12px);
+      animation: header-fade 1ms linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px 4rem;
+      opacity: 0;
+
+      /* With less motion the line and the blur are there at once, as the background above. */
+      @media (prefers-reduced-motion: reduce) {
+        animation: header-fade 1ms steps(1, jump-end) both !important;
+        animation-timeline: scroll(root) !important;
+        animation-range: 0px 1px !important;
+      }
+    }
+  }
+}
+
+@keyframes header-solid {
+  from {
+    background-color: transparent;
+  }
+  to {
+    background-color: color-mix(in srgb, var(--background) 80%, transparent);
+  }
+}
+
+@keyframes header-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/*
+ * The name of the column in front of a value, where a table is shown as a list. Screen readers get it from
+ * the column header, so the second line gives it no words for them; older browsers keep the first.
+ * Add no before: classes to it: they would set the content again, to nothing.
+ */
+@utility column-name {
+  &::before {
+    @apply text-muted-foreground text-sm font-medium wrap-anywhere;
+    content: attr(data-label);
+    content: attr(data-label) / '';
+  }
+}
+
+/*
+ * A list whose items rise one after the other the first time it is seen. <Reveal> marks it `waiting` while
+ * it is still below the screen, and then `shown` for good. Unmarked, as the server sends it, in print and
+ * under reduced motion nothing is hidden.
+ */
+@utility reveal {
+  /* The first items by their place; the rest arrive with the sixth. */
+  & > * {
+    --i: 5;
+  }
+  & > :nth-child(1) {
+    --i: 0;
+  }
+  & > :nth-child(2) {
+    --i: 1;
+  }
+  & > :nth-child(3) {
+    --i: 2;
+  }
+  & > :nth-child(4) {
+    --i: 3;
+  }
+  & > :nth-child(5) {
+    --i: 4;
+  }
+
+  @media screen and (prefers-reduced-motion: no-preference) {
+    &[data-reveal='waiting'] > * {
+      opacity: 0;
+      transform: translateY(1.5rem);
+    }
+    &[data-reveal='shown'] > * {
+      animation: reveal var(--duration-reveal) var(--ease-out) calc(min(var(--i), 5) * 80ms) backwards;
+    }
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }
