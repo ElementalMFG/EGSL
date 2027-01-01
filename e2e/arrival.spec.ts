@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { visit } from './support/visit'
 
 // Nothing jumps while a page arrives in pieces, as it does on a slow network (SC-005). The speed test
 // meets such a moment only by chance. playwright.config.ts runs this file in Chromium only, and no other
@@ -138,6 +139,33 @@ for (const size of SIZES) {
     })
   }
 }
+
+// The height the words get in advance (`hero-words`) is a number in app/globals.css. Were it more than they
+// need, they would stand above the middle. One size for each number, and the sizes around them.
+test('the height kept for the words of the home page is never more than they need', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await visit(page, '/')
+  await page.evaluate(() => document.fonts.ready)
+  for (const [width, height] of [
+    [360, 640],
+    [412, 839],
+    [700, 1000],
+    [1024, 768],
+    [1280, 720],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    const { kept, needed } = await page.locator('.hero-words').evaluate((words: HTMLElement) => {
+      const tall = () => words.getBoundingClientRect().height
+      const kept = tall()
+      words.style.minHeight = '0'
+      const needed = tall()
+      words.style.minHeight = ''
+      return { kept, needed }
+    })
+    expect.soft(kept, `the height of the words at ${width} x ${height}`).toBe(needed)
+  }
+})
 
 /** Where the HTML is cut: of all places in and just before the footer, those that moved the most. */
 const FOOTER_CUTS = {
