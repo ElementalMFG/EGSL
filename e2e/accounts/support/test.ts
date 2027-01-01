@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto'
 import { test as base, type BrowserContextOptions, type Page } from '@playwright/test'
 import { deletePeople } from './people.ts'
 
-/** Limits count per visitor, and a visitor is an address. These lead nowhere (RFC 2544). */
+/** Limits count per visitor, and a visitor is an address. All of them lie in TEST_NETWORK (stack.ts). */
 export const newAddress = () => `198.${randomInt(18, 20)}.${randomInt(256)}.${randomInt(1, 255)}`
 
 type Visitor = BrowserContextOptions & {

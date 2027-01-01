@@ -34,9 +34,9 @@ export const STEP = {
 export const PHONE = { width: 390, height: 844 }
 export const DESKTOP = { width: 1280, height: 800 }
 
-const main = (page: Page) => page.getByRole('main')
+export const main = (page: Page) => page.getByRole('main')
 export const field = (place: Page | Locator, label: string) => place.getByLabel(label, { exact: true })
-const press = (place: Page | Locator, name: string) =>
+export const press = (place: Page | Locator, name: string) =>
   place.getByRole('button', { name, exact: true }).click()
 export const heading = (page: Page) => page.getByRole('heading', { level: 1 })
 

@@ -35,6 +35,21 @@ export async function lastMail(to: string, kind?: string): Promise<Mail> {
   return messageSchema.parse(await read(`/api/v1/message/${id}`))
 }
 
+/** The eight digits, which stand in two groups of four. */
+export function codeIn({ text }: Mail): string {
+  const [, first, second] = /^\s*(\d{4})\s*(\d{4})\s*$/m.exec(text) ?? []
+  // Without the text: it holds the code.
+  if (!first || !second) throw new Error('The email holds no code of eight digits')
+  return first + second
+}
+
+/** The address behind the button. */
+export function linkIn({ html }: Mail): string {
+  const href = /href="([^"]*\/auth\/confirm[^"]*)"/.exec(html)?.[1]?.replaceAll('&amp;', '&')
+  if (!href) throw new Error('The email holds no link to sign in')
+  return href
+}
+
 /** Runs every job that is due, as the clock does every five minutes. */
 export async function runJobs(): Promise<void> {
   const response = await fetch(new URL('/api/jobs/tick', SITE_URL), {

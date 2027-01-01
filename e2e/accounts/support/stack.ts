@@ -6,6 +6,8 @@ import { z } from 'zod'
 export const PROVIDER_PORT = 3198
 export const SITE_PORT = 3110
 export const SITE_URL = `http://localhost:${SITE_PORT}`
+/** Every visitor of the flows comes from here. The addresses lead nowhere (RFC 2544). */
+export const TEST_NETWORK = '198.18.0.0/15'
 /** What the clock sends to the site of the flows. */
 export const JOBS_SECRET = 'accounts-jobs-'.repeat(3)
 

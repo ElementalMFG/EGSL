@@ -3,13 +3,33 @@ import { createClient, type Session, type SupabaseClient } from '@supabase/supab
 import type { Database } from '../../../types/database.ts'
 import { type App, codeApp } from './apps.ts'
 import { idList, sql } from './database.ts'
-import { localStack } from './stack.ts'
+import { localStack, TEST_NETWORK } from './stack.ts'
 import { totp } from './totp.ts'
 
 export type Person = { id: string; email: string; password: string }
 
-/** An address nobody else in the run has: the limits of sign-in count per address. */
-export const newEmail = () => `person-${randomUUID()}@example.test`
+const given = new Set<string>()
+/**
+ * An address nobody else in the run has: the limits of sign-in count per address. Whoever gets an account with it,
+ * also by our pages, is deleted after the test.
+ */
+export const newEmail = () => {
+  const email = `person-${randomUUID()}@example.test`
+  given.add(email)
+  return email
+}
+
+const idsOfGiven = () =>
+  `select id from auth.users where email in (${Array.from(given, (email) => `'${email}'`).join(', ')})`
+
+/**
+ * Takes the emails of the running test off the count of the day, which the whole site shares: strangers may ask for
+ * 85, and the flows ask for more. Visitors of the flows are recognised by their network (support/test.ts).
+ */
+export async function forgetEmails(): Promise<void> {
+  await sql(`delete from public.sign_in_events where kind = 'email_request' and ip << '${TEST_NETWORK}'`)
+  if (given.size > 0) await sql(`delete from public.email_log where user_id in (${idsOfGiven()})`)
+}
 
 /** A client of its own each time, because a client keeps the session it signs in with. */
 function client(key: string): SupabaseClient<Database> {
@@ -34,6 +54,9 @@ export const deleteLater = (id: string) => void made.add(id)
  * do not count towards the allowance of the day.
  */
 export async function deletePeople(): Promise<void> {
+  await forgetEmails()
+  if (given.size > 0) for (const id of await sql(idsOfGiven())) made.add(id)
+  given.clear()
   if (made.size === 0) return
   const server = asServer()
   for (const id of made) {
