@@ -25,7 +25,7 @@
 - [ ] T010 Write the migration for `admin_setup`, `admin_apps`, `admin_sessions`, the new `is_admin()`, `my_access()`, `grant_admin()` and the other admin functions of data-model.md in `supabase/migrations/` (data-model.md admin_setup.code_hash, admin_setup.expires_at, admin_setup.tries, admin_setup.accepted_session_id, admin_apps.last_step, admin_sessions.factor_id, admin_sessions.fresh_code_at, admin_apps.factor_id, admin_apps.name, admin_sessions.session_id, admin_sessions.started_at, admin_sessions.last_used_at; research R3)
 - [ ] T011 [P] Write failing pgTAP tests in `supabase/tests/database/100_jobs.test.sql`: one key makes one job, due rows only, pauses of research R10, `failed` after the last, a stuck job comes back after its lock, admins read and nobody writes (FR-024)
 - [ ] T012 Write the migration for `jobs`, `email_log`, `enqueue_job()`, `claim_jobs()` and `finish_job()` in `supabase/migrations/` (data-model.md jobs.kind, jobs.key, jobs.payload, jobs.state, jobs.locked_until, email_log.result)
-- [ ] T013 Write failing tests with real parallel connections in `tests/db/parallel.test.ts` (own script `test:db:parallel`, part of `test:db`): 20 wrong tries at once count as 20, two people confirming one address at once get one row between them, two admins removing each other leave one, two job runners never take the same job (SC-004, SC-006); then make them pass in the migrations of this feature
+- [ ] T013 Write failing tests with real parallel connections in `tests/db/parallel.test.ts` (own script `test:db:parallel`, part of `test:db`): 20 wrong tries at once count as 20, two people confirming one address at once get one row between them, two admins removing each other leave one, two job runners never take the same job, parallel emails are counted 1 to N (SC-004, SC-006); then make them pass in the migrations of this feature
 
 ### The server module
 
@@ -37,7 +37,7 @@
 - [ ] T019 Implement `lib/auth/service.ts`, `lib/auth/access.ts` and `proxy.ts` (research R4, R5), the lint rule in `eslint.config.mjs`, and remove `lib/supabase/client.ts` with its test
 - [ ] T020 [P] Write failing Vitest tests in `tests/email/`: every email of FR-023 in HTML and text has the site's look, the details from the settings or nothing, no text typed by a stranger and no advertising; both ways out; the count and both limits of research R11
 - [ ] T021 Add `react-email`, write `emails/` and `lib/email/send.ts` (research R2, R11)
-- [ ] T022 [P] Write failing Vitest tests in `tests/jobs/run.test.ts` and `tick.test.ts`: 100 jobs of which every third fails at first all end and nothing goes out twice; the route refuses a missing or wrong secret (SC-006, FR-024)
+- [ ] T022 [P] Write failing Vitest tests in `tests/jobs/run.test.ts` and `tick.test.ts`: 100 jobs of which every third fails at first all end and nothing goes out twice; small batches stay well under the ten-minute lock; a job somebody waits for is claimed by its id; no address in errors; the route refuses a missing or wrong secret (SC-006, FR-024)
 - [ ] T023 Implement `lib/jobs/run.ts`, `lib/jobs/kinds.ts`, `app/api/jobs/tick/route.ts` and `scripts/jobs-tick.ts` (research R10)
 
 ## Phase 3: User Stories 1 and 5 - The operator gets in safely, and back in (P1)

@@ -45,15 +45,16 @@ The person reads own rows with `ok`, `wrong` and `paused`; admins read all. Only
 
 ### `jobs`
 
-| Field                                                | Type         | Rule                                                                                                                                                                            |
-| ---------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                                                 | bigint, key  |                                                                                                                                                                                 |
-| `kind`                                               | text         | known kinds only, checked in the code                                                                                                                                           |
-| `key`                                                | text, unique | the same event never makes two jobs                                                                                                                                             |
-| `payload`                                            | jsonb        | ids; no code and no text typed by a stranger. One field, `address`, is allowed for an email to an address that is gone afterwards; it is cleared when the job is done or failed |
-| `state`                                              | text         | `waiting`, `running`, `done`, `failed`                                                                                                                                          |
-| `tries`, `next_try_at`, `locked_until`, `last_error` |              | error text without personal data                                                                                                                                                |
-| `created_at`, `done_at`                              | timestamptz  | `done` rows are deleted after 90 days                                                                                                                                           |
+| Field                                                | Type                 | Rule                                                                                                                                                                            |
+| ---------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                                 | bigint, key          |                                                                                                                                                                                 |
+| `kind`                                               | text                 | known kinds only, checked in the code                                                                                                                                           |
+| `key`                                                | text, unique, no `@` | names the event, not the person: the same event never makes two jobs, also after it is done                                                                                     |
+| `payload`                                            | jsonb                | ids; no code and no text typed by a stranger. One field, `address`, is allowed for an email to an address that is gone afterwards; it is cleared when the job is done or failed |
+| `state`                                              | text                 | `waiting`, `running`, `done`, `failed`                                                                                                                                          |
+| `tries`, `next_try_at`, `locked_until`, `last_error` |                      | error text without personal data                                                                                                                                                |
+| `address_removed`                                    | boolean              | such a job cannot be tried again                                                                                                                                                |
+| `created_at`, `done_at`                              | timestamptz          | `done` rows are deleted after 90 days                                                                                                                                           |
 
 Admins read; only functions write.
 

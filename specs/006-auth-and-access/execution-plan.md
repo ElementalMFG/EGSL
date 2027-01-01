@@ -84,7 +84,7 @@
 
 **Files:** create `supabase/migrations/*_jobs.sql`, `supabase/tests/database/100_jobs.test.sql`; modify `types/database.ts`
 
-**Interfaces, produces** (service role only): `enqueue_job(p_kind text, p_key text, p_payload jsonb, p_at timestamptz default now()) returns bigint` (null when the key exists; also callable from other functions), `claim_jobs(p_limit int) returns setof jobs`, `finish_job(p_id bigint, p_error text) returns text` (new state), `log_email(p_kind text, p_user_id uuid, p_result text, p_provider_id text) returns int` (sent today).
+**Interfaces, produces** (service role only): `enqueue_job(p_kind text, p_key text, p_payload jsonb, p_at timestamptz default now()) returns bigint` (null when the key exists; also callable from other functions), `claim_jobs(p_limit int, p_id bigint default null) returns setof jobs` (with an id: only that job, for work somebody waits for), `finish_job(p_id bigint, p_try int, p_error text) returns text` (new state; changes nothing when another try has taken over), `retry_job(p_id bigint)` (admins), `log_email(p_kind text, p_user_id uuid, p_result text, p_provider_id text) returns int` (sent today).
 
 - [ ] Failing pgTAP test, migration, types, `npm run test:db`, commit.
 
