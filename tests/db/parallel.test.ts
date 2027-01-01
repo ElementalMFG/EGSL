@@ -432,6 +432,10 @@ describe('one order of locks', () => {
       const sql = `select public.change_customer_email('${id}', '${id}', 'before@${DOMAIN}')`
       return { id, sql, answer: '' }
     },
+    sign_out_everywhere: async () => {
+      const { id } = await makeAdmin()
+      return { id, sql: `select public.sign_out_everywhere('${id}')`, answer: '' }
+    },
     reset_admin_apps: async () => {
       const { id } = await makeAdmin()
       return { id, sql: `select public.reset_admin_apps('${id}')`, answer: /^[A-Z0-9]{12}$/ }
@@ -511,6 +515,7 @@ describe('one order of locks', () => {
 
   it.each([
     'change_customer_email',
+    'sign_out_everywhere',
     'reset_admin_apps',
     'revoke_admin',
     'accept_setup_code',
@@ -644,6 +649,7 @@ describe('one order of locks', () => {
     const statements: Record<string, () => string | Promise<string>> = {
       change_customer_email: () =>
         `select public.change_customer_email('${id}', '${id}', 'before@${DOMAIN}')`,
+      sign_out_everywhere: () => `select public.sign_out_everywhere('${id}')`,
       reset_admin_apps: () => `select public.reset_admin_apps('${id}')`,
       revoke_admin: () => `select public.revoke_admin('${id}')`,
       accept_setup_code: () => `select public.accept_setup_code('${id}', '${any}', 'WRONG')`,
