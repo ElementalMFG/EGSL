@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { codeApp, wrongCode } from './support/apps.ts'
 import { bringSession, sessionIn } from './support/browser.ts'
 import { idList, sql } from './support/database.ts'
@@ -33,6 +33,7 @@ import {
 import {
   type Admin,
   asServer,
+  grantAdmin,
   makeAdmin,
   makePerson,
   newEmail,
@@ -265,6 +266,115 @@ test.describe('scenario 4: the Team page', () => {
     await expect(page.getByText(SAYS.lastAdmin)).toBeVisible()
     const refused = await asServer().rpc('revoke_admin', { p_user: admin.id })
     expect(refused.error?.code).toBe('55000')
+  })
+
+  /** The set-up code below this title, which is the only one on the page, hidden parts counted. */
+  async function onlyCode(page: Page, title: string) {
+    await expect(main(page).getByText(title)).toBeVisible()
+    await expect(main(page).getByText('valid for one hour')).toHaveCount(1)
+    return shownSetupCode(page)
+  }
+  const resetApps = async (page: Page, person: Person, code: string) => {
+    await opener(rowOf(page, person), 'Reset code apps').click()
+    await confirmChange(changeForm(page, 'Reset code apps'), code, 'Reset')
+    return onlyCode(page, `The code apps of ${person.email} are reset.`)
+  }
+
+  for (const scripts of [true, false]) {
+    test(`resets a person again and again, each time with a new code that works, with scripts ${scripts ? 'on' : 'off'}`, async ({
+      newVisitor,
+    }) => {
+      const page = await newVisitor({ javaScriptEnabled: scripts })
+      const admin = await atWork(page)
+      const person = await makeAdmin()
+      await page.goto('/admin/team')
+      const form = changeForm(page, 'Reset code apps')
+      const hide = async () => {
+        await page.getByRole('link', { name: 'Done, hide the code', exact: true }).click()
+        await expectAt(page, '/admin/team')
+        await expect(page.getByText('valid for one hour')).toHaveCount(0)
+      }
+      const codes = [await resetApps(page, person, await admin.apps[0].code())]
+      await hide()
+      codes.push(await resetApps(page, person, await admin.apps[1].code()))
+      await hide()
+      if (scripts) {
+        // "Back" leads to the question, not to its old answer.
+        await page.goBack()
+        await expect(field(form, 'App code')).toHaveValue('')
+        expect(setupCodeIn((await page.locator('body').textContent()) ?? '')).toBeFalsy()
+        await confirmChange(form, await admin.apps[0].code(), 'Reset')
+        codes.push(await onlyCode(page, `The code apps of ${person.email} are reset.`))
+        // So does a press while the last answer still stands there.
+        codes.push(await resetApps(page, person, await admin.apps[1].code()))
+      }
+      expect(new Set(codes).size).toBe(codes.length)
+
+      const own = await newVisitor()
+      await own.goto('/login')
+      await givePassword(own, person)
+      for (const old of codes.slice(0, -1)) {
+        await giveSetupCode(own, old)
+        await expectFault(field(main(own), 'Set-up code'), SAYS.wrongCode)
+      }
+      await giveSetupCode(own, codes.at(-1) ?? '')
+      await expect(heading(own)).toHaveText(STEP.firstApp)
+    })
+  }
+
+  test('shows only the newest set-up code, wherever it was asked for', async ({ page }) => {
+    const admin = await atWork(page)
+    const person = await makePerson()
+    const added = `${person.email} is added.`
+    await addAdmin(page, person.email, await admin.apps[0].code())
+    const first = await onlyCode(page, added)
+    // Where a screen reader goes on reading. The button that was pressed may be gone.
+    const focused = page.locator(':focus')
+    await expect(focused).toContainText(added)
+    const second = await resetApps(page, person, await admin.apps[1].code())
+    await expect(page.getByText(added)).toHaveCount(0)
+    await expect(focused).toContainText(`The code apps of ${person.email} are reset.`)
+    // Adding somebody whose set-up is open gives a new code as well.
+    await addAdmin(page, person.email, await admin.apps[0].code())
+    const third = await onlyCode(page, added)
+    await expect(focused).toContainText(added)
+    expect(new Set([first, second, third]).size).toBe(3)
+    await opener(rowOf(page, person), 'Remove').click()
+    await confirmChange(changeForm(page, 'Remove admin'), await admin.apps[1].code(), 'Remove')
+    await expect(page.getByText(`${person.email} is removed.`)).toBeVisible()
+    await expect(page.getByText('valid for one hour')).toHaveCount(0)
+  })
+
+  test('shows the fault of one question at no other', async ({ page }) => {
+    const admin = await atWork(page)
+    const people = await Promise.all([makePerson(), makePerson()])
+    for (const person of people) await grantAdmin(person)
+    await page.goto('/admin/team')
+    const expectNoFault = async (form: Locator) => {
+      await expect(field(form, 'App code')).toBeVisible()
+      await expect(field(form, 'App code')).not.toHaveAttribute('aria-invalid')
+      await expect(page.getByText(SAYS.wrongCode)).toHaveCount(0)
+    }
+    const cancel = (form: Locator) => form.getByRole('link', { name: 'Cancel', exact: true }).click()
+
+    await opener(rowOf(page, people[0]), 'Remove').click()
+    const removal = changeForm(page, 'Remove admin')
+    await confirmChange(removal, wrongCode(...admin.apps), 'Remove')
+    await expectFault(field(removal, 'App code'), SAYS.wrongCode)
+    await cancel(removal)
+    await expect(removal).toHaveCount(0)
+    await opener(rowOf(page, people[1]), 'Reset code apps').click()
+    await expectNoFault(changeForm(page, 'Reset code apps'))
+
+    const apps = appList(page).getByRole('listitem')
+    const own = changeForm(page, 'Remove code app')
+    await opener(apps.nth(0), 'Remove').click()
+    await confirmChange(own, wrongCode(...admin.apps), 'Remove')
+    await expectFault(field(own, 'App code'), SAYS.wrongCode)
+    await cancel(own)
+    await expect(own).toHaveCount(0)
+    await opener(apps.nth(1), 'Remove').click()
+    await expectNoFault(own)
   })
 
   test('works with scripts off', async ({ newVisitor }) => {

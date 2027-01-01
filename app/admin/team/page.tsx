@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { Metadata } from 'next'
 import { AddAdminForm, Admins, type AdminRow } from '@/components/admin/admins'
 import { CodeApps } from '@/components/admin/code-apps'
+import { NewestChange } from '@/components/admin/newest-change'
 import { AddAppForm } from '@/components/auth/add-app-form'
 import { NewEachVisit } from '@/components/auth/new-each-visit'
 import { Notice } from '@/components/blocks/notice'
@@ -201,58 +202,61 @@ export default async function TeamPage({ searchParams }: PageProps<'/admin/team'
   return (
     <AdminPage title="Team">
       <NewEachVisit>
-        {apps.length === 1 && <Notice kind="warning" title={SAYS.oneApp} />}
-        <Admins rows={admins} asked={asked} />
-        <div className="grid items-start gap-8 xl:grid-cols-2">
-          <Panel
-            id="add-admin"
-            title="Add an admin"
-            lead="They need an account with a confirmed email address first. You then get a set-up code to tell them."
-          >
-            <AddAdminForm titleId="add-admin" />
-          </Panel>
-          <Panel
-            id="own-apps"
-            title="Your code apps"
-            lead="Keep two, on two devices. If you lose one, the other still lets you in."
-          >
-            <CodeApps titleId="own-apps" apps={apps} asked={one(params.app)} />
-            <h3 id="add-app" className="text-xl">
-              Add a code app
-            </h3>
-            <AddAppForm aria-labelledby="add-app" />
-          </Panel>
-        </div>
-        {events.length > 0 ? (
-          <div className="flex flex-col gap-3">
-            <EventTable caption={EVENTS_TITLE} events={events.slice(0, NEWEST)} />
-            {events.length > NEWEST && (
-              <details className="group flex flex-col">
-                <summary
-                  className={buttonVariants({
-                    variant: 'outline',
-                    className: 'w-fit cursor-pointer list-none md:h-11 [&::-webkit-details-marker]:hidden',
-                  })}
-                >
-                  <span className="group-open:hidden">Show older</span>
-                  <span className="hidden group-open:inline">Hide older</span>
-                </summary>
-                <EventTable caption="Older ones" events={events.slice(NEWEST)} className="mt-3" />
-              </details>
-            )}
-            <p className="text-muted-foreground max-w-prose">
-              Paused means five wrong tries, and nobody got in that way. If you do not know a new device of
-              yours, set a new password.
-            </p>
+        <NewestChange>
+          {apps.length === 1 && <Notice kind="warning" title={SAYS.oneApp} />}
+          <Admins rows={admins} asked={asked} />
+          <div className="grid items-start gap-8 xl:grid-cols-2">
+            <Panel
+              id="add-admin"
+              title="Add an admin"
+              lead="They need an account with a confirmed email address first. You then get a set-up code to tell them."
+            >
+              <AddAdminForm titleId="add-admin" />
+            </Panel>
+            <Panel
+              id="own-apps"
+              title="Your code apps"
+              lead="Keep two, on two devices. If you lose one, the other still lets you in."
+            >
+              {/* New for each question, so that the fault of one never stands at the next. */}
+              <CodeApps key={one(params.app)} titleId="own-apps" apps={apps} asked={one(params.app)} />
+              <h3 id="add-app" className="text-xl">
+                Add a code app
+              </h3>
+              <AddAppForm aria-labelledby="add-app" />
+            </Panel>
           </div>
-        ) : (
-          <section aria-labelledby="events" className="flex flex-col gap-2">
-            <h2 id="events" className="text-2xl">
-              {EVENTS_TITLE}
-            </h2>
-            <p className="text-muted-foreground">Nothing so far.</p>
-          </section>
-        )}
+          {events.length > 0 ? (
+            <div className="flex flex-col gap-3">
+              <EventTable caption={EVENTS_TITLE} events={events.slice(0, NEWEST)} />
+              {events.length > NEWEST && (
+                <details className="group flex flex-col">
+                  <summary
+                    className={buttonVariants({
+                      variant: 'outline',
+                      className: 'w-fit cursor-pointer list-none md:h-11 [&::-webkit-details-marker]:hidden',
+                    })}
+                  >
+                    <span className="group-open:hidden">Show older</span>
+                    <span className="hidden group-open:inline">Hide older</span>
+                  </summary>
+                  <EventTable caption="Older ones" events={events.slice(NEWEST)} className="mt-3" />
+                </details>
+              )}
+              <p className="text-muted-foreground max-w-prose">
+                Paused means five wrong tries, and nobody got in that way. If you do not know a new device of
+                yours, set a new password.
+              </p>
+            </div>
+          ) : (
+            <section aria-labelledby="events" className="flex flex-col gap-2">
+              <h2 id="events" className="text-2xl">
+                {EVENTS_TITLE}
+              </h2>
+              <p className="text-muted-foreground">Nothing so far.</p>
+            </section>
+          )}
+        </NewestChange>
       </NewEachVisit>
     </AdminPage>
   )
