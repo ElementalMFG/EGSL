@@ -79,6 +79,20 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"email_log": {
+                  Row: {
+                    "at": string,"id": number,"kind": string,"provider_id": string | null,"result": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"id"?: never,"kind": string,"provider_id"?: string | null,"result": string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "at"?: string,"id"?: never,"kind"?: string,"provider_id"?: string | null,"result"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"equipment": {
                   Row: {
                     "booking_mode": string,"category_id": string,"created_at": string,"description": string | null,"id": string,"import_key": string,"name": string,"needs_photo": boolean,"pool_quantity": number | null,"price_cents": number | null,"price_period": string | null,"status": string,"tracking": string,"updated_at": string
@@ -133,6 +147,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"jobs": {
+                  Row: {
+                    "address_removed": boolean,"created_at": string,"done_at": string | null,"id": number,"key": string,"kind": string,"last_error": string | null,"locked_until": string | null,"next_try_at": string,"payload": NonNullable<Json>,"state": string,"tries": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address_removed"?: boolean,"created_at"?: string,"done_at"?: string | null,"id"?: never,"key": string,"kind": string,"last_error"?: string | null,"locked_until"?: string | null,"next_try_at"?: string,"payload": NonNullable<Json>,"state"?: string,"tries"?: number
+                  }
+                  Update: {
+                    "address_removed"?: boolean,"created_at"?: string,"done_at"?: string | null,"id"?: never,"key"?: string,"kind"?: string,"last_error"?: string | null,"locked_until"?: string | null,"next_try_at"?: string,"payload"?: NonNullable<Json>,"state"?: string,"tries"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"kit_items": {
                   Row: {
                     "equipment_id": string,"kit_id": string,"quantity": number
@@ -179,21 +207,60 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "grant_admin":
+            "business_timezone":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"claim_jobs":
+{ Args: { "p_limit": number }; Returns: {
+              "address_removed": boolean,
+"created_at": string,
+"done_at": string | null,
+"id": number,
+"key": string,
+"kind": string,
+"last_error": string | null,
+"locked_until": string | null,
+"next_try_at": string,
+"payload": NonNullable<Json>,
+"state": string,
+"tries": number
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "jobs"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"enqueue_job":
+{ Args: { "p_at"?: string,"p_key": string,"p_kind": string,"p_payload": Json }; Returns: number
+                           },
+"finish_job":
+{ Args: { "p_error": string,"p_id": number }; Returns: string
+                           },
+"grant_admin":
 { Args: { "user_email": string }; Returns: string
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"job_pause":
+{ Args: { "p_tries": number }; Returns: string
                            },
 "launch_readiness":
 { Args: Record<PropertyKey, never>; Returns: {
               "item": string,"reason": string
             }[]
                            },
+"log_email":
+{ Args: { "p_kind": string,"p_provider_id": string,"p_result": string,"p_user_id": string }; Returns: number
+                           },
 "public_settings":
 { Args: Record<PropertyKey, never>; Returns: {
               "key": string,"value": Json
             }[]
+                           },
+"retry_job":
+{ Args: { "p_id": number }; Returns: undefined
                            },
 "session_is_live":
 { Args: Record<PropertyKey, never>; Returns: boolean

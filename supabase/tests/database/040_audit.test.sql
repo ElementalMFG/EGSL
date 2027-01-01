@@ -20,15 +20,17 @@ create temp view public_tables as
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind in ('r', 'p') and not c.relispartition;
 
+-- jobs and email_log are left out on purpose: only functions write them, they change all the time, and
+-- each is a log of its own (006 research R13).
 select is_empty(
   $$ select p.name from public_tables p
-      where p.name <> 'audit_log'
+      where p.name not in ('audit_log', 'jobs', 'email_log')
         and coalesce((select bit_or(t.tgtype::int & 28) from audit_triggers t
                         join pg_trigger g on g.tgrelid = t.tgrelid and g.tgname = t.tgname
                        where t.tgrelid = p.oid and t.tgtype::int & 67 = 1
                          and g.tgenabled in ('O', 'A') and g.tgqual is null
                          and cardinality(g.tgattr::int2[]) = 0), 0) <> 28 $$,
-  'every public table except audit_log audits insert, update and delete'
+  'every public table except audit_log, jobs and email_log audits insert, update and delete'
 );
 
 select set_eq(
