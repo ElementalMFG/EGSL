@@ -37,7 +37,7 @@ Broad evidence, with sources: `.specify/assessments/006-auth-and-access/research
 
 ## R4: One server module talks to the service
 
-- **Decision**: `lib/auth/service.ts` is the only file with the secret key for sign-in. Every form is a Server Action or a plain form post; the browser never calls the service. Session cookies are written by `@supabase/ssr`, `HttpOnly`, `SameSite=Lax`, `Secure` in production. The library's own defaults (400 days, readable by scripts) are overridden in every `setAll`, also in `lib/supabase/server.ts` and `proxy.ts`. "Stay signed in" is a cookie of its own; without it, the session cookies get no end date, at each renewal too. Data is read with the person's own token under RLS.
+- **Decision**: the secret key for sign-in stays inside the sign-in module: only `lib/auth/service-client.ts` makes the client, and only files of `lib/auth/` named in `tests/auth/guards.test.ts` use it (`service.ts`, `admin-apps.ts`, `providers.ts`, `visit.ts`, and `session.ts`, because a renewal names the visitor). Every form is a Server Action or a plain form post; the browser never calls the service. Session cookies are written by `@supabase/ssr`, `HttpOnly`, `SameSite=Lax`, `Secure` in production. The library's own defaults (400 days, readable by scripts) are overridden in every `setAll`, also in `lib/supabase/server.ts` and `proxy.ts`. "Stay signed in" is a cookie of its own; without it, the session cookies get no end date, at each renewal too. Data is read with the person's own token under RLS.
 - `lib/supabase/client.ts` (browser client) is removed: nothing uses it, and `HttpOnly` cookies rule it out.
 - A lint rule lets only the files named in constitution VII import the secret key client.
 
