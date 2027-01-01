@@ -220,6 +220,23 @@ describe('adding an app in the set-up', () => {
   })
 })
 
+describe('an old tab of the set-up, after it was finished in another one', () => {
+  it.each<Record<string, string>>([{}, { next: '/admin/team' }])(
+    'leads on into the admin area, with %o',
+    async (fields) => {
+      access.readAccess.mockResolvedValue({ access: 'admin', person: { id: ME, email: EMAIL } })
+      apps.confirmApp.mockResolvedValue(no('fresh_code_needed'))
+      const to = new Error(`to ${fields.next ?? '/admin'}`)
+      await expect(actions.addSetupApp({}, form({ name: APP.name, ...fields }))).rejects.toThrow(to)
+      const code = form({ step: 'confirm', code: '123456', twoDevices: 'on', ...fields })
+      await expect(actions.addSetupApp({ app: APP }, code)).rejects.toThrow(to)
+      // No app is begun that nobody finishes, and no try is counted.
+      expect(apps.startApp).not.toHaveBeenCalled()
+      expect(apps.confirmApp).not.toHaveBeenCalled()
+    },
+  )
+})
+
 describe('the Team page', () => {
   it('asks who is calling before anything else', async () => {
     access.requireAdmin.mockRejectedValue(new Error('to /login'))
@@ -261,6 +278,42 @@ describe('the Team page', () => {
         email: EMAIL.toUpperCase(),
         faults: { appCode: SAYS.wrongCode },
       })
+      expect(asked.map(([name]) => name)).not.toContain('grant_admin')
+    })
+
+    it.each([
+      ['P0001', 'no auth user with that email', { faults: { email: SAYS.noAccount } }],
+      ['P0001', 'that email address is not confirmed', { faults: { email: SAYS.noAccount } }],
+      [
+        'P0001',
+        'more than one auth user with that email',
+        { faults: { email: 'More than one account has this address, so nobody was added.' } },
+      ],
+      ['P0001', 'secret detail', { problem: SAYS.changeFailed }],
+      ['42501', 'secret detail', { faults: { appCode: SAYS.freshCode } }],
+      ['XX000', 'secret detail', { problem: SAYS.changeFailed }],
+    ])('and says what %s "%s" means after an accepted code', async (code, message, said) => {
+      answers.set('customers', { data: { id: OTHER }, error: null })
+      answers.set('grant_admin', { data: null, error: { code, message } })
+      expect(await send()).toEqual({ email: EMAIL.toUpperCase(), ...said })
+      expect(apps.verifyAppCode).toHaveBeenCalledWith({ code: '123456', purpose: 'change' })
+      // The list on the page may be old.
+      expect(refresh).toHaveBeenCalled()
+    })
+
+    it.each([[[]], [[{ user_id: OTHER, setup_code: null }]]])(
+      'and says so when they have finished meanwhile, so that there is no set-up code: %j',
+      async (data) => {
+        answers.set('customers', { data: { id: OTHER }, error: null })
+        answers.set('grant_admin', { data, error: null })
+        expect(await send()).toEqual({ email: EMAIL.toUpperCase(), faults: { email: SAYS.isAdmin } })
+      },
+    )
+
+    it('and changes nothing while app codes cannot be checked', async () => {
+      answers.set('customers', { data: { id: OTHER }, error: null })
+      apps.verifyAppCode.mockResolvedValue(no('down'))
+      expect(await send()).toEqual({ email: EMAIL.toUpperCase(), problem: SAYS.changeFailed })
       expect(asked.map(([name]) => name)).not.toContain('grant_admin')
     })
 

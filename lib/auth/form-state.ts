@@ -20,6 +20,7 @@ export const SAYS = {
   startAgain: 'That took too long. Please press "Show QR code" and scan the new picture.',
 
   noAccount: 'There is no confirmed account with this address.',
+  manyAccounts: 'More than one account has this address, so nobody was added.',
   isAdmin: 'This person is an admin already.',
   freshCode: 'Please enter a new code from your app.',
   tooSlow: 'That took longer than two minutes. Please start again with a new code.',

@@ -131,6 +131,8 @@ export async function giveAppCode(_: CodeState, form: FormData): Promise<CodeSta
 /** The set-up: a name leads to the picture, and a code from the new app adds it. */
 export async function addSetupApp(state: AddAppState, form: FormData): Promise<AddAppState> {
   const fields = fieldsOf(form)
+  // An old tab, after the set-up was finished in another one.
+  if ((await readAccess()).access === 'admin') return goOn('admin', fields.next)
   const begun = newApp.safeParse(state.app)
   if (fields.step !== 'confirm' || !begun.success) {
     const name = textOf(fields.name)
@@ -185,6 +187,13 @@ function refusedChange(code: string): AdminState {
   return { problem: code === 'P0002' ? SAYS.noAdminAnyMore : SAYS.changeFailed }
 }
 
+/** What grant_admin() says about the address. All of it comes as P0001, told apart by the message alone. */
+const ABOUT_ADDRESS = new Map([
+  ['no auth user with that email', SAYS.noAccount],
+  ['that email address is not confirmed', SAYS.noAccount],
+  ['more than one auth user with that email', SAYS.manyAccounts],
+])
+
 export async function addAdmin(_: AdminState, form: FormData): Promise<AdminState> {
   await requireAdmin()
   const fields = fieldsOf(form)
@@ -207,10 +216,8 @@ export async function addAdmin(_: AdminState, form: FormData): Promise<AdminStat
   const { data, error } = await supabase.rpc('grant_admin', { user_email: address })
   refresh()
   if (error) {
-    return {
-      ...kept,
-      ...(error.code === 'P0001' ? { faults: { email: SAYS.noAccount } } : refusedChange(error.code)),
-    }
+    const fault = error.code === 'P0001' && ABOUT_ADDRESS.get(error.message)
+    return { ...kept, ...(fault ? { faults: { email: fault } } : refusedChange(error.code)) }
   }
   const setupCode = data[0]?.setup_code
   // Somebody else was faster, and they have finished already.

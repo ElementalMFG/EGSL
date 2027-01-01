@@ -14,6 +14,8 @@ const accounts = process.env.ACCOUNTS_BUILD === '1'
 const nextConfig: NextConfig = {
   distDir: accounts ? '.next-accounts' : '.next',
   typescript: { tsconfigPath: accounts ? 'tsconfig.accounts.json' : 'tsconfig.json' },
+  // `next dev` would print what every form sends and keeps: passwords, the keys of code apps, set-up codes.
+  logging: { serverFunctions: false },
   cacheComponents: true,
   partialPrefetching: true,
   // proxy.ts marks what a customer asks for below /admin. A rewrite of its own would name itself in a header
