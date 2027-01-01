@@ -86,10 +86,10 @@
 
 ## Phase 8: Polish and cross-cutting
 
-- [ ] T035 [P] Write `e2e/performance.spec.ts` (research R12) and meet its limits on `/`, `/contact` and `/design/frame` (SC-005), also when the typeface is slow or fails to load, and on `/` while the sparkle runs; with it running, `/` has no more long tasks in 3 seconds than with it paused, its start-up included (SC-010)
+- [x] T035 [P] Write `e2e/performance.spec.ts` (research R12) and meet its limits on `/`, `/contact` and `/design/frame` (SC-005), also when the typeface is slow or fails to load, and on `/` while the sparkle runs; with it running, `/` has no more long tasks in 3 seconds than with it paused, its start-up included (SC-010)
 - [x] T036 Compare the new screens with the old ones at 1440, 768 and 390 pixels wide, and record a result and place for every row in the "Keep" and "Faults" tables of `specs/002-design-system-and-shell/legacy-parity.md`; fix every row not met (FR-022, SC-009)
 - [x] T037 [P] Update `docs/rebuild/backlog.md` (what 002 leaves for 003 to 007, 011, 017 and 018), `.claude/agents/ui-builder.md` (the token and shell contracts, and `e2e/support/pages.ts` instead of `PUBLIC_PAGES`), and `README.md` (the reference page)
-- [ ] T038 Run quickstart.md from start to finish, including the real-settings check against the local stack and `/design` being off without the switch
+- [x] T038 Run quickstart.md from start to finish, including the real-settings check against the local stack and `/design` being off without the switch
 
 ## Phase 9: The original look (added 2026-12-31, decision 0005)
 
@@ -137,7 +137,7 @@ execution-plan.md says for each file what is taken over.
 ### Joining
 
 - [x] T057 [US2] Write failing tests: in `e2e/home.spec.ts` the hero has the sparkle and one pause button, which stops every endless movement on the page; in `e2e/pictures.spec.ts` (FR-026, research R14) pictures of every page in `e2e/support/pages.ts`, the open drop-down and the open phone menu; without scripts `/contact` shows the phone, email and profiles, also when the settings cannot be read (FR-004, FR-011)
-- [ ] T058 [US2] Put `<SparkleScene />` and `<PauseEffects />` into the hero in `app/(site)/page.tsx`, run every suite in every project, and fix what they find in `app/` and `components/`; remove the placeholder in front of the details in `app/(site)/contact/page.tsx`, which are already read with the frame; let `components/ui/skeleton.tsx` pulse at most three times, under 5 seconds, and then stand still
+- [x] T058 [US2] Put `<SparkleScene />` and `<PauseEffects />` into the hero in `app/(site)/page.tsx`, run every suite in every project, and fix what they find in `app/` and `components/`; remove the placeholder in front of the details in `app/(site)/contact/page.tsx`, which are already read with the frame; let `components/ui/skeleton.tsx` pulse at most three times, under 5 seconds, and then stand still
 - [x] T059 [US2] Show the owner, beside the old app at 1440, 768 and 390 pixels: the home page, `/design/frame` with an open gradient panel, and the open phone menu; after the owner's yes, commit the approved pictures in `e2e/pictures.spec.ts-snapshots/` and prove that a changed colour token fails the test (FR-026, SC-011)
 
 ## Dependencies

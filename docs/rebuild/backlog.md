@@ -78,6 +78,9 @@ From 002 (design system and shell). The full rules are in `specs/002-design-syst
   (`npm run test:e2e -- pictures --update-snapshots`). The pull request shows the old picture beside the new one.
 - **003:** add what the home page still lacks: the remaining content and the brand logos, which turn and grow slightly
   on hover. The four number tiles show `TODO(owner)` until the owner supplies the numbers.
+- **003:** once the service cards are links, their titles also turn purple on keyboard focus, as they do on hover.
+- **018:** GitHub repeats a failed browser test once, so a jump that happens now and then passes as "flaky". Before the
+  launch, read the reports of the speed test for it.
 - **003:** make one shared part for a title with a breathing glow before inner pages use it, and give `SectionHeading`
   a size setting. A page where anything moves without end has exactly one `<PauseEffects />`.
 - **003:** found in the old site and not built yet: the grey line under each section title and the closing call

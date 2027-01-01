@@ -103,7 +103,10 @@ async function painted(page: Page, last: Locator) {
     }
   })
   await frames(page)
-  expect(await page.evaluate(() => performance.getEntriesByName('first-contentful-paint').length)).toBe(1)
+  // The browser notes its first picture a moment after it has painted it.
+  await expect
+    .poll(() => page.evaluate(() => performance.getEntriesByName('first-contentful-paint').length))
+    .toBe(1)
 }
 
 /** The last words of the page. */
