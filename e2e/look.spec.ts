@@ -690,6 +690,8 @@ test.describe('the reference page', () => {
 
 test.describe('the image stand-in', () => {
   const missing = (page: Page) => page.getByRole('img', { name: 'Sample missing photo' })
+  /** What takes its place: while the photo is still loading it is not broken either. */
+  const standIn = (page: Page) => missing(page).and(page.locator(':not(img)'))
   const isBroken = (image: Locator) =>
     image.evaluate(
       (element) => element instanceof HTMLImageElement && element.complete && element.naturalWidth === 0,
@@ -698,8 +700,8 @@ test.describe('the image stand-in', () => {
   test('takes the place of a photo that fails, and the other photo loads', async ({ page }) => {
     await open(page, '/design')
     await missing(page).scrollIntoViewIfNeeded()
-    await expect.poll(() => isBroken(missing(page))).toBe(false)
-    const box = await missing(page).boundingBox()
+    await expect(standIn(page)).toBeVisible()
+    const box = await standIn(page).boundingBox()
     expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(100)
 
     const photo = page.getByRole('img', { name: 'Sample photo', exact: true })
@@ -720,8 +722,7 @@ test.describe('the image stand-in', () => {
     await missing(page).scrollIntoViewIfNeeded()
     await expect.poll(() => isBroken(missing(page))).toBe(true)
     start()
-    await expect.poll(() => isBroken(missing(page))).toBe(false)
-    await expect(missing(page)).toBeVisible()
+    await expect(standIn(page)).toBeVisible()
   })
 })
 
