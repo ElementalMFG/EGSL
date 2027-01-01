@@ -62,11 +62,11 @@
 **Goal**: WCAG 2.2 AA by keyboard, screen reader, zoom and reduced motion.
 **Independent test**: the four suites below pass on every listed page.
 
-- [ ] T026 [P] [US3] Extend `e2e/accessibility.spec.ts` to every page in `e2e/support/pages.ts`, with menus and dialogs open as well as closed; check language, a unique title, landmarks and one main heading (US3 scenarios 1 and 3)
-- [ ] T027 [P] [US3] Write Playwright tests in `e2e/keyboard.spec.ts`: "Skip to main content" is the first stop and works, the order is sensible, focus is always visible and never under the header, and the header, menus and footer work with a keyboard alone (SC-006)
-- [ ] T028 [P] [US3] Write Playwright tests in `e2e/responsive.spec.ts`: no sideways scrolling or cut-off text at 320, 360, 768, 1024 and 1440 pixels, at 200% zoom, with text spacing increased, with long words, and in forced colours (SC-004)
-- [ ] T029 [P] [US3] Write Playwright tests in `e2e/motion.spec.ts`: with reduced motion nothing animates after loading, scrolling, hovering and opening a menu, and all content is visible (SC-007); without it, only `transform` and `opacity` are animated (FR-011)
-- [ ] T030 [US3] Fix whatever T026 to T029 find in `app/`, `components/` and `app/globals.css`
+- [x] T026 [P] [US3] Extend `e2e/accessibility.spec.ts` to every page in `e2e/support/pages.ts`, with menus and dialogs open as well as closed; check language, a unique title, landmarks and one main heading (US3 scenarios 1 and 3)
+- [x] T027 [P] [US3] Write Playwright tests in `e2e/keyboard.spec.ts`: "Skip to main content" is the first stop and works, the order is sensible, focus is always visible and never under the header, and the header, menus and footer work with a keyboard alone (SC-006)
+- [x] T028 [P] [US3] Write Playwright tests in `e2e/responsive.spec.ts`: no sideways scrolling or cut-off text at 320, 360, 768, 1024 and 1440 pixels, at 200% zoom, with text spacing increased, with long words, and in forced colours (SC-004)
+- [x] T029 [P] [US3] Write Playwright tests in `e2e/motion.spec.ts`: with reduced motion nothing animates after loading, scrolling, hovering and opening a menu, and all content is visible (SC-007); without it, only `transform` and `opacity` are animated (FR-011)
+- [x] T030 [US3] Fix whatever T026 to T029 find in `app/`, `components/` and `app/globals.css`
 
 ## Phase 6: User Story 4 - When something goes wrong, there is a way onward (P2)
 
@@ -87,8 +87,8 @@
 ## Phase 8: Polish and cross-cutting
 
 - [ ] T035 [P] Write `e2e/performance.spec.ts` (research R12) and meet its limits on `/`, `/contact` and `/design/frame` (SC-005), also when the typeface is slow or fails to load, and on `/` while the sparkle runs; with it running, `/` has no more long tasks in 3 seconds than with it paused, its start-up included (SC-010)
-- [ ] T036 Compare the new screens with the old ones at 1440, 768 and 390 pixels wide, and record a result and place for every row in the "Keep" and "Faults" tables of `specs/002-design-system-and-shell/legacy-parity.md`; fix every row not met (FR-022, SC-009)
-- [ ] T037 [P] Update `docs/rebuild/backlog.md` (what 002 leaves for 003 to 007, 011, 017 and 018), `.claude/agents/ui-builder.md` (the token and shell contracts, and `e2e/support/pages.ts` instead of `PUBLIC_PAGES`), and `README.md` (the reference page)
+- [x] T036 Compare the new screens with the old ones at 1440, 768 and 390 pixels wide, and record a result and place for every row in the "Keep" and "Faults" tables of `specs/002-design-system-and-shell/legacy-parity.md`; fix every row not met (FR-022, SC-009)
+- [x] T037 [P] Update `docs/rebuild/backlog.md` (what 002 leaves for 003 to 007, 011, 017 and 018), `.claude/agents/ui-builder.md` (the token and shell contracts, and `e2e/support/pages.ts` instead of `PUBLIC_PAGES`), and `README.md` (the reference page)
 - [ ] T038 Run quickstart.md from start to finish, including the real-settings check against the local stack and `/design` being off without the switch
 
 ## Phase 9: The original look (added 2026-12-31, decision 0005)
@@ -138,7 +138,7 @@ execution-plan.md says for each file what is taken over.
 
 - [x] T057 [US2] Write failing tests: in `e2e/home.spec.ts` the hero has the sparkle and one pause button, which stops every endless movement on the page; in `e2e/pictures.spec.ts` (FR-026, research R14) pictures of every page in `e2e/support/pages.ts`, the open drop-down and the open phone menu; without scripts `/contact` shows the phone, email and profiles, also when the settings cannot be read (FR-004, FR-011)
 - [ ] T058 [US2] Put `<SparkleScene />` and `<PauseEffects />` into the hero in `app/(site)/page.tsx`, run every suite in every project, and fix what they find in `app/` and `components/`; remove the placeholder in front of the details in `app/(site)/contact/page.tsx`, which are already read with the frame; let `components/ui/skeleton.tsx` pulse at most three times, under 5 seconds, and then stand still
-- [ ] T059 [US2] Show the owner, beside the old app at 1440, 768 and 390 pixels: the home page, `/design/frame` with an open gradient panel, and the open phone menu; after the owner's yes, commit the approved pictures in `e2e/pictures.spec.ts-snapshots/` and prove that a changed colour token fails the test (FR-026, SC-011)
+- [x] T059 [US2] Show the owner, beside the old app at 1440, 768 and 390 pixels: the home page, `/design/frame` with an open gradient panel, and the open phone menu; after the owner's yes, commit the approved pictures in `e2e/pictures.spec.ts-snapshots/` and prove that a changed colour token fails the test (FR-026, SC-011)
 
 ## Dependencies
 

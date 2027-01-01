@@ -84,7 +84,7 @@ Sources: the installed Next.js guides (`node_modules/next/dist/docs`), the insta
 
 - **Decision**: Playwright's own `toHaveScreenshot`, in the `desktop` and `mobile` projects (Chromium), under reduced motion, where the sparkle is still dots at fixed places, and with the pictures kept in git beside the test.
 - **Rationale**: no new tool or service, and the required E2E job already runs it and keeps the pictures of a failure. No workflow change.
-- **Open**: the workstation and CI may draw text slightly differently. A small allowed difference is set after the first CI run; it must still catch a changed colour token, which a planted change proves. If they differ more, the approved pictures are taken from CI's report.
+- **Measured on the first CI run**: the approved pictures come from CI's report. The workstation draws up to 77 pixels of a page one step of 255 differently, so 150 pixels may differ, each by any amount. A change of `--neon-green` by one step alters at least 1819 pixels, and all 27 pictures then fail.
 
 ## R16: Halo behind gradient letters (2026-12-31)
 

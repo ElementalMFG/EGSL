@@ -38,12 +38,14 @@ export async function expectApproved(page: Page, name: string, fullPage: boolean
         `When the owner has approved the look: npm run test:e2e -- ${basename(info.file, '.spec.ts')} --update-snapshots`,
     )
   }
-  // Every pixel counts and no difference in colour is too small, or a changed token could pass.
+  // No difference in colour is too small, or a changed token could pass. But processors round gradients
+  // differently: this computer and GitHub's differ by one step of 255 in up to 77 pixels of a page, while the
+  // smallest change of the green alters at least 1819.
   await expect(page).toHaveScreenshot(file, {
     ...LOOK,
     fullPage,
     threshold: 0,
-    maxDiffPixels: 0,
+    maxDiffPixels: 150,
     timeout: 60_000,
   })
 }
