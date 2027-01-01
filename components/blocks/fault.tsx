@@ -19,7 +19,9 @@ let pressed: { owner: string; heading: HTMLElement | null } | null = null
 /** Ends the press of this owner and moves the focus, unless the visitor has moved it elsewhere meanwhile. */
 function settle(owner: string, place: (heading: HTMLElement | null) => HTMLElement | null) {
   if (pressed?.owner !== owner) return
-  const target = place(pressed.heading) ?? document.querySelector('main')
+  // Next.js keeps the last pages in the document, hidden, so the first <main> may not be the one shown.
+  const shown = [...document.querySelectorAll('main')].find((main) => main.checkVisibility())
+  const target = place(pressed.heading) ?? shown
   pressed = null
   if (!target || (document.activeElement && document.activeElement !== document.body)) return
   if (target.tabIndex < 0) target.tabIndex = -1
