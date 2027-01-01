@@ -352,6 +352,10 @@ test('"Send again" comes after 60 seconds, and its code ends the one before', as
   await giveCode(page, first)
   await expectFault(field(main(page), 'Code'), SAYS.wrongCode)
 
+  // A third one, asked for somewhere else: with the robot check, three an hour go out (T037).
+  await sql(`insert into public.sign_in_events (kind, result, address_hash, ip, email_kind)
+    select kind, result, address_hash, ip, email_kind from public.sign_in_events
+      where kind = 'email_request' order by id desc limit 1`)
   // The limit of an hour is reached: the screen is the same, and the code they have stays good.
   await page.clock.fastForward(65_000)
   await sendOnce()

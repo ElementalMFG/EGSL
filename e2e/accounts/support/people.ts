@@ -88,6 +88,8 @@ export async function makePerson({
   })
   if (error) throw error
   deleteLater(data.user.id)
+  // The welcome of a new account, or it would count among the emails that a test looks at.
+  await sql(`delete from public.jobs where key = 'welcome:${data.user.id}'`)
   return { id: data.user.id, email, password }
 }
 
