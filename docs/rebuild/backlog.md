@@ -301,12 +301,12 @@ Own portal menu that works on phones; dashboard with greeting, alerts, totals an
 
 ### `015-notifications-and-reminders`
 
-Templates on the 033 email base for bookings, quotes, payments and admin alerts, with a calendar picture in confirmations; reminders 3 days, 1 day and on the day; overdue notices; timed quote follow-up; message by hand from a record; send log with retry; "Need more time?" in the return reminder; SPF, DKIM and DMARC.
+Templates on the 033 email base for bookings, quotes, payments and admin alerts, with a calendar picture in confirmations; reminders 3 days, 1 day and on the day; overdue notices; timed quote follow-up; message by hand from a record; send log with retry; "Need more time?" in the return reminder; SPF, DKIM and DMARC. **Fits the tools the operator already uses** (owner, 2026-12-31): customers' replies arrive in the operator's normal inbox, with any email provider, and pickups, returns, deliveries and maintenance appear in the operator's calendar.
 
-- **Simplest complete version:** Resend with react-email; every message is a job in the one `jobs` table of 033, with growing pauses between tries; this feature adds the list of failures with a Retry button.
-- **R-ids:** R-057, R-183, R-184, R-186, R-191, R-224, R-248, R-304, R-391, R-528, R-548
+- **Simplest complete version:** Resend with react-email; every message is a job in the one `jobs` table of 033, with growing pauses between tries; this feature adds the list of failures with a Retry button. Calendar: one direction only, each change is a job in the same table, and our database stays the truth. Google Calendar through its API, into a calendar the operator shares with the app; for any other calendar a private feed address, which some calendars refresh only once or twice a day. The spec proves the Google way with a short trial first.
+- **R-ids:** R-057, R-183, R-184, R-186, R-191, R-224, R-225, R-248, R-304, R-391, R-528, R-548
 - **F-ids:** F-87, F-89
-- **Also builds part of:** R-082 (quote reminder without AI), R-569 (reply promises and reminders on closed days)
+- **Also builds part of:** R-082 (quote reminder without AI), R-569 (reply promises and reminders on closed days), F-86 (calendar link, without appointments), R-550 (state of the email and calendar connections)
 - **Legacy reference:** `lib/integrations/email-service.ts`, `notification-queue.ts`, story 5.1
 
 ### `016-admin-operations`
@@ -322,7 +322,7 @@ Today page with the next 48 hours; admin menu, search, alert bell and quick acti
 
 ### `056-website-content-editing`
 
-The operator edits the website without a developer: texts of every public page, projects and case studies, services, questions and answers, testimonials, brand details, trust facts with their evidence and confirmation, policies, and photos (upload, order, alt text, source and rights, where used). Draft, preview, publish, and restore of an earlier version. Unconfirmed facts stay hidden. Moved here from 026 by the owner, 2026-12-31 (`operating-model.md` section 4).
+The operator edits the website without a developer: texts of every public page, projects and case studies, services, questions and answers, testimonials, brand details, trust facts with their evidence and confirmation, policies, and photos (upload, order, alt text, source and rights, where used). Draft, preview, publish, and restore of an earlier version. Unconfirmed facts stay hidden. Moved here from 026 by the owner, 2026-12-31 (`operating-model.md` section 5).
 
 - **Simplest complete version:** 003 already stores page content in one content table; this feature adds versions and the editing screens: one form component that draws itself from the Zod schema of each kind of content, with a plain rich-text field, not a page builder; photos use the 004 upload; publishing refreshes the page at once.
 - **R-ids:** R-212, R-547
@@ -436,11 +436,12 @@ Customer tiers (owner-defined) with progress and tier panel, tier-only products,
 
 ### `025-scheduling-and-sms`
 
-Google Calendar for bookings and consultations, appointment booking with move and cancel in the portal, SMS reminders with consent.
+Appointment booking with move and cancel in the portal, consultations in the operator's calendar, SMS reminders with consent.
 
-- **Simplest complete version:** the Google Calendar API in one direction (we write, and read only busy times), the 011 time slots for appointments, one SMS service behind the 015 message sender.
-- **R-ids:** R-088, R-187, R-225, R-229, R-483
+- **Simplest complete version:** the calendar link of 015, which here also reads busy times, the 011 time slots for appointments, one SMS service behind the 015 message sender.
+- **R-ids:** R-088, R-187, R-229, R-483
 - **F-ids:** F-86, F-88
+- **Also builds part of:** R-225 (consultations)
 - **Legacy reference:** `lib/integrations/sms-service.ts`, stories 6.1, 13.1
 
 ### `026-cms-blog-media`
@@ -832,6 +833,8 @@ plan on 2026-12-31.
 | Claims that can be substantiated (e.g. "TÜV certified"), true facts for the number tiles and the trust block, dealer status.                                                                                                                                                                                                                    | O12       | 003, 056                                       |
 | Production hosting and cost. Owner prefers free tiers, but Vercel Hobby forbids commercial use and Supabase Free pauses and has no backups (PLAN §9: about $45/mo at launch). Options: pay for Vercel Pro + Supabase Pro; or free-tier alternatives evaluated in 018. Development stays free (local Supabase, GitHub Actions on a public repo). | O13 (new) | 018                                            |
 | What each instant-quote package contains, by event type and size; labor rates and minimum margin (kept in the database, never in git).                                                                                                                                                                                                          | new       | 013                                            |
+| Email and calendar: which service the operator uses (Google Workspace, Gmail or another), and who can change the domain's settings.                                                                                                                                                                                                             |
+| Admin sign-in with Google plus the authenticator code (R-227, R-482, now in 039) at launch: needs an amendment of constitution VII, which asks for a password. Proposed with the spec of 006.                                                                                                                                                   |
 | Sign-in accounts under the owner's name: Google Cloud, Microsoft Entra, Apple Developer ($99 a year). Whether passwords need character types or only length.                                                                                                                                                                                    | new       | 033                                            |
 | Promotions, volume steps, loyalty rewards, credit for businesses.                                                                                                                                                                                                                                                                               | new       | 024, 037, 038                                  |
 | Paid services, each optional: SMS, shipping rates, address check, call tracking, AI use.                                                                                                                                                                                                                                                        | new       | 025, 035, 011, 045, 027                        |
@@ -841,13 +844,15 @@ plan on 2026-12-31.
 
 **Answered on 2026-12-31**
 
-| Decision                       | Answer                                                                                                   |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| Model, colours and motion      | The old app, its neon colours and motion, a subtle 3D sparkle on the home page, no stage or beams (002). |
-| Scope and order                | Everything the old project aimed for, in stages A to H.                                                  |
-| Sell equipment online (was D5) | Yes, with cart and shipping, in stage F (034, 035). Restricted gear stays quote-only.                    |
-| Customer sign-in               | Google, Apple, Microsoft, email and password, or an email link (006, 033).                               |
-| Editing website content        | Before launch, in stage D (056).                                                                         |
-| How it is built                | Full function in the simplest reliable way, run by one person (`operating-model.md`).                    |
+| Decision                       | Answer                                                                                                                                                                 |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Model, colours and motion      | The old app, its neon colours and motion, a subtle 3D sparkle on the home page, no stage or beams (002).                                                               |
+| Scope and order                | Everything the old project aimed for, in stages A to H.                                                                                                                |
+| Sell equipment online (was D5) | Yes, with cart and shipping, in stage F (034, 035). Restricted gear stays quote-only.                                                                                  |
+| Customer sign-in               | Google, Apple, Microsoft, email and password, or an email link (006, 033).                                                                                             |
+| Editing website content        | Before launch, in stage D (056).                                                                                                                                       |
+| How it is built                | Full function in the simplest reliable way, run by one person (`operating-model.md`).                                                                                  |
+| Payments                       | Stripe is the only payment service. Money received outside it is recorded as a Stripe invoice marked "paid outside" (012).                                             |
+| Email and calendar             | They must fit the operator's own email and Google Workspace, or whatever is used: the essential part before launch, in 015. Drive, Meet and Gmail history stay in 039. |
 
 See `docs/PLAN.md` section 10 for the full owner-input list, and the last column of R-251 to R-577 in the register for the inputs of each requirement.

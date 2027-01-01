@@ -67,7 +67,7 @@ Each stage ends with something the owner can use and judge. A feature starts onl
 | C. Renting              | Stock, availability, prices, agreement, basket, payment, instant quote, quotes                                                                                         | 007, 008, 009, 010, 011, 012, 013                           |
 | D. Running the business | Customer portal, messages, admin operations, website editing, search visibility, launch checks                                                                         | 014, 015, 016, 056 (owner-edited website content), 017, 018 |
 | **Launch**              |                                                                                                                                                                        |                                                             |
-| E. Team and service     | Staff roles, self-service, upkeep, event projects, installs and domes, reports, tiers and promotions, calendar and SMS, owner-edited content, notification centre      | 019, 020, 021, 022, 036, 023, 024, 025, 026, 041            |
+| E. Team and service     | Staff roles, self-service, upkeep, event projects, installs and domes, reports, tiers and promotions, appointments and SMS, owner-edited content, notification centre  | 019, 020, 021, 022, 036, 023, 024, 025, 026, 041            |
 | F. Growth               | Equipment sales, shipping, loyalty, business accounts, reviews, Google Workspace, purchasing, asset accounts, finance reports, 3D dome and 360° tools, field app, help | 034, 035, 037, 038, 040, 039, 043, 042, 044, 052, 053, 054  |
 | G. AI and marketing     | AI platform, sales help, content tools, operations help, social media, campaigns                                                                                       | 027, 028, 029, 030, 031, 032                                |
 | H. Later                | Chat, market watch, generated media, predictions, experiments, recurring billing, international, partner interface                                                     | 045 to 051, 055                                             |
@@ -94,7 +94,7 @@ parts, such as AI video, wait. So:
 | Contact and quotes | short contact form, full request, quote accepted online, new acceptance after a change                                                | 005, 013           |
 | Accounts           | easy sign-in, booking without an account, protected admin with a tested way back                                                      | 006, 033, 014      |
 | Running it alone   | Today, scan out and in, damage and missing items, borrowed gear, closed days, website editing, daily summary                          | 016, 056           |
-| Messages           | every message stored, retried and visible when it fails                                                                               | 015                |
+| Messages           | every message stored, retried and visible when it fails; replies reach the operator's inbox; bookings in the operator's calendar      | 015                |
 | Safety net         | access rules on every table, backup restored in a test, outside alarm, health page, error reports, data export                        | 015, 018           |
 | Public site        | the original look, true facts only, fast on phones, accessible, found by search engines, old addresses redirected                     | 002, 003, 004, 017 |
 
@@ -123,6 +123,7 @@ parts, such as AI video, wait. So:
 | swap a unit; later bookings that a late or broken unit harms  | R-568                      | 016                |
 | not collected, never returned, event moved or called off      | R-566, R-567, R-570        | 016                |
 | closed days                                                   | R-569                      | 008                |
+| bookings in the operator's own calendar, one direction        | R-225                      | 015                |
 | printed QR labels, and return by scanning alone               | R-572, R-148               | 007, 016           |
 | slow, late and refused payments                               | R-553, R-554               | 012                |
 | approvals that remind and lapse; proof of insurance           | R-556, R-555               | 010, 016           |
@@ -180,7 +181,7 @@ Nothing set aside is deleted. Until stage F, equipment is sold and events are pl
 
 1. Equipment sales online, with cart and shipping: yes, in stage F.
 2. Customer sign-in: password, Google, Apple and Microsoft, as well as an email link.
-3. Build order: approved. Editing website content moves into stage D (see `operating-model.md` section 4).
+3. Build order: approved. Editing website content moves into stage D (see `operating-model.md` section 5).
 
 **Open now, most important first**
 

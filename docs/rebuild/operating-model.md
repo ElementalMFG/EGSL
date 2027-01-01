@@ -40,7 +40,7 @@ Stripe does the hard parts. We build one page redirect, one message receiver and
    hourly check all use it, so a lost or double message does no harm.
 4. A payment that takes days stays "awaiting payment" and keeps its gear until Stripe confirms or refuses it.
 
-One Stripe account, one receiving address, one table of received messages. No own card form, no wallet, no
+Stripe is the only payment service (owner, 2026-12-31). One Stripe account, one receiving address, one table of received messages. No own card form, no wallet, no
 payment code in the browser.
 
 ## 3. Sign-in
@@ -54,7 +54,21 @@ payment code in the browser.
   with the key and a warning 30 days ahead is used. Microsoft's secret also expires and gets the same warning. Each
   provider needs a one-time setup under the owner's account.
 
-## 4. What the operator does alone, in admin
+## 4. Email and calendar
+
+The app fits the tools the operator already has open (owner, 2026-12-31). Each is connected once, with steps to follow.
+
+| Need                     | How                                                                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Messages to customers    | sent from the company's own address through Resend, from a part of the domain that leaves the normal mailbox alone             |
+| Replies                  | go to the operator's normal inbox, whichever provider it is                                                                    |
+| Bookings in the calendar | pickups, returns, deliveries and maintenance are written to Google Calendar; any other calendar can use a private feed address |
+| Something stops working  | it is tried again, shown red in admin and reported once by email                                                               |
+
+Our database stays the truth: a change made in the calendar changes no booking, and a broken connection loses none. Drive
+folders, Meet links and Gmail conversations inside the app come after launch (039).
+
+## 5. What the operator does alone, in admin
 
 | Area             | Without a developer                                                                         |
 | ---------------- | ------------------------------------------------------------------------------------------- |
@@ -73,7 +87,7 @@ the operator would need a developer for every text. The blog, newsletter and cam
 Every screen has a plain explanation, safe defaults, an undo or a confirmation for anything serious, and works
 on a phone.
 
-## 5. What runs by itself
+## 6. What runs by itself
 
 | Automatic                                                                                          | Person needed  |
 | -------------------------------------------------------------------------------------------------- | -------------- |
@@ -87,7 +101,7 @@ on a phone.
 | fees, refunds, damage                                                                              | approve        |
 | AI drafts: replies, descriptions, posts, quotes, scores                                            | approve        |
 
-## 6. Self-repair
+## 7. Self-repair
 
 - **One job runner:** one `jobs` table. Supabase Cron calls one protected route every 5 minutes, which does what is due.
   Each job is safe to run twice.
@@ -107,14 +121,14 @@ on a phone.
 "Self-managing" has a limit: legal texts, prices, unusual refunds, safety decisions and larger software changes
 need a person. The aim is that they are rare and prepared.
 
-## 7. AI, kept useful and small
+## 8. AI, kept useful and small
 
 Start with jobs that save the operator time: drafting replies and quotes, writing equipment descriptions and
 picture texts, sorting inquiries, the daily summary, and answering "what do I need for 200 people outdoors?" from
 the real catalog. One gateway, one spending limit, one approval list, one off switch. Forecasts and
 machine learning wait until there is real booking history to learn from.
 
-## 8. How development stays fast
+## 9. How development stays fast
 
 - Each spec first asks: which ready-made part does this, and what is the smallest complete version?
 - Related small requirements are built together, in one screen, not as separate projects.
