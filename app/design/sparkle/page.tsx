@@ -27,10 +27,10 @@ export default async function SparklePage() {
 
         <div className="my-auto flex w-full flex-col items-center gap-6 md:gap-7">
           <div className="relative isolate w-full max-w-4xl">
-            <div aria-hidden="true" className={`${COPY} title-breath`}>
+            <div aria-hidden="true" data-copy className={`${COPY} title-breath`}>
               <span className={LINE}>{TITLE}</span>
             </div>
-            <div aria-hidden="true" className={`${COPY} title-shade`}>
+            <div aria-hidden="true" data-copy className={`${COPY} title-shade`}>
               <span className="mx-auto block w-fit max-w-full">{TITLE}</span>
             </div>
             <h1 className="hero-title text-balance">

@@ -73,11 +73,11 @@ function Title({ name }: { name: string }) {
 
   return (
     <>
-      <div aria-hidden="true" className={cn(copy, 'title-breath')}>
+      <div aria-hidden="true" data-copy className={cn(copy, 'title-breath')}>
         <TitleLines {...lines} />
       </div>
       {/* Under the gradient line only: white letters are readable on the full halo. */}
-      <div aria-hidden="true" className={cn(copy, 'title-shade')}>
+      <div aria-hidden="true" data-copy className={cn(copy, 'title-shade')}>
         <span className="mx-auto block w-fit max-w-full">{lines.first}</span>
       </div>
       <h1 className="hero-title">

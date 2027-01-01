@@ -175,8 +175,11 @@ export function startSparkles(
   let time = 20
 
   /**
-   * Finds all words over the canvas, also those of the clear header, but not the hidden copies that make
-   * the halo of a title. Again for each picture; `redraw` does it while there are none.
+   * Finds all words over the canvas, also those of the clear header, but not the copies that make the halo of
+   * a title (`data-copy`). Not by `aria-hidden`: an open menu sets that on the whole page, which still shows
+   * through the veil. Again for each picture; `redraw` does it while there are none. Scrolling while paused
+   * makes no new picture, although the words of the sticky header then move over standing dots: the header is
+   * nearly solid as soon as the page has moved.
    */
   const findWords = () => {
     const { left, top, right, bottom } = canvas.getBoundingClientRect()
@@ -187,13 +190,13 @@ export function startSparkles(
       range.selectNodeContents(texts.currentNode)
       const box = range.getBoundingClientRect()
       const over = box.left < right && box.right > left && box.top < bottom && box.bottom > top
-      if (!box.width || !over || texts.currentNode.parentElement?.closest('[aria-hidden="true"]')) continue
+      if (!box.width || !over || texts.currentNode.parentElement?.closest('[data-copy]')) continue
       let place = [box.left - left, box.top - top, box.right - left, box.bottom - top]
       if (found === MAX_WORDS) {
         // The last box grows around all that is left: no dots there, rather than words with dots.
-        const last = words.subarray(--found * 4)
+        const rest = words.subarray(--found * 4)
         place = place.map((side, i) =>
-          i < 2 ? Math.min(side, last[i] ?? side) : Math.max(side, last[i] ?? side),
+          i < 2 ? Math.min(side, rest[i] ?? side) : Math.max(side, rest[i] ?? side),
         )
       }
       words.set(place, found++ * 4)

@@ -35,6 +35,7 @@ export function SparkleScene() {
     holder.current?.prepend(canvas)
 
     let sparkles: Sparkles | null = null
+    let context: WebGL2RenderingContext | null = null
     let asked = false
     let left = false
 
@@ -46,13 +47,13 @@ export function SparkleScene() {
       if (left) return
       // Before the context is there, because a change afterwards waits for the graphics chip.
       fitCanvas(canvas)
-      const drawable = canvas.getContext('webgl2', {
+      context = canvas.getContext('webgl2', {
         antialias: false,
         depth: false,
         powerPreference: 'low-power',
         failIfMajorPerformanceCaveat: true,
       })
-      if (!drawable) return
+      if (!context) return
       await nextTask()
       // Without the script the still dots stay, and the browser itself reports the missing file.
       const script = await import('./sparkles').catch(() => null)
@@ -78,7 +79,9 @@ export function SparkleScene() {
       left = true
       mark.disconnect()
       window.removeEventListener('load', follow)
-      sparkles?.stop()
+      // Also while the script is still on its way: a browser has room for only a few contexts.
+      if (sparkles) sparkles.stop()
+      else context?.getExtension('WEBGL_lose_context')?.loseContext()
       canvas.remove()
     }
   }, [])
