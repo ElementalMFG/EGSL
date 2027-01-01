@@ -753,18 +753,17 @@ describe('setPassword', () => {
     expect(service.whats().filter((what) => what.includes('auth/admin/users'))).toEqual([])
     expect(service.bodies('POST rpc/sign_in_gate')[0]).toMatchObject({ p_kind: 'password_set' })
     expect(results()).toEqual(['ok'])
-    expect(service.bodies('PATCH customers')[0]).toHaveProperty('password_set_at')
   })
 
-  it('has the person told, but not about the first password of a new account', async () => {
+  // A trigger in the database does both (password_is_told). Twice would be two emails.
+  it('leaves the date and the email about it to the database', async () => {
     const { setPassword } = await load()
-    await setPassword({ password: PASSWORD })
-    expect(service.bodies('POST rpc/enqueue_job')).toEqual([
-      { p_kind: 'password_changed', p_key: 'password_changed:41', p_payload: { user_id: PERSON } },
-    ])
-    row({ password_set_at: null, created_at: new Date().toISOString() })
-    await setPassword({ password: PASSWORD })
-    expect(service.bodies('POST rpc/enqueue_job')).toHaveLength(1)
+    for (const fields of [{}, { password_set_at: null }]) {
+      row(fields)
+      expect(await setPassword({ password: PASSWORD })).toEqual({ ok: true })
+    }
+    expect(service.whats()).not.toContain('PATCH customers')
+    expect(service.whats()).not.toContain('POST rpc/enqueue_job')
   })
 
   it.each([
@@ -1033,7 +1032,6 @@ describe('a service that hangs', () => {
 })
 
 describe('a password that is set', () => {
-  const WRITES = ['POST rpc/sign_in_result', 'PATCH customers', 'POST rpc/enqueue_job']
   beforeEach(() => {
     signedIn({ amr: [{ method: 'otp', timestamp: Math.floor(Date.now() / 1000) }] })
     service.on('GET customers', [
@@ -1042,22 +1040,20 @@ describe('a password that is set', () => {
     service.on('PUT auth/user', user())
   })
 
-  it.each(WRITES)('is set, and the rest is still written, when %s fails', async (failing) => {
+  it('is set, also when only the try cannot be closed', async () => {
     fastLimits()
     for (const answer of [unreachable, () => refusal(500, 'XX000')]) {
-      service.calls.length = 0
-      service.on(failing, answer)
+      service.on('POST rpc/sign_in_result', answer)
       const { setPassword } = await load()
       expect(await setPassword({ password: PASSWORD })).toEqual({ ok: true })
-      expect(service.whats()).toEqual(expect.arrayContaining(WRITES))
-      expect(service.bodies('POST rpc/enqueue_job')[0]).toMatchObject({ p_kind: 'password_changed' })
     }
     const lines = vi.mocked(console.error).mock.calls.flat().join(' ')
+    expect(lines).toContain('sign_in_result')
     expect(lines).not.toContain(EMAIL)
     expect(lines).not.toContain(PERSON)
   })
 
-  it('clears the marks of other browsers with a second try', async () => {
+  it('gives this browser its mark again with a second try', async () => {
     let first = true
     service.on('POST rpc/sign_in_result', () => {
       if (!first) return Response.json(false)
@@ -1072,12 +1068,11 @@ describe('a password that is set', () => {
     expect(closings[0]).toMatchObject({ p_result: 'ok', p_user_id: PERSON })
   })
 
-  it('writes nothing when the service refused it', async () => {
+  it('is not called set when the service gives no answer', async () => {
     service.on('PUT auth/user', () => refusal(500, 'unexpected_failure'))
     const { setPassword } = await load()
     expect(await setPassword({ password: PASSWORD })).toEqual({ ok: false, reason: 'down' })
-    expect(service.whats()).not.toContain('PATCH customers')
-    expect(service.whats()).not.toContain('POST rpc/enqueue_job')
+    expect(results()).toEqual(['refused'])
   })
 })
 

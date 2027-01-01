@@ -183,7 +183,7 @@ export async function attempt<Given extends Verdict>(
   visit: Visit,
   kind: TryKind,
   who: { email?: string; userId?: string | null },
-  judge: (eventId: number) => Promise<Given>,
+  judge: () => Promise<Given>,
   { dropMark = false, stands = false } = {},
 ): Promise<{ ok: true; value: ValueOf<Given> } | Refusal<ReasonOf<Given> | 'paused' | 'down'>> {
   const { server } = visit
@@ -206,7 +206,7 @@ export async function attempt<Given extends Verdict>(
 
   let verdict: Verdict<ValueOf<Given>, ReasonOf<Given> | 'down'>
   try {
-    verdict = (await judge(eventId)) as Verdict<ValueOf<Given>, ReasonOf<Given>>
+    verdict = (await judge()) as Verdict<ValueOf<Given>, ReasonOf<Given>>
   } catch (error) {
     if (!(error instanceof Unanswered)) logFault(kind, error)
     verdict = { result: 'refused', reason: 'down' }
@@ -221,7 +221,7 @@ export async function attempt<Given extends Verdict>(
       p_mark_hash: orNull(dropMark ? null : visit.markHash),
     })
   let closed = await close()
-  // Closing also clears the marks of other browsers. Closing twice changes nothing.
+  // Closing also gives this browser its mark again. Closing twice changes nothing.
   if (closed.error && stands && verdict.result === 'ok') closed = await close()
   if (closed.error) logFault('sign_in_result', { ...closed.error, status: closed.status })
 

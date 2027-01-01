@@ -107,9 +107,7 @@ export function fakeService() {
   on('POST rpc/email_gate', 'ok')
   on('POST rpc/my_access', 'customer')
   on('POST rpc/touch_admin_session', false)
-  on('POST rpc/enqueue_job', 1)
   on('GET customers', [])
-  on('PATCH customers', () => new Response(null, { status: 204 }))
   on('GET admin_apps', [])
 
   const fetchMock = vi.fn<typeof fetch>(async (input, init) => {

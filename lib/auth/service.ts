@@ -217,7 +217,7 @@ export function setPassword(input: {
     if (fault) return no(fault)
     const rows = await answerOf(
       'customers',
-      server.from('customers').select('password_set_at, created_at').eq('id', person.id).limit(1),
+      server.from('customers').select('password_set_at').eq('id', person.id).limit(1),
     )
     const account = rows?.[0]
 
@@ -239,36 +239,19 @@ export function setPassword(input: {
       visit,
       'password_set',
       { email: person.email, userId: person.id },
-      async (event) => {
+      async () => {
         const { error } = await auth.updateUser({
           password: input.password,
           ...(input.current === undefined ? {} : { current_password: input.current }),
         })
-        if (!error) return { result: 'ok', userId: person.id, value: event }
+        if (!error) return { result: 'ok', userId: person.id, value: null }
         const reason = PASSWORD_REFUSED[error.code ?? '']
         return reason ? { result: 'refused', reason } : unanswered('setting a password', error)
       },
       { stands: true },
     )
-    if (!set.ok) return set
-
-    // The password is set. Each of these is tried whatever became of the others, and a fault is only logged.
-    const noted = await server
-      .from('customers')
-      .update({ password_set_at: new Date().toISOString() })
-      .eq('id', person.id)
-    if (noted.error) logFault('noting a password', { ...noted.error, status: noted.status })
-    const registers =
-      !account?.password_set_at && Date.now() - Date.parse(account?.created_at ?? '') < 60 * 60 * 1000
-    if (!registers) {
-      const told = await server.rpc('enqueue_job', {
-        p_kind: 'password_changed',
-        p_key: `password_changed:${set.value}`,
-        p_payload: { user_id: person.id },
-      })
-      if (told.error) logFault('telling about a password', { ...told.error, status: told.status })
-    }
-    return { ok: true }
+    // The database notes the date, ends the marks of all browsers and has the person told (password_is_told).
+    return set.ok ? { ok: true } : set
   })
 }
 const PASSWORD_REFUSED: Record<string, 'same' | 'common' | 'app_code_needed' | undefined> = {
