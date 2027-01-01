@@ -78,6 +78,10 @@ describe('safeNext', () => {
     expect(safeNext('/customer?a=1', 'http://127.0.0.1:3000/')).toBe('/customer?a=1')
   })
 
+  it('falls back when encoding makes the path too long', () => {
+    expect(safeNext(`/${'é'.repeat(1000)}`, SITE)).toBe(HOME)
+  })
+
   it('stays on this site for every text, and keeps its own result', async () => {
     const piece = fc.oneof(
       fc.constantFrom(
@@ -100,6 +104,7 @@ describe('safeNext', () => {
       fc.string({ unit: 'binary', maxLength: 3 }),
     )
     const text = fc.oneof(
+      fc.string({ unit: 'grapheme', minLength: 200, maxLength: 2100, size: 'max' }).map((rest) => `/${rest}`),
       fc.string({ unit: 'binary' }),
       fc.string({ unit: piece, maxLength: 12 }),
       fc.string({ unit: piece, maxLength: 12 }).map((rest) => `/${rest}`),
@@ -108,6 +113,7 @@ describe('safeNext', () => {
       fc.property(text, (value) => {
         const next = safeNext(value, SITE)
         expect(next).toMatch(/^\/(?![/\\])/)
+        expect(next.length).toBeLessThanOrEqual(2000)
         expect(new URL(next, SITE).origin).toBe(SITE)
         expect(safeNext(next, SITE)).toBe(next)
       }),

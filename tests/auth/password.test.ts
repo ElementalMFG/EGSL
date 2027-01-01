@@ -106,6 +106,33 @@ describe('common passwords', () => {
   })
 })
 
+describe('words with look-alikes, digits and rude words', () => {
+  it.each(['$unshine2024', '5unsh1ne2024', 'dr@gon2024!!', 'trustno12345', '!!trustno1!!!!'])(
+    'refuses %s',
+    (password) => {
+      expect(checkPassword(password, EMAIL)).toBe('common')
+    },
+  )
+
+  // In parts, because this repository is public.
+  it.each([
+    ['fu', 'ckyou', '12345'],
+    ['fu', 'ckyou', '2024!'],
+    ['as', 'shole', '12345'],
+    ['bi', 'tch', '1234567'],
+    ['pu', 'ssy', '1234567'],
+  ])('refuses the rude word %s-%s with %s', (...parts) => {
+    expect(checkPassword(parts.join(''), EMAIL)).toBe('common')
+  })
+
+  it.each(['7391!love#4482$66', '839201 blue 7746'])(
+    'takes %s, where the word is a small part',
+    (password) => {
+      expect(checkPassword(password, EMAIL)).toBeNull()
+    },
+  )
+})
+
 describe('passwords made from the address', () => {
   it.each([
     'jane.miller85@brightstage.example.test',
@@ -124,6 +151,11 @@ describe('passwords made from the address', () => {
     expect(checkPassword('jane rides purple bicycles', EMAIL)).toBeNull()
   })
 
+  it('takes a strong one in which a short name is a small part', () => {
+    expect(checkPassword('Tim3!9#82$57&1x', 'tim@x.test')).toBeNull()
+    expect(checkPassword('tim123456789', 'tim@x.test')).toBe('address')
+  })
+
   it('ignores parts of one or two letters, and an address that is missing', () => {
     expect(checkPassword('tvbqhzrwnpkd', 'tv@qh.test')).toBeNull()
     expect(checkPassword('tvbqhzrwnpkd', '')).toBeNull()
@@ -138,6 +170,12 @@ describe('the meter', () => {
     expect(passwordAdvice('x'.repeat(73), EMAIL)).toEqual({ level: 0, text: PASSWORD_MESSAGES.long })
     expect(passwordAdvice('abababababab', EMAIL)).toEqual({ level: 0, text: PASSWORD_MESSAGES.common })
     expect(passwordAdvice('JaneMiller2024', EMAIL)).toEqual({ level: 0, text: PASSWORD_MESSAGES.address })
+  })
+
+  it('never promises more than the server keeps', () => {
+    for (const password of ['tvbqhzrwnpkd', 'tvbqhzrwnpkdgmsf', 'correct horse battery staple']) {
+      expect(passwordAdvice(password, EMAIL).text).toContain('The final check comes when you send it.')
+    }
   })
 
   it('goes up with the length, never for kinds of characters', () => {

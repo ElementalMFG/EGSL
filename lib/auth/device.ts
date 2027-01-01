@@ -24,8 +24,10 @@ const find = (names: [RegExp, string][], text: string) => names.find(([pattern])
  * chooses the text of this header, so nothing of it may appear. An iPad may call itself a Mac.
  */
 export function describeDevice(userAgent: string | null): string {
-  const browser = find(BROWSERS, userAgent ?? '')
-  const system = find(SYSTEMS, userAgent ?? '')
+  // Real ones are shorter; some patterns take very long on a long text made for that.
+  const text = (userAgent ?? '').slice(0, 512)
+  const browser = find(BROWSERS, text)
+  const system = find(SYSTEMS, text)
   if (system) return `${browser ?? 'Unknown browser'} on ${system}`
   return browser ? `${browser} on an unknown system` : 'Unknown browser'
 }

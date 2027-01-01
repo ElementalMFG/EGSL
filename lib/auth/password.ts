@@ -39,12 +39,14 @@ export function passwordAdvice(password: string, email: string): { level: 0 | 1 
   }
   const fault = checkPasswordShape(password, email)
   if (fault) return { level: 0, text: PASSWORD_MESSAGES[fault] }
-  if (length < 16) return { level: 1, text: 'Long enough. One more word makes it stronger.' }
-  if (length < 20) return { level: 2, text: 'Good.' }
-  return { level: 3, text: 'Strong.' }
+  // The server also knows the list, so the meter must not promise too much.
+  const last = 'The final check comes when you send it.'
+  if (length < 16) return { level: 1, text: `Long enough. One more word makes it stronger. ${last}` }
+  if (length < 20) return { level: 2, text: `Good. ${last}` }
+  return { level: 3, text: `Strong. ${last}` }
 }
 
-/** True when little but digits and signs is left without the parts of the address. */
+/** True when the parts of the address are a large share, and little but digits and signs is left. */
 function isMadeFrom(password: string, email: string): boolean {
   const [local = '', domain = ''] = normalEmail(email).split('@')
   const words = [local, ...domain.split('.').slice(0, -1)]
@@ -53,8 +55,14 @@ function isMadeFrom(password: string, email: string): boolean {
     .filter((part) => part.length >= 3)
     .sort((a, b) => b.length - a.length)
 
-  const rest = parts.reduce((text, part) => text.replaceAll(part, ' '), password)
-  return rest !== password && lengthOf(rest.replace(/\P{L}/gu, '')) < 6
+  let rest = password
+  let found = 0
+  for (const part of parts) {
+    const pieces = rest.split(part)
+    found += (pieces.length - 1) * part.length
+    rest = pieces.join(' ')
+  }
+  return isLargeShare(found, password) && lengthOf(rest.replace(/\P{L}/gu, '')) < 6
 }
 
 const ROWS = [
@@ -86,6 +94,9 @@ function piecesOf(text: string): number {
   }
   return pieces
 }
+
+/** True when a word of this length is at least half of what one has to remember. */
+export const isLargeShare = (length: number, password: string): boolean => length * 2 >= piecesOf(password)
 
 const MIN_PIECES = 6
 

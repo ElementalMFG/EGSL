@@ -16,7 +16,7 @@ export function safeNext(value: unknown, siteOrigin: string): string {
   if (!URL.canParse(value, origin)) return FALLBACK
   const url = new URL(value, origin)
   const path = url.pathname + url.search + url.hash
-  // Checked again on what is returned, because parsing resolves `.` and `..`.
-  if (url.origin !== origin || FORBIDDEN.test(path)) return FALLBACK
+  // Checked again on what is returned: parsing resolves `.` and `..`, and encoding makes it longer.
+  if (url.origin !== origin || path.length > MAX_LENGTH || FORBIDDEN.test(path)) return FALLBACK
   return path
 }

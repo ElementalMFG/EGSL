@@ -34,9 +34,16 @@ describe('describeDevice', () => {
     expect(describeDevice(userAgent)).toBe(words)
   })
 
+  it('reads only the start of a long header, so it takes no time', () => {
+    const start = performance.now()
+    expect(describeDevice('Version/'.repeat(50_000))).toBe('Unknown browser')
+    expect(performance.now() - start).toBeLessThan(100)
+    expect(describeDevice(`${' '.repeat(512)}Firefox/140.0`)).toBe('Unknown browser')
+  })
+
   it('never repeats what was sent, and fits its column', async () => {
     await fc.assert(
-      fc.property(fc.string({ unit: 'binary' }), (text) => {
+      fc.property(fc.string({ unit: 'binary', maxLength: 100 }), (text) => {
         const words = describeDevice(`${WINDOWS} ${text} Chrome/140.0 <b>call 555</b>`)
         expect(words).toMatch(/^(Chrome|Edge|Opera|Firefox|Samsung Internet) on Windows$/)
       }),
