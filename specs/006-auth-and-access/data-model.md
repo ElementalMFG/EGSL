@@ -93,6 +93,8 @@ Functions called with the secret key take `p_actor`, because `auth.uid()` is emp
 
 `auth.admin_max_hours` 12, `auth.admin_idle_minutes` 120, `auth.customer_idle_days` 30, `auth.password_tries` 5, `auth.password_tries_per_address` 50, `auth.pause_minutes` 15, `auth.history_days` 90, `email.daily_allowance` 100, `auth.provider_key_ends` (date per provider, may be missing).
 
+A setting can only make a rule stricter than these values, never looser: otherwise an open admin browser could switch off its own limits without the phone. `auth.history_days` and `email.daily_allowance` are free.
+
 ## States of an admin
 
 ```text
