@@ -1,6 +1,6 @@
 -- 006 (US4 scenario 3, US3 scenario 8, FR-012): no identity of a provider whose address is not proven.
 begin;
-select plan(38);
+select plan(44);
 
 select results_eq(
   $$ select p.prosecdef, 'search_path=""' = any (p.proconfig), p.proacl::text ~ '(^\{|,)(anon|authenticated|service_role)?='
@@ -54,14 +54,20 @@ select pg_temp.refused(pg_temp.add('azure', data), format('Microsoft with %s', d
     ('{"email_verified": false, "custom_claims": {"xms_edov": true}}')
   ) as v(data);
 
--- Google and Apple ---------------------------------------------------------------------------------
+-- Google -------------------------------------------------------------------------------------------
 
-select lives_ok(pg_temp.add(provider, '{}'), format('%s with a confirmed address', provider))
-  from (values ('google'), ('apple')) as v(provider);
-select pg_temp.refused(pg_temp.add(provider, data), format('%s with %s', provider, data))
-  from (values ('google'), ('apple')) as p(provider),
-       (values ('{"email_verified": false}'::jsonb), ('{"email_verified": null}'), ('{"email": null}'), ('{"email": ""}'))
+select lives_ok(pg_temp.add('google', '{}'), 'Google with a confirmed address');
+select pg_temp.refused(pg_temp.add('google', data), format('Google with %s', data))
+  from (values ('{"email_verified": false}'::jsonb), ('{"email_verified": null}'), ('{"email": null}'), ('{"email": ""}'))
          as v(data);
+
+-- Apple and phones ---------------------------------------------------------------------------------
+
+-- The service calls every address of Apple verified, whatever Apple says, so its word proves nothing. Our server
+-- checks Apple's token itself and opens the session by a link (research R9).
+select pg_temp.refused(pg_temp.add('apple', data), format('Apple with %s', data))
+  from (values ('{}'::jsonb), ('{"email_verified": false}'), ('{"custom_claims": {"is_private_email": true}}')) as v(data);
+select pg_temp.refused(pg_temp.add('phone', '{"phone": "15550100", "phone_verified": true}'), 'a phone');
 
 -- The service keeps the name as the caller wrote it: /authorize?provider=AZURE works and is stored like that.
 select pg_temp.refused(pg_temp.add(provider, '{"custom_claims": {"xms_edov": true}}'),
@@ -86,5 +92,34 @@ select lives_ok(
        '{"email": "new-110@example.test", "email_verified": true, "custom_claims": {"xms_edov": "1"}}'
       where provider_id = 'stored' $$,
   'it can take a new address with proof');
+
+-- Somebody else's account --------------------------------------------------------------------------
+
+-- A row from before the rule, as it could stand in a restored copy.
+set local session_replication_role = replica;
+insert into auth.identities (provider_id, user_id, provider, identity_data) values
+  ('before', '00000000-0000-4000-8000-000000011001', 'azure', '{"email": "ann-110@example.test", "email_verified": true}');
+set local session_replication_role = origin;
+select pg_temp.refused(
+  $$ update auth.identities set user_id = '00000000-0000-4000-8000-000000011002' where provider_id = 'before' $$,
+  'an identity without proof cannot go to another account');
+select lives_ok(
+  $$ update auth.identities set user_id = '00000000-0000-4000-8000-000000011002' where provider_id = 'stored' $$,
+  'one with proof can');
+
+-- Soft deletion, as the service does it ------------------------------------------------------------
+
+select lives_ok($$ update auth.identities set identity_data = '{}' where provider_id in ('stored', 'before') $$,
+  'the service empties the identities of a deleted account');
+select lives_ok($$ update auth.identities set provider_id = 'hash' where provider_id = 'stored' $$,
+  'and gives them another id');
+select lives_ok(
+  $$ insert into auth.identities (provider_id, user_id, provider, identity_data)
+     values ('empty', '00000000-0000-4000-8000-000000011001', 'azure', '{}') $$, 'an empty one can be restored');
+select pg_temp.refused($$ update auth.identities set identity_data = '{"sub": "1"}' where provider_id = 'hash' $$,
+  'only exactly {} is empty');
+select pg_temp.refused(
+  $$ update auth.identities set identity_data = '{"email": "ben-110@example.test", "email_verified": true}'
+      where provider_id = 'hash' $$, 'and an emptied one is filled only with proof');
 select * from finish();
 rollback;

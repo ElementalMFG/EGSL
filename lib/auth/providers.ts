@@ -83,7 +83,11 @@ export function finishProvider(answer: {
     const { provider, next, stay } = started
 
     if (answer.errorCode === 'provider_email_needs_verification') return no('unconfirmed')
-    if (NOT_STORED.includes(answer.errorDescription ?? '')) return no('unconfirmed')
+    if (answer.errorDescription === NEW_ONE_REFUSED) {
+      logFault('storing the identity of a provider', { code: answer.errorCode })
+      return no('unconfirmed')
+    }
+    if (NO_PROVEN_ADDRESS.includes(answer.errorDescription ?? '')) return no('unconfirmed')
     if (answer.error === 'access_denied') return no('cancelled')
     if (answer.error) return unanswered('a provider', { code: answer.errorCode })
     const { code } = answer
@@ -117,10 +121,15 @@ export function finishProvider(answer: {
 }
 /**
  * The database stores no identity with an unproven address (trigger refuse_unproven_identity), and the service passes
- * that on as a fault of its own, with nothing but these sentences to know it by: for a new identity its own, for one
- * that it knows ours. The first would also hide a real fault at that step; the email link is then right as well.
+ * that on as a fault of its own, with nothing but its sentence to know it by. A real fault at that step reads the
+ * same. The email link is then right as well, but somebody should see it: hence the log.
  */
-const NOT_STORED = ['Error creating identity', 'the provider did not confirm this address']
+const NEW_ONE_REFUSED = 'Error creating identity'
+const NO_PROVEN_ADDRESS = [
+  // The same refusal for an identity that the service knows already: the sentence of the trigger.
+  'the provider did not confirm this address',
+  'Error getting user email from external provider',
+]
 const OLD_PROVIDER_CODE = [
   'flow_state_not_found',
   'flow_state_expired',
@@ -140,5 +149,5 @@ function vouchesFor(
   if (provider !== 'azure') return true
   const data = identities?.find((identity) => identity.provider === 'azure')?.identity_data
   const claims = z.object({ custom_claims: z.object({ xms_edov: z.unknown() }) }).safeParse(data)
-  return claims.success && [true, 1, 'true', '1'].some((yes) => yes === claims.data.custom_claims.xms_edov)
+  return claims.success && [true, 'true', '1'].some((yes) => yes === claims.data.custom_claims.xms_edov)
 }

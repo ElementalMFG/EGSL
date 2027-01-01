@@ -94,7 +94,7 @@ export function createProvider({ issuer, clientId }) {
       case 'PUT /__test/person': {
         try {
           const person = JSON.parse(await text(request))
-          if (!person.error && !person.email) throw new TypeError()
+          if (!person.error && person.email !== null && !person.email) throw new TypeError()
           // The same address is the same account, unless the test names another.
           const subject = createHash('sha256').update(String(person.email)).digest('hex')
           next = { name: 'Test Person', subject, ...person }
@@ -102,7 +102,7 @@ export function createProvider({ issuer, clientId }) {
         } catch {
           return response
             .writeHead(400)
-            .end('expected { email, name?, subject?, edov?, verified? } or { error }')
+            .end('expected { email (null for none), name?, subject?, edov?, verified? } or { error }')
         }
       }
       default:

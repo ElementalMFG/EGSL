@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { sql } from './support/database.ts'
-import { deleteLater, makePerson, newEmail, signIn } from './support/people.ts'
+import { asServer, asStranger, deleteLater, makePerson, newEmail, signIn } from './support/people.ts'
 import { type Microsoft, nextAtMicrosoft, throughMicrosoft } from './support/provider.ts'
 import { localStack, SITE_URL } from './support/stack.ts'
 import { expect, test } from './support/test.ts'
@@ -47,7 +47,7 @@ const accounts = (email: string) =>
     where u.email = '${email}' or u.raw_user_meta_data ->> 'email' = '${email}'
       or exists (select 1 from auth.identities i where i.user_id = u.id and i.email = '${email}')`)
 
-const UNPROVEN: [string, Omit<Extract<Microsoft, { email: string }>, 'email'>][] = [
+const UNPROVEN: [string, Omit<Extract<Microsoft, { email: unknown }>, 'email'>][] = [
   ['says nothing about it', {}],
   ['says no', { edov: false }],
   ['says "0"', { edov: '0' }],
@@ -105,4 +105,40 @@ test('a Microsoft account that is known cannot take the address of somebody else
   })
   expect(await accounts(victim.email)).toEqual([`${victim.id}|email|0`])
   expect((await comeFromMicrosoft({ email, subject, edov: true })).userId).toBe(userId)
+})
+
+test('a Microsoft account without an address is refused, new or known', async () => {
+  const [email, subject] = [newEmail(), randomUUID()]
+  const refused = { userId: null, answer: 'Error getting user email from external provider' }
+  expect(await comeFromMicrosoft({ email: null, subject })).toEqual(refused)
+  await comeFromMicrosoft({ email, subject, edov: true })
+  const before = await accounts(email)
+  expect(await comeFromMicrosoft({ email: null, subject })).toEqual(refused)
+  expect(await accounts(email)).toEqual(before)
+})
+
+test('a person with a Microsoft account can be deleted softly, and it opens a new account afterwards', async () => {
+  const [email, subject] = [newEmail(), randomUUID()]
+  const first = (await comeFromMicrosoft({ email, subject, edov: true })).userId ?? ''
+  expect((await asServer().auth.admin.deleteUser(first, true)).error).toBeNull()
+  const emptied = () =>
+    sql(`select identity_data, provider_id <> '${subject}' from auth.identities where user_id = '${first}'`)
+  expect(await emptied()).toEqual(['{}|t'])
+
+  const { userId } = await comeFromMicrosoft({ email, subject, edov: true })
+  expect(userId).not.toBe(first)
+  expect(await accounts(email)).toEqual([`${userId}|azure|1`])
+  expect(await emptied()).toEqual(['{}|t'])
+})
+
+// Apple's way is our own server's (research R9). Switched on at the service, every token of Apple would do.
+test('the service itself takes nobody from Apple', async () => {
+  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
+  const token = `${part({ alg: 'RS256' })}.${part({ iss: 'https://appleid.apple.com', sub: '1' })}.x`
+  const { error } = await asStranger().auth.signInWithIdToken({ provider: 'apple', token })
+  expect(error?.code).toBe('provider_disabled')
+  const started = await fetch(new URL('/auth/v1/authorize?provider=apple', localStack().API_URL), {
+    redirect: 'manual',
+  })
+  expect(started.status).toBe(400)
 })

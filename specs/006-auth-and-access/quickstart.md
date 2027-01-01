@@ -21,3 +21,14 @@
 ## Before launch (018)
 
 The trial of research R1 on the hosted service; each real provider once; emails to real inboxes; the clock of research R10.
+
+Providers on the hosted service, before any is offered:
+
+1. The migrations apply, and the trigger is enabled. This gives `O`:
+   `select tgenabled from pg_trigger where tgname = 'refuse_unproven_identity' and tgrelid = 'auth.identities'::regclass;`
+2. No row from before breaks the rule. Look at what this lists; it should be nothing, and each Microsoft row needs its proof:
+   `select id, provider, identity_data -> 'email_verified', identity_data #> '{custom_claims,xms_edov}' from auth.identities where provider <> 'email' and identity_data <> '{}';`
+3. The optional claim `xms_edov` is switched on in Entra. A work account and a personal account were both tried.
+4. Direct calls with an unproven address are refused, and the account with that address has no new identity or session.
+5. Manual linking is off. At the service only email and the providers in use are on; Apple, phone and anonymous stay off, also when our site offers Apple.
+6. After every update of the service: `npm run test:accounts -- provider-identity`. Our server knows its refusals by their wording.

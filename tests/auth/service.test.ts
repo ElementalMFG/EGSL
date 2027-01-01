@@ -881,7 +881,7 @@ describe('providers', () => {
     })
   })
 
-  it.each([[undefined], [false], ['0'], ['false']])(
+  it.each([[undefined], [false], ['0'], ['false'], [1]])(
     'refuses a Microsoft address whose proof is %j and removes the new account',
     async (edov) => {
       const { startProvider, finishProvider } = await load()
@@ -922,6 +922,14 @@ describe('providers', () => {
       'unconfirmed',
     ],
     [{ error: 'server_error', errorDescription: 'the provider did not confirm this address' }, 'unconfirmed'],
+    [
+      {
+        error: 'server_error',
+        errorCode: 'unexpected_failure',
+        errorDescription: 'Error getting user email from external provider',
+      },
+      'unconfirmed',
+    ],
     [{ error: 'server_error', errorCode: 'unexpected_failure' }, 'down'],
     [{ error: 'server_error', errorDescription: 'Error creating flow state' }, 'down'],
     [{}, 'start_again'],
@@ -929,6 +937,20 @@ describe('providers', () => {
     const { startProvider, finishProvider } = await load()
     await startProvider('azure', { next: '/', stay: false })
     expect(await finishProvider(answer)).toEqual({ ok: false, reason })
+  })
+
+  // Otherwise nobody notices when the service stores the proof in another form and everybody is refused.
+  it.each([
+    ['Error creating identity', 1],
+    ['the provider did not confirm this address', 0],
+    ['Error getting user email from external provider', 0],
+  ])('writes "%s" into the log %i times', async (errorDescription, times) => {
+    const { startProvider, finishProvider } = await load()
+    await startProvider('azure', { next: '/', stay: false })
+    await finishProvider({ error: 'server_error', errorCode: 'unexpected_failure', errorDescription })
+    expect(logged).toEqual(
+      Array(times).fill(['Sign-in: storing the identity of a provider failed (unexpected_failure)']),
+    )
   })
 
   it('takes no answer that this browser did not ask for', async () => {

@@ -3,7 +3,8 @@ import { PROVIDER_PORT, SITE_URL } from './stack.ts'
 
 export type Microsoft =
   | {
-      email: string
+      /** Null: the account has none, or the person does not give it. */
+      email: string | null
       name?: string
       subject?: string
       /** What Microsoft says about the address in `xms_edov`; left out, it says nothing. */
