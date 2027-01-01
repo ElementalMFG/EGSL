@@ -995,6 +995,9 @@ describe('providers', () => {
   it.each([
     [{ error: 'access_denied' }, 'cancelled'],
     [{ error: 'access_denied', errorCode: 'provider_email_needs_verification' }, 'unconfirmed'],
+    // An account that is shut, and an address that another account holds. Nobody cancelled.
+    [{ error: 'access_denied', errorCode: 'user_banned' }, 'start_again'],
+    [{ error: 'access_denied', errorCode: 'email_exists' }, 'start_again'],
     // The two answers after the database refused the identity (migration proven_provider_identities): a new one,
     // and one that is known. Seen at v2.200.0 of the service.
     [

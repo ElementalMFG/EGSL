@@ -22,15 +22,7 @@ import { serverEnv } from '@/lib/env/server'
 
 export type Provider = 'google' | 'azure'
 type TryKind =
-  | 'password'
-  | 'code'
-  | 'link'
-  | Provider
-  | 'apple'
-  | 'app_code'
-  | 'setup_code'
-  | 'password_set'
-  | 'sign_out_everywhere'
+  'password' | 'code' | 'link' | Provider | 'app_code' | 'setup_code' | 'password_set' | 'sign_out_everywhere'
 
 const MARK_COOKIE = 'eg-browser'
 const MARK_SECONDS = 400 * 86_400
@@ -143,7 +135,7 @@ export async function openVisit() {
 export type Visit = Awaited<ReturnType<typeof openVisit>>
 
 /** Who is signed in in this browser, checked by the signature of the token. */
-export async function personOf({ auth }: Visit): Promise<Person | null> {
+async function personOf({ auth }: Visit): Promise<Person | null> {
   const { data, error } = await auth.getClaims()
   if (isDown(error)) unanswered('reading the session', error)
   const claims = claimsSchema.safeParse(data?.claims)
@@ -182,7 +174,7 @@ export async function accountOf({ server }: Visit, email: string): Promise<strin
 
 /**
  * A link and a code for this address, which end the ones before. Makes the account when there is none, except for a
- * `recovery`: null. Whoever holds the answer can sign in, so it goes to the mailbox or is used up at once.
+ * `recovery`: null. Whoever holds the answer can sign in, so it goes to the mailbox only.
  */
 export async function makeLink(server: Visit['server'], type: 'magiclink' | 'recovery', email: string) {
   const make = async (type: 'magiclink' | 'recovery') => {

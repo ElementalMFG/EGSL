@@ -165,7 +165,6 @@ export function stubEnvironment(more: Record<string, string | undefined> = {}) {
     NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: undefined,
     STRIPE_SECRET_KEY: undefined,
     STRIPE_WEBHOOK_SECRET: undefined,
-    NEXT_PUBLIC_APPLE_CLIENT_ID: undefined,
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: undefined,
     TURNSTILE_SECRET_KEY: undefined,
     ...more,

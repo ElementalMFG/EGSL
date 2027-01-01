@@ -35,7 +35,7 @@ import { serverEnv } from '@/lib/env/server'
 import { sendEmail } from '@/lib/email/send'
 
 // Signs people in with a password or a code, sets passwords and signs out (specs/006 research R2 to R7).
-// Admins' app codes are in admin-apps.ts, Google, Microsoft and Apple in providers.ts. Call it from Server Actions and
+// Admins' app codes are in admin-apps.ts, Google and Microsoft in providers.ts. Call it from Server Actions and
 // route handlers, which can write cookies. Nothing here throws for a wrong password, a limit or a service that
 // is down: each function returns a reason. The pages turn reasons into sentences.
 
