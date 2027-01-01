@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from '@testing-library/react'
+import { Activity } from 'react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Reveal } from '@/components/effects/reveal'
@@ -117,6 +118,46 @@ describe('Reveal', () => {
     expect(mark()).not.toBe('waiting')
     await scrollTo(SCREEN + 400)
     expect(mark()).not.toBe('waiting')
+  })
+
+  // Next.js keeps a page that was left in a hidden <Activity>, and shows it again from its top.
+  describe('on a page that is left and opened again', () => {
+    const at = (mode: 'visible' | 'hidden') => <Activity mode={mode}>{LIST}</Activity>
+    const open = async (place: number) => {
+      top = place
+      const page = await act(async () => render(at('visible')))
+      return async () => {
+        await act(async () => page.rerender(at('hidden')))
+        top = SCREEN + 400
+        await act(async () => page.rerender(at('visible')))
+      }
+    }
+
+    it('is not hidden when it was seen by scrolling', async () => {
+      const leaveAndReturn = await open(SCREEN + 400)
+      await scrollTo(200)
+      expect(mark()).toBe('shown')
+      // With or without a mark: what matters is that nothing hides it. That nothing moves is in e2e/home.spec.ts.
+      await leaveAndReturn()
+      expect(mark()).not.toBe('waiting')
+      await scrollTo(200)
+      expect(mark()).not.toBe('waiting')
+    })
+
+    it('is not hidden when it was on the screen from the start', async () => {
+      const leaveAndReturn = await open(200)
+      expect(mark()).toBeNull()
+      await leaveAndReturn()
+      expect(mark()).toBeNull()
+    })
+
+    it('still waits when it has not been seen', async () => {
+      const leaveAndReturn = await open(SCREEN + 400)
+      await leaveAndReturn()
+      expect(mark()).toBe('waiting')
+      await scrollTo(200)
+      expect(mark()).toBe('shown')
+    })
   })
 
   it('marks nothing under reduced motion', async () => {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { cn } from 'cn'
 
 /**
@@ -17,14 +17,19 @@ export function Reveal({
   children: ReactNode
 }) {
   const [mark, setMark] = useState<'waiting' | 'shown'>()
+  // Outlives a visit: Next.js keeps a page that is left, and this starts again when the visitor comes back.
+  const seen = useRef(false)
 
   const watch = useCallback((list: HTMLElement | null) => {
+    // Without the mark: the browser would play the animation of 'shown' once more.
+    if (seen.current) return setMark(undefined)
     if (!list || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const observer = new IntersectionObserver((entries) => {
       const last = entries.at(-1)
       if (!last) return
       if (!last.isIntersecting && last.boundingClientRect.top > 0) return setMark('waiting')
       // Seen, or already above the screen. A list that never waited needs no mark.
+      seen.current = true
       setMark((before) => before && 'shown')
       observer.disconnect()
     })
