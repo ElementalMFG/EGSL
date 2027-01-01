@@ -307,6 +307,26 @@ for (const { path } of PAGES) {
   }
 }
 
+// The header is always in view, so the browser has no reason to scroll to it. One that does takes visitors
+// away from what they were reading, and Back and Forward then return to the wrong place.
+test('moving through the header with Tab leaves the page where it is', async ({ page }) => {
+  await visit(page, '/', { width: 390, height: 844 })
+  const header = page.getByRole('banner')
+  await header.getByRole('link').first().focus()
+  await page.evaluate(() => window.scrollTo({ top: 1500, behavior: 'instant' }))
+  const place = () => page.evaluate(() => Math.round(window.scrollY))
+  await expect.poll(place).toBe(1500)
+
+  const menu = header.getByRole('button', { name: 'Menu', exact: true })
+  for (const key of ['Tab', 'Shift+Tab']) {
+    for (let presses = 0; presses < 2; presses++) await page.keyboard.press(key)
+    await expect(key === 'Tab' ? menu : header.getByRole('link').first()).toBeFocused()
+    // Safari scrolls a moment after the focus has moved.
+    await settled(page)
+    expect.soft(await place(), `after ${key}, in pixels from the top`).toBe(1500)
+  }
+})
+
 /** The colour of the focus ring: contracts/design-tokens.md. */
 const RING = rgb(CONTRACT.get('ring')!)
 
