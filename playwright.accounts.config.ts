@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { ROBOT_KEYS, ROBOTS_NODE_OPTIONS } from './e2e/accounts/support/robots.ts'
 import { JOBS_SECRET, localStack, PROVIDER_PORT, SITE_PORT, SITE_URL } from './e2e/accounts/support/stack.ts'
 
 // The flows of sign-in, against the real service and mail catcher of the local stack (specs/006 research
@@ -55,8 +56,9 @@ export default defineConfig({
         EMAIL_FROM: 'site@example.test',
         OWNER_ALERT_EMAIL: '',
         AUTH_PROVIDERS: 'azure',
-        NEXT_PUBLIC_TURNSTILE_SITE_KEY: '',
-        TURNSTILE_SECRET_KEY: '',
+        // Cloudflare's published test keys; a stand-in answers for its service.
+        ...ROBOT_KEYS,
+        NODE_OPTIONS: ROBOTS_NODE_OPTIONS,
         // Each test is a visitor of its own by sending its own x-forwarded-for.
         TRUST_PROXY_HEADER: '1',
       },
