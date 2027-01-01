@@ -28,10 +28,30 @@ const layoutFaults = (root: Locator): Promise<string[]> =>
       name: string
       element: Element
       box: DOMRect
+      /** The innermost area that scrolls around it, if any. */
+      list: Element | undefined
+      /** Its box without what is scrolled out of sight. */
+      seen: DOMRect
     }
     const faults = new Set<string>()
     const SCROLLS = /auto|scroll/
     const CUTS = /hidden|clip/
+
+    /** Where a box stands, and how much of it the areas that scroll leave to be seen, from `from` outwards. */
+    const place = (box: DOMRect, from: Element | null): Pick<Piece, 'box' | 'list' | 'seen'> => {
+      let list: Element | undefined
+      let { left, top, right, bottom } = box
+      for (let part = from; part && part !== document.body; part = part.parentElement) {
+        const { overflowX, overflowY } = getComputedStyle(part)
+        if (!SCROLLS.test(overflowX) && !SCROLLS.test(overflowY)) continue
+        list ??= part
+        const outer = part.getBoundingClientRect()
+        const [x, y] = [outer.left + part.clientLeft, outer.top + part.clientTop]
+        ;[left, right] = [Math.max(left, x), Math.min(right, x + part.clientWidth)]
+        ;[top, bottom] = [Math.max(top, y), Math.min(bottom, y + part.clientHeight)]
+      }
+      return { box, list, seen: new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top)) }
+    }
 
     /** Shown to the eye: not left out, not clipped away for screen readers only. */
     const shown = (element: Element) => {
@@ -82,7 +102,8 @@ const layoutFaults = (root: Locator): Promise<string[]> =>
       const range = document.createRange()
       range.selectNodeContents(node)
       for (const box of range.getClientRects()) {
-        if (box.width > 1) texts.push({ name: `"${node.nodeValue.trim().slice(0, 40)}"`, element, box })
+        if (box.width <= 1) continue
+        texts.push({ name: `"${node.nodeValue.trim().slice(0, 40)}"`, element, ...place(box, element) })
       }
     }
     for (const text of texts) {
@@ -109,7 +130,11 @@ const layoutFaults = (root: Locator): Promise<string[]> =>
       ),
     ]
       .filter((element) => shown(element) && !element.closest('[aria-hidden="true"]'))
-      .map((element) => ({ name: nameOf(element), element, box: element.getBoundingClientRect() }))
+      .map((element) => ({
+        name: nameOf(element),
+        element,
+        ...place(element.getBoundingClientRect(), element.parentElement),
+      }))
     for (const control of controls) checkCut(control, control.element.parentElement, 0)
 
     /** Whether two boxes share more than a hairline. */
@@ -126,7 +151,9 @@ const layoutFaults = (root: Locator): Promise<string[]> =>
         for (const b of pieces.slice(i + 1)) {
           if (a.element.contains(b.element) || b.element.contains(a.element)) continue
           if (isCopy(a, b)) continue
-          if (overlap(a.box, b.box, slack(a, b))) faults.add(`${a.name} lies on ${b.name}`)
+          // Two in the same list can both be scrolled to, so there the whole of them counts.
+          const part = a.list === b.list ? 'box' : 'seen'
+          if (overlap(a[part], b[part], slack(a, b))) faults.add(`${a.name} lies on ${b.name}`)
         }
       })
     }
@@ -194,6 +221,29 @@ test('the check itself: only a hidden copy exactly under the same words is no ov
   expect(await faults(), 'a copy that has slipped').toContainEqual(OVERLAP)
   await planted(true, 0, 'Sample words over the tagline')
   expect(await faults(), 'other words').toContainEqual(OVERLAP)
+})
+
+test('the check itself: what is scrolled out of sight lies on nothing, and what can be seen does', async ({
+  page,
+}) => {
+  await visit(page, '/')
+  /** The faults of a list, 100 pixels high, with a button below it. One of its items or the button can move up. */
+  const faults = async (moved: { item?: number; below?: number }) => {
+    const root = page.locator('main')
+    await root.evaluate((main, { item = 0, below = 0 }) => {
+      const items = [0, 1, 2, 3].map(
+        (i) =>
+          `<button style="display: block; position: relative; height: 40px; top: ${i === 3 ? -item : 0}px">Item ${i}</button>`,
+      )
+      main.innerHTML = `<div style="height: 100px; overflow-y: auto">${items.join('')}</div>
+        <button style="position: relative; height: 40px; top: ${-below}px">Below</button>`
+    }, moved)
+    return layoutFaults(root)
+  }
+  // Item 2 is half hidden, and item 3 would stand on the button.
+  expect(await faults({})).toEqual([])
+  expect(await faults({ item: 20 }), 'inside the list, out of sight').toEqual(['"Item 2" lies on "Item 3"'])
+  expect(await faults({ below: 15 }), 'on the list').toEqual(['"Item 2" lies on "Below"'])
 })
 
 for (const { path } of PAGES) {

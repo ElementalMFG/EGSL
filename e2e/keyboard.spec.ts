@@ -31,7 +31,17 @@ interface Stop {
 interface Target {
   name: string
   area: string
-  box: { top: number; bottom: number; left: number; right: number }
+  box: Box
+  /** The innermost area that scrolls around it, by number; -1 if none. */
+  list: number
+  /** Its box, pushed to the edge of that area where it is scrolled out of sight. */
+  seen: Box
+}
+interface Box {
+  top: number
+  bottom: number
+  left: number
+  right: number
 }
 
 /** Numbers everything the Tab key should reach, and returns the names of it and of what it cannot reach. */
@@ -55,14 +65,41 @@ const numberStops = (page: Page): Promise<{ targets: Target[]; unreachable: stri
         !element.matches(':disabled, [aria-disabled="true"], [data-disabled]'),
     )
     const stops = usable.filter((element) => element.tabIndex >= 0)
+    const lists: Element[] = []
+    /** The areas that scroll around an element, the innermost first. */
+    const scrollers = (element: Element) => {
+      const found: Element[] = []
+      for (let part = element.parentElement; part && part !== document.body; part = part.parentElement) {
+        const { overflowX, overflowY } = getComputedStyle(part)
+        if (/auto|scroll/.test(`${overflowX} ${overflowY}`)) found.push(part)
+      }
+      return found
+    }
+    const pushedInto = (box: Box, part: Element): Box => {
+      const outer = part.getBoundingClientRect()
+      const [x, y] = [outer.left + part.clientLeft, outer.top + part.clientTop]
+      const across = (at: number) => Math.min(Math.max(at, x), x + part.clientWidth)
+      const down = (at: number) => Math.min(Math.max(at, y), y + part.clientHeight)
+      return {
+        top: down(box.top),
+        bottom: down(box.bottom),
+        left: across(box.left),
+        right: across(box.right),
+      }
+    }
     stops.forEach((element, i) => element.setAttribute('data-stop', String(i)))
     return {
       targets: stops.map((element) => {
         const { top, bottom, left, right } = element.getBoundingClientRect()
+        const box = { top, bottom, left, right }
+        const around = scrollers(element)
+        if (around[0] && !lists.includes(around[0])) lists.push(around[0])
         return {
           name: nameOf(element),
           area: element.closest('header, main, footer')?.tagName.toLowerCase() ?? 'page',
-          box: { top, bottom, left, right },
+          box,
+          list: around[0] ? lists.indexOf(around[0]) : -1,
+          seen: around.reduce(pushedInto, box),
         }
       }),
       // Inside these the arrow keys move, and only one member is a stop.
@@ -120,6 +157,8 @@ const readStop = (page: Page): Promise<Stop | null> =>
     // Firefox and Safari leave a stop where it is when a part of it shows already.
     const shown = Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0)
     if (shown < Math.min(box.height, 8) - 0.5) faults.push('is outside the window')
+    /** What the lists around it leave to be seen. */
+    const seen = { top: box.top, bottom: box.bottom }
     for (let part = element.parentElement; part && part !== document.body; part = part.parentElement) {
       const { overflow, overflowY } = getComputedStyle(part)
       if (overflow === 'visible') continue
@@ -127,10 +166,18 @@ const readStop = (page: Page): Promise<Stop | null> =>
       const inner = { left: left + part.clientLeft, top: top + part.clientTop }
       const limit = { ...inner, right: inner.left + part.clientWidth, bottom: inner.top + part.clientHeight }
       const place = `<${part.tagName.toLowerCase()} data-slot="${part.dataset.slot}">`
-      // A panel that scrolls, such as a long phone menu, is treated as the window is.
       if (/auto|scroll/.test(overflowY) && part.scrollHeight > part.clientHeight) {
+        seen.top = Math.max(seen.top, limit.top)
+        seen.bottom = Math.min(seen.bottom, limit.bottom)
         const inside = Math.min(box.bottom, limit.bottom) - Math.max(box.top, limit.top)
-        if (inside < Math.min(box.height, 8) - 0.5) faults.push(`is outside ${place}`)
+        // In a list the whole stop must show. A panel that scrolls as a whole, such as the long phone menu, is
+        // treated as the window is.
+        const least = part.matches('[role="dialog"]') ? 8 : part.clientHeight
+        if (inside < Math.min(box.height, least) - 0.5) {
+          faults.push(
+            `shows ${Math.max(0, Math.round(inside))} of its ${Math.round(box.height)} pixels in ${place}`,
+          )
+        }
         cut(place, { ...limit, top: -Infinity, bottom: Infinity })
       } else {
         cut(place, limit)
@@ -143,8 +190,8 @@ const readStop = (page: Page): Promise<Stop | null> =>
     if (header && !header.contains(element) && style.position !== 'fixed' && box.top < line - 0.5) {
       faults.push(`${Math.round(line - box.top)} pixels of it are behind the header`)
     }
-    const over = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2)
-    if (over && !element.contains(over) && !over.contains(element)) {
+    const over = document.elementFromPoint((box.left + box.right) / 2, (seen.top + seen.bottom) / 2)
+    if (seen.top < seen.bottom && over && !element.contains(over) && !over.contains(element)) {
       faults.push(`<${over.tagName.toLowerCase()}> lies on top of it`)
     }
 
@@ -177,12 +224,56 @@ const jumpsBack = (stops: Target[]) =>
   stops.flatMap((stop, i) => {
     const last = stops[i - 1]
     if (!last || last.area !== stop.area) return []
-    const [from, to] = [last.box, stop.box]
+    // Two in the same list can both be scrolled to, so there the whole of them counts.
+    const part = last.list === stop.list ? 'box' : 'seen'
+    const [from, to] = [last[part], stop[part]]
     const sameColumn = to.left < from.right - 1 && from.left < to.right - 1
     const sameLine = to.top < from.bottom - 1 && from.top < to.bottom - 1
     const back = (sameColumn && to.bottom <= from.top + 1) || (sameLine && to.right <= from.left + 1)
     return back ? [`from "${last.name}" back to "${stop.name}"`] : []
   })
+
+test('the check itself: a list that scrolls neither jumps nor hides, and real faults are named', async ({
+  page,
+}) => {
+  await visit(page, '/contact', { width: 800, height: 600 })
+  /** A list, 100 pixels high, and a button, below it unless the styles say otherwise. */
+  const plant = (styles: { item?: string; below?: string }) =>
+    page.locator('main').evaluate((main, { item = '', below = '' }) => {
+      const items = [0, 1, 2, 3].map(
+        (i) =>
+          `<button style="display: block; position: relative; height: 40px; ${i === 3 ? item : ''}">Item ${i}</button>`,
+      )
+      main.innerHTML = `<div style="position: relative; top: 60px; width: 200px; height: 100px; overflow-y: auto; padding: 0 8px">${items.join('')}</div>
+        <button style="position: relative; top: 60px; height: 40px; ${below}">Below</button>`
+    }, styles)
+  const jumps = async () => {
+    const { targets } = await numberStops(page)
+    return jumpsBack(targets.filter(({ area }) => area === 'main'))
+  }
+
+  await plant({})
+  expect(await jumps()).toEqual([])
+  await plant({ item: 'top: -100px' })
+  expect(await jumps(), 'inside the list').toEqual(['from "Item 2" back to "Item 3"'])
+  await plant({ below: 'top: -95px' })
+  expect(await jumps(), 'out of the list').toEqual(['from "Item 3" back to "Below"'])
+
+  await plant({})
+  const item = page.getByRole('button', { name: 'Item 2' })
+  await item.focus()
+  const faultsAt = async (top: number) => {
+    await item.evaluate((element, y) => element.parentElement?.scrollTo({ top: y, behavior: 'instant' }), top)
+    return (await readStop(page))?.faults
+  }
+  expect(await faultsAt(40), 'wholly in view').toEqual([])
+  expect(await faultsAt(0), 'half hidden').toEqual([
+    expect.stringMatching(/^shows 20 of its 40 pixels in <div/),
+  ])
+  await plant({ below: 'top: 0' })
+  await item.focus()
+  expect(await faultsAt(40), 'under the button').toEqual(['<button> lies on top of it'])
+})
 
 for (const { path } of PAGES) {
   for (const size of SIZES) {
