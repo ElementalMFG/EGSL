@@ -19,6 +19,7 @@ export type SignedIn = Exclude<Access, 'none'>
 export type Reason =
   | 'wrong' // password or code
   | 'paused' // too many tries
+  | 'paused_visitor' // too many wrong passwords of this visitor, whatever the addresses; up to an hour
   | 'used' // an app code that was right, but works only once
   | 'used_up' // no email can go out today
   | 'old_link'

@@ -175,18 +175,24 @@ export type Verdict<Value = unknown, Why extends Reason = Reason> =
 type ValueOf<Given extends Verdict> = Extract<Given, { value: unknown }>['value']
 type ReasonOf<Given extends Verdict> = Extract<Given, { reason: Reason }>['reason']
 
+type Pause<Strict extends boolean> = 'paused' | (Strict extends true ? 'paused_visitor' : never)
+
 /**
  * Asks the limits, lets `judge` decide, and closes the try, also after a fault: an open one counts as wrong.
  * A success that cannot be written down is none, unless it `stands`: what was done cannot be undone.
  * `strict`: a password of a visitor who passed no check against robots, who can try only a few addresses.
  */
-export async function attempt<Given extends Verdict>(
+export async function attempt<Given extends Verdict, Strict extends boolean = false>(
   visit: Visit,
   kind: TryKind,
   who: { email?: string; userId?: string | null },
   judge: () => Promise<Given>,
-  { dropMark = false, stands = false, strict = false } = {},
-): Promise<{ ok: true; value: ValueOf<Given> } | Refusal<ReasonOf<Given> | 'paused' | 'down'>> {
+  {
+    dropMark = false,
+    stands = false,
+    strict,
+  }: { dropMark?: boolean; stands?: boolean; strict?: Strict } = {},
+): Promise<{ ok: true; value: ValueOf<Given> } | Refusal<ReasonOf<Given> | Pause<Strict> | 'down'>> {
   const { server } = visit
   const rows = await answerOf(
     'sign_in_gate',
@@ -196,15 +202,16 @@ export async function attempt<Given extends Verdict>(
       p_user_id: orNull(who.userId ?? null),
       p_ip: visit.ip,
       p_mark_hash: visit.markHash,
-      p_strict: strict,
+      p_strict: strict ?? false,
     }),
   )
   const gate = z
-    .tuple([z.object({ decision: z.enum(['ok', 'paused']), event_id: z.number() })])
+    .tuple([z.object({ decision: z.enum(['ok', 'paused', 'paused_visitor']), event_id: z.number() })])
     .safeParse(rows)
   if (!gate.success) return unanswered('sign_in_gate')
   const [{ decision, event_id: eventId }] = gate.data
-  if (decision === 'paused') return no('paused')
+  // Only a strict try gets the second one.
+  if (decision !== 'ok') return no(decision as Pause<Strict>)
 
   let verdict: Verdict<ValueOf<Given>, ReasonOf<Given> | 'down'>
   try {
@@ -247,14 +254,14 @@ export function refusedBy<Why extends Reason>(
 }
 
 /** One way of signing in: the try, then the session, with the mark and "Stay signed in". */
-export async function openSession<Why extends Reason>(
+export async function openSession<Why extends Reason, Strict extends boolean = false>(
   visit: Visit,
   kind: TryKind,
   who: { email?: string; userId?: string | null },
   stay: boolean,
   judge: () => Promise<Verdict<null, Why>>,
-  { strict = false } = {},
-): Promise<Result<{ access: SignedIn }, Why | 'paused' | 'down'>> {
+  { strict }: { strict?: Strict } = {},
+): Promise<Result<{ access: SignedIn }, Why | Pause<Strict> | 'down'>> {
   // Not before there is a new session: the browser may still hold an older one, which stays.
   let opened = false
   const tried = await attempt(

@@ -155,7 +155,7 @@ describe('signing in', () => {
           '192.0.2.78', null, true)`,
       ]),
     )
-    expect(answers(results)).toEqual([...times(10, 'ok'), ...times(10, 'paused')])
+    expect(answers(results)).toEqual([...times(10, 'ok'), ...times(10, 'paused_visitor')])
   })
 
   it('does not stand in the way of deleting the person who signs in', async () => {

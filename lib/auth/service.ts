@@ -52,7 +52,7 @@ async function accountOf({ server }: Visit, email: string): Promise<string | nul
 
 /**
  * `access` is the next step: an admin is not in before verifyAppCode(). A visitor without a passed check against robots
- * (`checkedForRobots`) is also `paused` after ten wrong passwords in an hour over all addresses, except in a browser
+ * (`checkedForRobots`) is `paused_visitor` after ten wrong passwords in an hour over all addresses, except in a browser
  * in which this person signed in before.
  */
 export function signInWithPassword(input: {
@@ -60,7 +60,7 @@ export function signInWithPassword(input: {
   password: string
   stay: boolean
   checkedForRobots: boolean
-}): Promise<Result<{ access: SignedIn }, 'wrong' | 'paused' | 'down'>> {
+}): Promise<Result<{ access: SignedIn }, 'wrong' | 'paused' | 'paused_visitor' | 'down'>> {
   const signIn = async () => {
     const visit = await openVisit()
     const email = normalEmail(input.email)

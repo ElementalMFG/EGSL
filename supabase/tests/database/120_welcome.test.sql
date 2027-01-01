@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public, pg_temp;
-select plan(8);
+select plan(10);
 
 create function pg_temp.person(n int) returns uuid language sql immutable as $$
   select ('00000000-0000-4000-8000-0000000012' || lpad(n::text, 2, '0'))::uuid $$;
@@ -22,6 +22,17 @@ update auth.users set email = 'welcome1b@example.test', email_confirmed_at = now
 select is(pg_temp.welcomes(1), 1::bigint, 'no other one for a new address');
 select pg_temp.join(2, now());
 select is(pg_temp.welcomes(2), 1::bigint, 'one for an account that begins confirmed, as with a provider');
+
+update auth.users set deleted_at = now() where id = pg_temp.person(2);
+update auth.users set deleted_at = null where id = pg_temp.person(2);
+select is((select count(*) from public.customers where id = pg_temp.person(2)) || ' ' || pg_temp.welcomes(2), '1 1',
+  'no other one when a deleted account comes back');
+-- The service allows a second account with an address only for company sign-on. Its row has no address.
+select pg_temp.join(4, null);
+update auth.users set is_sso_user = true, email = 'welcome2@example.test', email_confirmed_at = now()
+ where id = pg_temp.person(4);
+select is((select count(*) from public.customers where id = pg_temp.person(4) and email is null) || ' '
+  || pg_temp.welcomes(4) || ' ' || pg_temp.welcomes(2), '1 1 1', 'one for each of two accounts with one address');
 
 delete from public.customers where id = pg_temp.person(1);
 delete from public.jobs;

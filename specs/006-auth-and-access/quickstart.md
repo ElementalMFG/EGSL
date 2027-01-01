@@ -20,6 +20,8 @@
 
 ## Before launch (018)
 
+The first request of a link from an email still has its token in the address (`/auth/confirm?token=…`); only the redirect after it takes it out. Check what the host's request log keeps of addresses, for how long and who reads it (FR-025). A token is worth nothing once it is used, or after an hour.
+
 The trial of research R1 on the hosted service; each real provider once; emails to real inboxes; the clock of research R10.
 
 Providers on the hosted service, before any is offered:

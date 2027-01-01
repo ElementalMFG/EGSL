@@ -220,14 +220,14 @@ describe('signInWithPassword', () => {
   })
 
   describe('of a visitor who tries many addresses', () => {
-    // As the database counts: wrong ones of a visitor over all addresses (130_visitor_gate.test.sql).
+    // A stand-in for the count, which is the database's: 130_visitor_gate.test.sql and tests/db prove the ten.
     beforeEach(() => {
       let wrong = 0
       service.on('POST auth/token?password', () => refusal(400, 'invalid_credentials'))
       service.on('POST rpc/sign_in_gate', ({ body }) => {
         const paused = body.p_strict === true && wrong >= 10
         if (!paused) wrong += 1
-        return Response.json([{ decision: paused ? 'paused' : 'ok', event_id: 41 }])
+        return Response.json([{ decision: paused ? 'paused_visitor' : 'ok', event_id: 41 }])
       })
     })
     const tries = async (count: number, checkedForRobots: boolean) => {
@@ -245,15 +245,15 @@ describe('signInWithPassword', () => {
       return answers.map((answer) => (answer.ok ? 'ok' : answer.reason))
     }
 
-    it('looks at ten and pauses the rest, also all at once', async () => {
+    it('asks the gate for a strict count, and hands on no password that it pauses', async () => {
       const answers = await tries(12, false)
       expect(answers.filter((answer) => answer === 'wrong')).toHaveLength(10)
-      expect(answers.filter((answer) => answer === 'paused')).toHaveLength(2)
+      expect(answers.filter((answer) => answer === 'paused_visitor')).toHaveLength(2)
       // The service hears only of those.
       expect(service.bodies('POST auth/token?password')).toHaveLength(10)
     })
 
-    it('pauses nobody who passed the check', async () => {
+    it('asks for no strict count after a passed check', async () => {
       expect(new Set(await tries(12, true))).toEqual(new Set(['wrong']))
     })
 
@@ -270,7 +270,7 @@ describe('signInWithPassword', () => {
       const unknown = await signIn({ checkedForRobots: false })
       service.on('GET customers', [{ id: PERSON }])
       expect(await signIn({ checkedForRobots: false })).toEqual(unknown)
-      expect(unknown).toEqual({ ok: false, reason: 'paused' })
+      expect(unknown).toEqual({ ok: false, reason: 'paused_visitor' })
     })
   })
 
@@ -287,6 +287,7 @@ describe('signInWithPassword', () => {
       () => service.on('POST auth/token?password', () => refusal(400, 'invalid_credentials')),
       () => service.on('POST rpc/sign_in_gate', [{ decision: 'paused', event_id: 41 }]),
       () => service.on('POST rpc/sign_in_gate', unreachable),
+      () => service.on('POST rpc/sign_in_gate', [{ decision: 'paused_visitor', event_id: 41 }]),
     ]) {
       prepare()
       const start = performance.now()
