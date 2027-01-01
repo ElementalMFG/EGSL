@@ -25,6 +25,8 @@ jobs:
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-publishable
       SUPABASE_SECRET_KEY: ci-placeholder-not-a-secret
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      AUTH_HASH_KEY: ci-placeholder-hash-key-not-a-secret
+      JOBS_SECRET: ci-placeholder-jobs-not-a-secret
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -112,16 +114,49 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  # Signing in, against the real sign-in service and mail catcher of a local stack (npm run test:accounts).
+  accounts:
+    name: Sign-in flows (local stack)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Not secrets: the stand-in for Microsoft, as in .env.example.
+    env:
+      SUPABASE_AUTH_EXTERNAL_AZURE_CLIENT_ID: eg-accounts
+      SUPABASE_AUTH_EXTERNAL_AZURE_SECRET: stand-in
+      SUPABASE_AUTH_EXTERNAL_AZURE_URL: http://host.docker.internal:3198
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: 0
+      - run: npx supabase start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Many people at the same moment
+        run: npm run test:db:parallel
+      - run: npm run test:accounts
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-accounts
+          path: playwright-report/
+          retention-days: 7
+
   e2e:
     name: E2E + accessibility (production build)
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: browsers
+    needs: [browsers, accounts]
     # Always, because a skipped job counts as passed for a required check.
     if: always()
     steps:
       - name: Every part of the browser tests passed
         run: test "${{ needs.browsers.result }}" = success
+      - name: The sign-in flows passed
+        run: test "${{ needs.accounts.result }}" = success
 
   secrets:
     name: Secret scan (full history)
