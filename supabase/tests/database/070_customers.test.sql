@@ -1,7 +1,7 @@
 -- 006 Task 2 (T005; FR-014, FR-018, US3 scenario 8): customers, session_is_live() and audit_changes().
 begin;
 \ir support/sign_in.psql
-select plan(80);
+select plan(114);
 
 -- Objects and rights -------------------------------------------------------------------------------
 
@@ -38,10 +38,12 @@ select results_eq(
   $$ select proname::text collate "default", prosecdef, coalesce('search_path=""' = any (proconfig), false)
        from pg_proc
       where pronamespace = 'public'::regnamespace
-        and proname in ('session_is_live', 'audit_changes', 'sync_customer', 'follow_auth_user')
+        and proname in ('session_is_live', 'audit_changes', 'sync_customer', 'follow_auth_user',
+                        'repair_customers')
       order by 1 $$,
   $$ values ('audit_changes', true, true), ('follow_auth_user', true, true),
-            ('session_is_live', true, true), ('sync_customer', true, true) $$,
+            ('repair_customers', true, true), ('session_is_live', true, true),
+            ('sync_customer', true, true) $$,
   'the functions are security definer with search_path=""'
 );
 select function_returns('public', 'session_is_live', array[]::text[], 'boolean',
@@ -107,6 +109,9 @@ select is(pg_temp.by_provider('00000000-0000-4000-8000-000000007013', 'p13-070@e
   '(none)', 'a name that is no text is left out');
 select is(pg_temp.by_provider('00000000-0000-4000-8000-000000007014', 'p14-070@example.test', '{}'),
   '(none)', 'a provider without a name leaves it empty');
+select is(pg_temp.by_provider('00000000-0000-4000-8000-00000000701b', 'p1b-070@example.test',
+    jsonb_build_object('name', E'\u200c\u200d\u3164')),
+  '(none)', 'a name of invisible characters only is left out, and the row is made');
 
 -- US3 scenario 8: nothing that somebody typed before the address was confirmed reaches the row.
 select is(pg_temp.by_provider('00000000-0000-4000-8000-000000007015', 'p15-070@example.test',
@@ -156,8 +161,14 @@ select results_eq(
   'the row follows the changed address and keeps the name the person typed');
 update auth.users set email = 'cleo-open-070@example.test', email_confirmed_at = null
  where id = '00000000-0000-4000-8000-000000007003';
-select is((select email from public.customers where id = '00000000-0000-4000-8000-000000007003'),
-  'cleo-new-070@example.test', 'an address that is set but not confirmed is not followed');
+select results_eq(
+  $$ select email, name from public.customers where id = '00000000-0000-4000-8000-000000007003' $$,
+  $$ values (null::text, 'Typed by Cleo') $$,
+  'with an address that is not confirmed the row has none, and keeps the rest');
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-4000-8000-000000007004', 'cleo-new-070@example.test', now());
+select is((select email from public.customers where id = '00000000-0000-4000-8000-000000007004'),
+  'cleo-new-070@example.test', 'so a new person who confirms the address left behind gets it');
 update auth.users set email_confirmed_at = now() where id = '00000000-0000-4000-8000-000000007003';
 select is((select email from public.customers where id = '00000000-0000-4000-8000-000000007003'),
   'cleo-open-070@example.test', 'until it is confirmed');
@@ -183,8 +194,13 @@ select results_eq(
       where id in ('00000000-0000-4000-8000-000000007001', '00000000-0000-4000-8000-000000007020',
                    '00000000-0000-4000-8000-000000007021') order by id $$,
   $$ values ('00000000-0000-4000-8000-000000007001'::uuid, 'ann-070@example.test'),
-            ('00000000-0000-4000-8000-000000007021'::uuid, 'fay-070@example.test') $$,
-  'the first keeps the row, the second gets none, the third keeps its own with the address it had');
+            ('00000000-0000-4000-8000-000000007020', null),
+            ('00000000-0000-4000-8000-000000007021', null) $$,
+  'the first keeps the address; the others have a row without one');
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-4000-8000-000000007022', 'fay-070@example.test', now());
+select is((select email from public.customers where id = '00000000-0000-4000-8000-000000007022'),
+  'fay-070@example.test', 'and a new person gets the address the third gave up');
 
 -- The migration uses the same function for the users who were there before it.
 delete from public.customers where id = '00000000-0000-4000-8000-000000007002';
@@ -229,6 +245,7 @@ select throws_ok('truncate public.customers', '42501', null, 'nor empty the tabl
 select throws_ok(
   $$ select public.sync_customer('00000000-0000-4000-8000-000000007001') $$,
   '42501', null, 'a person cannot call sync_customer');
+select throws_ok('select public.repair_customers()', '42501', null, 'nor repair_customers');
 
 -- The limits of the columns.
 select throws_ok(format('update public.customers set %s', change), '23514', null,
@@ -238,6 +255,23 @@ from unnest(array[
   'phone = ''1234''', 'phone = ''1       ''', format('phone = %L', repeat('1', 41)),
   'company = ''''', format('company = %L', repeat('x', 121))
 ]) as change;
+-- Characters that change what a reader sees, and values that show nothing.
+select throws_ok(format('update public.customers set %I = %L', field, value), '23514', null,
+  format('refused in %s: %s', field, what))
+from (values
+  ('name', E'Ann\nBcc: x', 'a line break'), ('name', E'Ann\u0085x', 'a C1 control character'),
+  ('name', E'Ann\u007f', 'delete'), ('name', E'Ann\u202etxt', 'U+202E'), ('name', E'Ann\u202a', 'U+202A'),
+  ('name', E'Ann\u2066x', 'U+2066'), ('name', E'Ann\u2069', 'U+2069'), ('name', E'Ann\u200e', 'U+200E'),
+  ('name', E'Ann\u200f', 'U+200F'), ('name', E'\u200b\u00a0', 'nothing visible'),
+  ('phone', E'555\t0170', 'a tab'), ('phone', E'555-0170\u202e', 'U+202E'),
+  ('phone', E'\u00a0\u00a0\u00a0\u00a0\u00a0', 'nothing visible'),
+  ('company', E'Ann\rLtd', 'a line break'), ('company', E'\u2067Ltd', 'U+2067'),
+  ('company', E'\u3164', 'nothing visible')
+) as v(field, value, what);
+select lives_ok(
+  format('update public.customers set name = %L, phone = %L, company = %L',
+    E'Zoë O\u2019Neil 李 می\u200cخواهم', '+1 (555) 010-0170', E'Ann\u00a0& Söhne'),
+  'names of every script fit');
 select lives_ok(
   format('update public.customers set name = %L, phone = %L, company = %L',
     repeat('n', 120), repeat('1', 40), repeat('c', 120)),
@@ -311,6 +345,85 @@ select lives_ok(
 select throws_ok($$ update public.customers set email = 'x-070@example.test' $$, '42501', null,
   'the server cannot change the address here: it follows the sign-in service');
 reset role;
+
+-- Soft deletion ------------------------------------------------------------------------------------
+
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-4000-8000-000000007040', 'hal-070@example.test', now());
+update public.customers set name = 'Hal Secretname', phone = '555-0172'
+ where id = '00000000-0000-4000-8000-000000007040';
+update auth.users set deleted_at = now() where id = '00000000-0000-4000-8000-000000007040';
+select is_empty($$ select 1 from public.customers where id = '00000000-0000-4000-8000-000000007040' $$,
+  'a softly deleted person has no row');
+update auth.users set email = 'hash-070@example.test', email_confirmed_at = now()
+ where id = '00000000-0000-4000-8000-000000007040';
+select is_empty($$ select 1 from public.customers where id = '00000000-0000-4000-8000-000000007040' $$,
+  'and gets none again');
+
+-- A fault in our table never stops the sign-in service, and the repair mends what it left ----------
+
+select set_config('request.jwt.claims', '', true);
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-4000-8000-000000007051', 'f51-070@example.test', now()),
+  ('00000000-0000-4000-8000-000000007052', 'f52-070@example.test', now()),
+  ('00000000-0000-4000-8000-000000007053', 'f53-070@example.test', now()),
+  ('00000000-0000-4000-8000-000000007054', 'f54-070@example.test', null);
+
+select public.repair_customers();
+select is(public.repair_customers(), 0,
+  'with nothing to mend the repair does nothing: two accounts with one address are no fault');
+
+create function tests.fail() returns trigger language plpgsql as $$
+begin
+  raise exception 'forced fault' using errcode = 'XX001';
+end;
+$$;
+create trigger forced_fault before insert or update or delete on public.customers
+  for each row execute function tests.fail();
+
+select lives_ok(
+  $$ insert into auth.users (id, email, email_confirmed_at)
+     values ('00000000-0000-4000-8000-000000007050', 'f50-070@example.test', now()) $$,
+  'a fault does not stop a registration');
+select lives_ok(
+  $$ update auth.users set email = 'f51-new-070@example.test'
+      where id = '00000000-0000-4000-8000-000000007051' $$,
+  'nor a change of address');
+select lives_ok(
+  $$ update auth.users set email = 'f51-070@example.test', email_confirmed_at = now()
+      where id = '00000000-0000-4000-8000-000000007054' $$,
+  'nor a confirmation');
+update auth.users set email_confirmed_at = null where id = '00000000-0000-4000-8000-000000007052';
+update auth.users set deleted_at = now() where id = '00000000-0000-4000-8000-000000007053';
+select tests.as_server();
+select is(public.repair_customers(), 0, 'while the fault lasts the repair mends nothing and does not fail');
+reset role;
+
+drop trigger forced_fault on public.customers;
+create temp view faulty as
+  select right(id::text, 2) as person, email from public.customers
+   where id between '00000000-0000-4000-8000-000000007050' and '00000000-0000-4000-8000-000000007054';
+select results_eq('select person, email from faulty order by 1',
+  $$ values ('51', 'f51-070@example.test'), ('52', 'f52-070@example.test'),
+            ('53', 'f53-070@example.test') $$,
+  'the fault left two rows missing, two addresses behind and one row too many');
+select tests.as_server();
+select is(public.repair_customers(), 5, 'the server mends all five');
+reset role;
+select results_eq('select person, email from faulty order by 1',
+  $$ values ('50', 'f50-070@example.test'), ('51', 'f51-new-070@example.test'), ('52', null),
+            ('54', 'f51-070@example.test') $$,
+  'also an address that one person left and another took');
+select is(public.repair_customers(), 0, 'and has nothing left to do');
+
+-- The address two others were waiting for becomes free: one of them gets it, once.
+update auth.users set email = 'ann-new-070@example.test' where id = '00000000-0000-4000-8000-000000007001';
+select is(public.repair_customers(), 1, 'the repair hands out an address that became free');
+select is(
+  (select count(*) from public.customers
+    where email = 'ann-070@example.test'
+      and id in ('00000000-0000-4000-8000-000000007020', '00000000-0000-4000-8000-000000007021')),
+  1::bigint, 'to one account');
 
 -- What the audit log keeps -------------------------------------------------------------------------
 

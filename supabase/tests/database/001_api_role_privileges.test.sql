@@ -17,7 +17,8 @@ insert into allowed_functions values
   ('service_role', 'enqueue_job(text, text, jsonb, timestamp with time zone)'),
   ('service_role', 'finish_job(bigint, text)'),
   ('service_role', 'grant_admin(text)'),
-  ('service_role', 'log_email(text, uuid, text, text)');
+  ('service_role', 'log_email(text, uuid, text, text)'),
+  ('service_role', 'repair_customers()');
 
 -- Privileges reached through PUBLIC count too. Functions that belong to an extension are ignored.
 create function pg_temp.unlisted_functions() returns table (api_role text, func text)

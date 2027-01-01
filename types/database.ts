@@ -67,14 +67,14 @@ export type Database = {
                   ]
                 },"customers": {
                   Row: {
-                    "company": string | null,"created_at": string,"email": string,"id": string,"name": string | null,"news_consent_at": string | null,"password_set_at": string | null,"phone": string | null,"updated_at": string
+                    "company": string | null,"created_at": string,"email": string | null,"id": string,"name": string | null,"news_consent_at": string | null,"password_set_at": string | null,"phone": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "company"?: string | null,"created_at"?: string,"email": string,"id": string,"name"?: string | null,"news_consent_at"?: string | null,"password_set_at"?: string | null,"phone"?: string | null,"updated_at"?: string
+                    "company"?: string | null,"created_at"?: string,"email"?: string | null,"id": string,"name"?: string | null,"news_consent_at"?: string | null,"password_set_at"?: string | null,"phone"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "company"?: string | null,"created_at"?: string,"email"?: string,"id"?: string,"name"?: string | null,"news_consent_at"?: string | null,"password_set_at"?: string | null,"phone"?: string | null,"updated_at"?: string
+                    "company"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"name"?: string | null,"news_consent_at"?: string | null,"password_set_at"?: string | null,"phone"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -258,6 +258,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "key": string,"value": Json
             }[]
+                           },
+"repair_customers":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "retry_job":
 { Args: { "p_id": number }; Returns: undefined
