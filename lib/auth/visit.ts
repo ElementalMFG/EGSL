@@ -22,7 +22,15 @@ import { serverEnv } from '@/lib/env/server'
 
 export type Provider = 'google' | 'azure'
 type TryKind =
-  'password' | 'code' | 'link' | Provider | 'app_code' | 'setup_code' | 'password_set' | 'sign_out_everywhere'
+  | 'password'
+  | 'code'
+  | 'link'
+  | Provider
+  | 'apple'
+  | 'app_code'
+  | 'setup_code'
+  | 'password_set'
+  | 'sign_out_everywhere'
 
 const MARK_COOKIE = 'eg-browser'
 const MARK_SECONDS = 400 * 86_400
@@ -135,7 +143,7 @@ export async function openVisit() {
 export type Visit = Awaited<ReturnType<typeof openVisit>>
 
 /** Who is signed in in this browser, checked by the signature of the token. */
-async function personOf({ auth }: Visit): Promise<Person | null> {
+export async function personOf({ auth }: Visit): Promise<Person | null> {
   const { data, error } = await auth.getClaims()
   if (isDown(error)) unanswered('reading the session', error)
   const claims = claimsSchema.safeParse(data?.claims)
@@ -162,6 +170,34 @@ export async function signedInAccess(visit: Visit): Promise<SignedIn> {
 /** Ends a session that we refuse, also at the service. */
 export async function dropSession({ auth }: Visit) {
   await auth.signOut({ scope: 'local' }).catch(() => logFault('ending a refused session'))
+}
+
+// Accounts ------------------------------------------------------------------------------------------
+
+/** The account of a confirmed address. An address without one goes the same way through the limits. */
+export async function accountOf({ server }: Visit, email: string): Promise<string | null> {
+  const rows = await answerOf('customers', server.from('customers').select('id').eq('email', email).limit(1))
+  return rows?.[0]?.id ?? null
+}
+
+/**
+ * A link and a code for this address, which end the ones before. Makes the account when there is none, except for a
+ * `recovery`: null. Whoever holds the answer can sign in, so it goes to the mailbox or is used up at once.
+ */
+export async function makeLink(server: Visit['server'], type: 'magiclink' | 'recovery', email: string) {
+  const make = async (type: 'magiclink' | 'recovery') => {
+    const { data, error } = await server.auth.admin.generateLink({ type, email })
+    if (type === 'recovery' && error?.code === 'user_not_found') return null
+    return error ? unanswered('making a code', error) : data
+  }
+  const made = await make(type)
+  const foreign = made?.user.identities?.some(({ provider }) => provider !== 'email') ?? false
+  if (!made || made.user.email_confirmed_at || !foreign) return made
+  // A stranger can have prepared it with a provider that claims this address, and that identity would
+  // survive the code (US3, scenario 8).
+  const { error } = await server.auth.admin.deleteUser(made.user.id)
+  if (error) unanswered('deleting an unconfirmed account', error)
+  return make('magiclink')
 }
 
 // Tries ---------------------------------------------------------------------------------------------

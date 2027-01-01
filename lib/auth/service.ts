@@ -13,6 +13,7 @@ import { STAY_COOKIE } from '@/lib/auth/session-cookies'
 import { returnPath } from '@/lib/auth/sign-in-pages'
 import type { Reason, Result, SignedIn } from '@/lib/auth/types'
 import {
+  accountOf,
   answerOf,
   attempt,
   bytes,
@@ -20,6 +21,7 @@ import {
   dropSession,
   inSession,
   logFault,
+  makeLink,
   no,
   openSession,
   openVisit,
@@ -33,7 +35,7 @@ import { serverEnv } from '@/lib/env/server'
 import { sendEmail } from '@/lib/email/send'
 
 // Signs people in with a password or a code, sets passwords and signs out (specs/006 research R2 to R7).
-// Admins' app codes are in admin-apps.ts, Google and Microsoft in providers.ts. Call it from Server Actions and
+// Admins' app codes are in admin-apps.ts, Google, Microsoft and Apple in providers.ts. Call it from Server Actions and
 // route handlers, which can write cookies. Nothing here throws for a wrong password, a limit or a service that
 // is down: each function returns a reason. The pages turn reasons into sentences.
 
@@ -43,12 +45,6 @@ const CODE_IS_FRESH_SECONDS = 15 * 60
 const PASSWORD_ANSWER_MS = 600
 
 // Ways in -------------------------------------------------------------------------------------------
-
-/** The account of a confirmed address. An address without one goes the same way through the limits. */
-async function accountOf({ server }: Visit, email: string): Promise<string | null> {
-  const rows = await answerOf('customers', server.from('customers').select('id').eq('email', email).limit(1))
-  return rows?.[0]?.id ?? null
-}
 
 /**
  * `access` is the next step: an admin is not in before verifyAppCode(). A visitor without a passed check against robots
@@ -190,24 +186,8 @@ async function sendCode(
   email: string,
   next: unknown,
 ): Promise<Result> {
-  const make = async (type: 'magiclink' | 'recovery') => {
-    const { data, error } = await server.auth.admin.generateLink({ type, email })
-    if (type === 'recovery' && error?.code === 'user_not_found') return null
-    return error ? unanswered('making a code', error) : data
-  }
-
-  let made = await make(kind === 'reset' ? 'recovery' : 'magiclink')
+  const made = await makeLink(server, kind === 'reset' ? 'recovery' : 'magiclink', email)
   // Somebody asked to reset the password of an address that has no account.
-  if (!made) return { ok: true }
-
-  const foreign = made.user.identities?.some(({ provider }) => provider !== 'email') ?? false
-  if (!made.user.email_confirmed_at && foreign) {
-    // A stranger can have prepared it with a provider that claims this address, and that identity would
-    // survive the code (US3, scenario 8).
-    const { error } = await server.auth.admin.deleteUser(made.user.id)
-    if (error) unanswered('deleting an unconfirmed account', error)
-    made = await make('magiclink')
-  }
   if (!made) return { ok: true }
 
   // The service keeps the first code of a new address in another place than all later ones, and both would sign in

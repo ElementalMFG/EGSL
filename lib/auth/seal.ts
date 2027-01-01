@@ -21,6 +21,7 @@ export type SealPurpose =
   | 'sign_out_everywhere'
   | 'admin_app'
   | 'provider_return'
+  | 'apple_nonce'
 
 const envelope = z.object({ endsAt: z.number(), value: z.unknown() })
 
