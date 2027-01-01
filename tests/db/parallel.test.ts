@@ -503,18 +503,6 @@ describe('one order of locks', () => {
         select gen_random_uuid(), '${session}', now(), now(), unnest(array['password', 'totp'])`)
       return { id, sql: `select public.register_admin_session('${id}', '${session}', '${app}')`, answer: 't' }
     },
-    open_apple_session: async () => {
-      const id = await makePerson()
-      const session = randomUUID()
-      await owner.query(
-        `insert into auth.sessions (id, user_id, created_at) values ('${session}', '${id}', now())`,
-      )
-      await owner.query(`insert into auth.mfa_amr_claims
-        (id, session_id, created_at, updated_at, authentication_method)
-        values (gen_random_uuid(), '${session}', now(), now(), 'otp')`)
-      const sql = `select public.open_apple_session('${id}', '${session}', 'parallel', false)`
-      return { id, sql, answer: '', session }
-    },
   }
   const addressOf = async (id: string) =>
     (await owner.query(`select email from auth.users where id = '${id}'`))[0]
@@ -528,7 +516,6 @@ describe('one order of locks', () => {
     'accept_setup_code',
     'remove_admin_app',
     'grant_admin',
-    'open_apple_session',
   ])('%s and a changed password do not stop each other', async (name) => {
     await makeAdmin()
     const { id, sql, answer, session } = await cases[name]!()
@@ -669,7 +656,6 @@ describe('one order of locks', () => {
       sign_in_result: async () =>
         `select public.sign_in_result(${await event()}, 'ok', '${id}', 'parallel', sha256('${id}'))`,
       register_admin_session: () => `select public.register_admin_session('${id}', '${any}', '${any}')`,
-      open_apple_session: () => `select public.open_apple_session('${id}', '${any}', 'parallel', false)`,
     }
     return statements[name]!()
   }

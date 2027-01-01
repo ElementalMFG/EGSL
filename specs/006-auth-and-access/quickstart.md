@@ -32,6 +32,6 @@ Providers on the hosted service, before any is offered:
    `select id, provider, identity_data -> 'email_verified', identity_data #> '{custom_claims,xms_edov}' from auth.identities where provider <> 'email' and identity_data <> '{}';`
 3. The optional claim `xms_edov` is switched on in Entra. A work account and a personal account were both tried.
 4. Direct calls with an unproven address are refused, and the account with that address has no new identity or session.
-5. Manual linking is off. At the service only email and the providers in use are on; Apple, phone and anonymous stay off, also when our site offers Apple.
+5. Manual linking is off. At the service only email and the providers in use are on; Apple, phone and anonymous stay off.
 6. After every update of the service: `npm run test:accounts -- provider-identity`. Our server knows its refusals by their wording.
-7. Before Apple is offered: the role `postgres` may change the marks of sessions. This gives `t`: `select has_table_privilege('postgres', 'auth.mfa_amr_claims', 'update');` Then sign in by Apple and send `PUT /auth/v1/user` with the token and a new password: `current_password_required`. Repeat this after every update of the service.
+7. Enter the end date of each provider's key in the setting `auth.provider_key_ends`, such as `{"azure": "2027-06-01"}`: without it nobody is warned.

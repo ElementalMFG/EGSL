@@ -63,8 +63,8 @@ select pg_temp.refused(pg_temp.add('google', data), format('Google with %s', dat
 
 -- Apple and phones ---------------------------------------------------------------------------------
 
--- The service calls every address of Apple verified, whatever Apple says, so its word proves nothing. Our server
--- checks Apple's token itself and opens the session by a link (research R9).
+-- The service calls every address of Apple verified, whatever Apple says, so its word proves nothing. Apple
+-- is not offered (research R9).
 select pg_temp.refused(pg_temp.add('apple', data), format('Apple with %s', data))
   from (values ('{}'::jsonb), ('{"email_verified": false}'), ('{"custom_claims": {"is_private_email": true}}')) as v(data);
 select pg_temp.refused(pg_temp.add('phone', '{"phone": "15550100", "phone_verified": true}'), 'a phone');

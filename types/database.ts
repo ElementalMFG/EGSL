@@ -123,20 +123,6 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
-                },"apple_accounts": {
-                  Row: {
-                    "apple_id": string,"created_at": string,"id": string,"user_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "apple_id": string,"created_at"?: string,"id"?: string,"user_id": string
-                  }
-                  Update: {
-                    "apple_id"?: string,"created_at"?: string,"id"?: string,"user_id"?: string
-                  }
-                  Relationships: [
-                    
-                  ]
                 },"audit_log": {
                   Row: {
                     "action": string,"actor": string | null,"at": string,"id": number,"new_row": Json | null,"old_row": Json | null,"record_id": string,"table_name": string
@@ -437,9 +423,6 @@ isOneToOne: false
                            },
 "my_access":
 { Args: Record<PropertyKey, never>; Returns: string
-                           },
-"open_apple_session":
-{ Args: { "p_apple_id": string,"p_is_new": boolean,"p_name"?: string,"p_session": string,"p_user": string }; Returns: undefined
                            },
 "public_settings":
 { Args: Record<PropertyKey, never>; Returns: {

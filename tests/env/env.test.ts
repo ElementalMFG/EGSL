@@ -23,7 +23,6 @@ const OPTIONAL = [
   'OWNER_ALERT_EMAIL',
   'ENABLE_REFERENCE_PAGE',
   'MAILPIT_URL',
-  'NEXT_PUBLIC_APPLE_CLIENT_ID',
   'NEXT_PUBLIC_TURNSTILE_SITE_KEY',
   'TURNSTILE_SECRET_KEY',
   'TRUST_PROXY_HEADER',
@@ -58,7 +57,6 @@ const full: EnvSource = {
   OWNER_ALERT_EMAIL: 'alerts@example.com',
   ENABLE_REFERENCE_PAGE: '1',
   MAILPIT_URL: 'http://127.0.0.1:54324',
-  NEXT_PUBLIC_APPLE_CLIENT_ID: 'com.example.site',
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: 'site-fake',
   TURNSTILE_SECRET_KEY: 'robots-fake',
   TRUST_PROXY_HEADER: '1',
@@ -326,20 +324,14 @@ describe('the settings of sign-in', () => {
     expect(parseEnv({ ...required, AUTH_PROVIDERS: value }).AUTH_PROVIDERS).toEqual(expected)
   })
 
-  it.each(['github', 'google,github', 'google,', 'Google'])('refuses AUTH_PROVIDERS %j', async (value) => {
-    expect(await messageOf({ ...required, AUTH_PROVIDERS: value })).toBe(
-      'Invalid configuration: AUTH_PROVIDERS: must be a comma-separated list of google, azure, apple',
-    )
-  })
-
-  it("needs Apple's id exactly when Apple is offered", async () => {
-    const { parseEnv } = await load()
-    expect(await messageOf({ ...required, AUTH_PROVIDERS: 'google,apple' })).toBe(
-      'Invalid configuration: NEXT_PUBLIC_APPLE_CLIENT_ID: is required when AUTH_PROVIDERS has apple',
-    )
-    const withId = { ...required, AUTH_PROVIDERS: 'apple', NEXT_PUBLIC_APPLE_CLIENT_ID: 'com.example.site' }
-    expect(parseEnv(withId).AUTH_PROVIDERS).toEqual(['apple'])
-  })
+  it.each(['github', 'apple', 'google,github', 'google,', 'Google'])(
+    'refuses AUTH_PROVIDERS %j',
+    async (value) => {
+      expect(await messageOf({ ...required, AUTH_PROVIDERS: value })).toBe(
+        'Invalid configuration: AUTH_PROVIDERS: must be a comma-separated list of google, azure',
+      )
+    },
+  )
 
   it.each([
     ['NEXT_PUBLIC_TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'],
@@ -382,11 +374,10 @@ describe('the settings of sign-in', () => {
     expect(message).toMatch(names('RESEND_API_KEY'))
   })
 
-  it('gives the browser the two public keys and none of the others', async () => {
+  it('gives the browser the public key of the robot check and none of the others', async () => {
     const { parseClientEnv } = await load()
-    const parsed = parseClientEnv({ ...full, AUTH_PROVIDERS: 'apple' })
+    const parsed = parseClientEnv({ ...full, AUTH_PROVIDERS: 'google' })
     expect(parsed).toMatchObject({
-      NEXT_PUBLIC_APPLE_CLIENT_ID: full.NEXT_PUBLIC_APPLE_CLIENT_ID,
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: full.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
     })
     for (const key of [

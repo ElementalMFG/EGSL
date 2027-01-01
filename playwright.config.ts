@@ -79,7 +79,6 @@ export default defineConfig({
         // Blank means "not set", whatever `.env.local` says.
         MAILPIT_URL: '',
         AUTH_PROVIDERS: '',
-        NEXT_PUBLIC_APPLE_CLIENT_ID: '',
         NEXT_PUBLIC_TURNSTILE_SITE_KEY: '',
         TURNSTILE_SECRET_KEY: '',
         TRUST_PROXY_HEADER: '',

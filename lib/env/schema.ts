@@ -16,7 +16,7 @@ const prefixed = (pattern: RegExp, rule: string) => z.string().regex(pattern, ru
 
 const secret = text.trim().min(32, { error: 'must have at least 32 characters' })
 
-const PROVIDERS = ['google', 'azure', 'apple'] as const
+const PROVIDERS = ['google', 'azure'] as const
 
 const serviceRoleClaims = z.object({ role: z.literal('service_role') })
 
@@ -45,8 +45,6 @@ const clientSchema = z.object({
     /^pk_(test|live)_/,
     'must start with pk_test_ or pk_live_',
   ).optional(),
-  // Required when AUTH_PROVIDERS has apple.
-  NEXT_PUBLIC_APPLE_CLIENT_ID: text.optional(),
   // The robot check on our forms: both of its keys or none.
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: text.optional(),
 })
@@ -121,9 +119,6 @@ function betweenKeys(set: EnvSource): [string, string][] {
     refuse('TURNSTILE_SECRET_KEY', isRobotTestKey, `must not be a test key ${live}`)
     // Without either, all visitors would share one count, and one of them could lock out the rest.
     if (set.VERCEL !== '1') need('TRUST_PROXY_HEADER', `${live} and the site is not on Vercel`)
-  }
-  if (set.AUTH_PROVIDERS?.split(',').some((name) => name.trim() === 'apple')) {
-    need('NEXT_PUBLIC_APPLE_CLIENT_ID', 'when AUTH_PROVIDERS has apple')
   }
   // Vercel says who is asking in a header of its own; anybody can send the other one (specs/006 research R6).
   if (set.VERCEL === '1') refuse('TRUST_PROXY_HEADER', () => true, 'must be unset on Vercel')

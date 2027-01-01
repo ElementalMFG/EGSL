@@ -55,7 +55,6 @@ export default defineConfig({
         EMAIL_FROM: 'site@example.test',
         OWNER_ALERT_EMAIL: '',
         AUTH_PROVIDERS: 'azure',
-        NEXT_PUBLIC_APPLE_CLIENT_ID: '',
         NEXT_PUBLIC_TURNSTILE_SITE_KEY: '',
         TURNSTILE_SECRET_KEY: '',
         // Each test is a visitor of its own by sending its own x-forwarded-for.

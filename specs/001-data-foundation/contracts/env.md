@@ -11,8 +11,7 @@
 | ENABLE_REFERENCE_PAGE                                                        | server only     | no (added by 002)                                | `1` or unset; read when the site is built                                           |
 | AUTH_HASH_KEY, JOBS_SECRET                                                   | server only     | yes (added by 006)                               | at least 32 characters; on an `https` site not equal and no placeholder             |
 | MAILPIT_URL                                                                  | server only     | no (added by 006)                                | URL; refused when the site is `https`                                               |
-| AUTH_PROVIDERS                                                               | server only     | no (added by 006)                                | comma-separated list of `google`, `azure`, `apple`                                  |
-| NEXT_PUBLIC_APPLE_CLIENT_ID                                                  | client + server | with `apple` (added by 006)                      | non-empty                                                                           |
+| AUTH_PROVIDERS                                                               | server only     | no (added by 006)                                | comma-separated list of `google`, `azure`                                           |
 | NEXT_PUBLIC_TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY                         | per scope       | no (added by 006)                                | both or none; no test keys on an `https` site                                       |
 | TRUST_PROXY_HEADER                                                           | server only     | on an `https` site outside Vercel (added by 006) | `1` or unset; refused on Vercel (`VERCEL=1`, which Vercel sets itself)              |
 
