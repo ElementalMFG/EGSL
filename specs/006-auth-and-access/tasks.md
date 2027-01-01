@@ -35,10 +35,10 @@
 - [ ] T017 [P] Write failing Vitest tests in `tests/auth/access.test.ts` and `tests/auth/guards.test.ts`: `requireUser()` and `requireAdmin()` for every value of `my_access()`; every page, route and `"use server"` function is on the public list or calls a guard; the secret key client is imported only in the places of constitution VII (FR-001, FR-003, FR-018)
 - [ ] T018 [P] Write failing Vitest tests in `tests/auth/service.test.ts`: every call carries the visitor's address; session cookies are `HttpOnly` and keep the choice of "Stay signed in" at renewal; an unconfirmed account with a provider's identity is made again before a code goes out; raw errors of the service become the sentences of contracts/pages.md; no address, code or password reaches the log; a service that is down gives its own result (FR-025, FR-027)
 - [ ] T019 Implement `lib/auth/service.ts`, `lib/auth/access.ts` and `proxy.ts` (research R4, R5), the lint rule in `eslint.config.mjs`, and remove `lib/supabase/client.ts` with its test
-- [X] T020 [P] Write failing Vitest tests in `tests/email/`: every email of FR-023 in HTML and text has the site's look, the details from the settings or nothing, no text typed by a stranger and no advertising; both ways out; the count and both limits of research R11
-- [X] T021 Add `react-email`, write `emails/` and `lib/email/send.ts` (research R2, R11)
-- [X] T022 [P] Write failing Vitest tests in `tests/jobs/run.test.ts` and `tick.test.ts`: 100 jobs of which every third fails at first all end and nothing goes out twice; small batches stay well under the ten-minute lock; a job somebody waits for is claimed by its id; no address in errors; the route refuses a missing or wrong secret (SC-006, FR-024)
-- [X] T023 Implement `lib/jobs/run.ts`, `lib/jobs/kinds.ts`, `app/api/jobs/tick/route.ts` and `scripts/jobs-tick.ts` (research R10)
+- [x] T020 [P] Write failing Vitest tests in `tests/email/`: every email of FR-023 in HTML and text has the site's look, the details from the settings or nothing, no text typed by a stranger and no advertising; both ways out; the count and both limits of research R11
+- [x] T021 Add `react-email`, write `emails/` and `lib/email/send.ts` (research R2, R11)
+- [x] T022 [P] Write failing Vitest tests in `tests/jobs/run.test.ts` and `tick.test.ts`: 100 jobs of which every third fails at first all end and nothing goes out twice; small batches stay well under the ten-minute lock; a job somebody waits for is claimed by its id; no address in errors; the route refuses a missing or wrong secret (SC-006, FR-024)
+- [x] T023 Implement `lib/jobs/run.ts`, `lib/jobs/kinds.ts`, `app/api/jobs/tick/route.ts` and `scripts/jobs-tick.ts` (research R10)
 
 ## Phase 3: User Stories 1 and 5 - The operator gets in safely, and back in (P1)
 

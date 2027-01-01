@@ -79,7 +79,7 @@ Broad evidence, with sources: `.specify/assessments/006-auth-and-access/research
 ## R11: Emails
 
 - **Decision**: `react-email` 6 (constitution) and the `resend` package already installed. `lib/email/send.ts` has two ways out: Resend, or the local mail catcher over its web address (`MAILPIT_URL`), which needs no package. Outside production, and without either, sending fails loudly.
-- Daily allowance: a setting, 100 by default. Each attempt is counted in `email_log`. At 80 a job tells every admin; 15 before the end, emails asked for by strangers stop: 10 are kept for warnings about pauses, 5 for admins. With a small allowance, strangers always get at least a quarter of it, and below 40 the warnings get a quarter at most. Below 5 the alarm itself can go over it: such a value makes no sense. Requests count, not only emails sent, so that the moment does not tell whether an address is known.
+- Daily allowance: a setting, 100 by default. It goes by the UTC day, as the quota of Resend does (its documentation, 2027-01-01: "a UTC calendar day"; emails received through Resend count too); limits for a visitor or a person go by the day of the business. Each attempt is counted in `email_log`. At 80 a job tells every admin; 15 before the end, emails asked for by strangers stop: 10 are kept for warnings about pauses, 5 for admins. With a small allowance, strangers always get at least a quarter of it, and below 40 the warnings get a quarter at most. Below 5 the alarm itself can go over it: such a value makes no sense. Requests count, not only emails sent, so that the moment does not tell whether an address is known.
 
 ## R12: Testing
 
