@@ -1,4 +1,5 @@
 import { safeNext as pathOfThisSite } from '@/lib/auth/next'
+import type { SignedIn } from '@/lib/auth/types'
 
 // Which pages belong to signing in, and how the others lead to them.
 
@@ -41,4 +42,14 @@ export function signInAddress(
   // Without a page, or from a page of signing in, there is nothing to return to.
   if (!next || (next === ACCOUNT && page !== ACCOUNT)) return step
   return `${step}?${new URLSearchParams({ next })}`
+}
+
+/** Where a person goes on after a step of signing in: an admin to the next step, or to the page they wanted. */
+export function pageAfter(access: SignedIn, next: unknown, siteOrigin: string): string {
+  if (access === 'customer') return returnPath(next, siteOrigin)
+  if (access !== 'admin') {
+    return signInAddress('/login/admin', typeof next === 'string' ? next : null, siteOrigin)
+  }
+  const path = returnPath(next, siteOrigin)
+  return path === ACCOUNT && next !== ACCOUNT ? '/admin' : path
 }

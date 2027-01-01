@@ -6,6 +6,7 @@ import { trySendEmail } from '@/lib/email/send'
 import { serverEnv } from '@/lib/env/server'
 import { addressOf, adminIds, cleanUp, type Job, setting, signInEvent } from '@/lib/jobs/database'
 import { JobFault } from '@/lib/jobs/fault'
+import { inWords as momentInWords } from '@/lib/settings/moment'
 
 // What each kind of job does. A later feature adds a line to JOB_KINDS; an email also gets its words in emails/.
 // A job can run twice, so it must be able to: an email carries the job's key. What a job throws is kept as its
@@ -70,25 +71,7 @@ function signOutLink(userId: string): string {
 
 /** In the time zone of the business, or UTC while that is missing or unknown. */
 async function timeInWords(at: string): Promise<string> {
-  const zone = z.string().safeParse(await setting('business.timezone'))
-  const write = (timeZone: string) =>
-    new Intl.DateTimeFormat('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZoneName: 'short',
-      timeZone,
-    })
-      .format(new Date(at))
-      // Some versions of the language data put a narrow space before AM and PM.
-      .replace(/\u202f/g, ' ')
-  try {
-    return write(zone.success ? zone.data : 'UTC')
-  } catch {
-    return write('UTC')
-  }
+  return momentInWords(at, await setting('business.timezone'))
 }
 
 const PROVIDERS = { google: 'Google', azure: 'Microsoft', apple: 'Apple' } as const

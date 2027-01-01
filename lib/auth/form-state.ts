@@ -1,0 +1,59 @@
+// What the forms of signing in and of the Team page show after they were sent. Shared by the actions on the
+// server and the forms in the browser, so nothing secret belongs here.
+
+/** The sentences. Those of specs/006-auth-and-access/contracts/pages.md are fixed there. */
+export const SAYS = {
+  wrongPassword: 'Email or password is not right.',
+  pausedPassword: 'Too many tries. Wait 15 minutes, or sign in with an email.',
+  pausedCode: 'Too many tries. Wait 15 minutes, then try again.',
+  usedCode: 'This code was used already. Please wait for the next one.',
+  wrongCode: 'That code is not right or too old.',
+  down: 'Signing in does not work just now. Please try again in a few minutes.',
+
+  emailMissing: 'Please enter an email address, like name@example.com.',
+  passwordMissing: 'Please enter your password.',
+  appCodeMissing: 'Please enter the six digits from your code app.',
+  setupCodeMissing: 'Please enter the set-up code.',
+  nameMissing: 'Please give the device a name.',
+  nameLong: 'Please use a shorter name, with at most 40 characters.',
+  twoDevicesMissing: 'Please confirm that the two apps are on different devices.',
+  startAgain: 'That took too long. Please press "Show QR code" and scan the new picture.',
+
+  noAccount: 'There is no confirmed account with this address.',
+  isAdmin: 'This person is an admin already.',
+  freshCode: 'Please enter a new code from your app.',
+  tooSlow: 'That took longer than two minutes. Please start again with a new code.',
+  oneApp: 'You have one code app left. Add a second one on another device.',
+  lastAdmin: 'The last admin cannot be removed.',
+  noAdminAnyMore: 'This person is not an admin any more.',
+  appGone: 'This code app is not in your list any more.',
+  changeFailed: 'That did not work just now. Look at the list, then try again in a few minutes.',
+}
+
+export type FormState<Field extends string = string> = {
+  /** A sentence for each field that is not right. */
+  faults?: Partial<Record<Field, string>>
+  /** What belongs to no field. */
+  problem?: string
+}
+
+export type SignInState = FormState<'email' | 'password'> & { email?: string; stay?: boolean }
+export type PasswordState = FormState<'password'>
+export type CodeState = FormState<'code'>
+
+/** An app that was begun: its picture and its key are shown this once. */
+export type NewApp = { name: string; qrCode: string; secret: string }
+export type AddAppState = FormState<'appCode' | 'name' | 'code' | 'twoDevices'> & {
+  name?: string
+  twoDevices?: boolean
+  app?: NewApp
+  /** The name of the app that was just added. */
+  added?: string
+}
+export type RemoveAppState = FormState<'appCode'> & { removed?: boolean }
+
+/** `setupCode` is shown this once, and kept nowhere. */
+export type AdminChange = { id: string; email: string } & (
+  { what: 'added' | 'reset'; setupCode: string } | { what: 'removed' }
+)
+export type AdminState = FormState<'email' | 'appCode'> & { email?: string; done?: AdminChange }
