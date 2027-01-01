@@ -262,3 +262,10 @@ but needs an answer from our site for each mail. With SMTP, sign-in mail is in R
 Supabase: `guides/auth/` pages rate-limits, sessions, signout, identities, auth-mfa, auth-mfa/totp, auth-hooks, auth-smtp, auth-email-templates, auth-email-passwordless, password-security, auth-captcha,
 rate-limits/ip-forwarding, server-side/creating-a-client, server-side/advanced-guide, social-login/auth-apple, auth-google, auth-azure; `supabase.com/pricing`; source `github.com/supabase/auth` at v2.200.0;
 installed `auth-js` 2.121.0. Others: `resend.com/pricing`, `resend.com/docs/send-with-supabase-smtp`, `developer.apple.com/programs/enroll`, `learn.microsoft.com` app registration quickstart, `vercel.com/docs/botid`. Read on 2026-12-31.
+
+## 7. For the plan, from the review of the spec (2027-01-01)
+
+- Check the password rules before giving the code to the service. If saving the password fails after the code was accepted, the person is signed in and sets it on the account page.
+- Send registration emails through the service's sign-in email, not its registration confirmation, which keeps an earlier unconfirmed password [S]. Clear unfinished accounts after a set time.
+- App codes: also a limit per admin across many network addresses, with the marked browser exempt. The procedure says how to issue a new set-up code after five wrong tries.
+- Where this file and the spec differ (six digits, Google for admins, password on the first screen of registration), the spec counts.

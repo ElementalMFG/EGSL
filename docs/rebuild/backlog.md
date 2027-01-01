@@ -181,7 +181,7 @@ Home, events, **domes (rental and purchase)**, **art installations**, structures
 
 ### `006-auth-and-access`
 
-`proxy.ts` and `getClaims()`; customer sign-in by an email with a link and a six-digit code; admin password plus TOTP (aal2) on two devices, with a tested way back; separate public, customer and admin areas; return addresses after sign-in; sign-in limits, lock and new-device alert (the alert email goes out with 033).
+`proxy.ts` and `getClaims()`; customer sign-in by an email with a link and an eight-digit code; admin password plus TOTP (aal2) on two devices, with a tested way back; separate public, customer and admin areas; return addresses after sign-in; sign-in limits, lock and new-device alert (the alert email goes out with 033).
 
 - **Simplest complete version:** Supabase Auth for email links, codes, TOTP and rate limits; we build the sign-in pages, the route guard and the screen that adds or removes an admin.
 - **R-ids:** R-120, R-137, R-138, R-141, R-552
