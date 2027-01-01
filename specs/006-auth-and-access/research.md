@@ -60,7 +60,7 @@ Broad evidence, with sources: `.specify/assessments/006-auth-and-access/research
 
 ## R8: Robots
 
-- **Decision**: two Turnstile keys. One protects the service; no page shows its public half. The other stands on our forms, and only when a visitor looks suspicious: three failed tries or three email requests in an hour, and for everybody once 50 emails were sent that day. Without scripts there is no widget; then half of the limits count.
+- **Decision**: two Turnstile keys. One protects the service; no page shows its public half. The other stands on our forms, and only when a visitor looks suspicious: three failed tries or three email requests in an hour, and for everybody once 50 emails were asked for that day, whether or not the address is known. Without scripts there is no widget; then half of the limits count.
 - Without keys (development, tests) the widget is off and the stricter limits count. Cloudflare publishes test keys for both outcomes; the tests use them, with a stand-in for its answer.
 
 ## R9: Providers
@@ -79,7 +79,7 @@ Broad evidence, with sources: `.specify/assessments/006-auth-and-access/research
 ## R11: Emails
 
 - **Decision**: `react-email` 6 (constitution) and the `resend` package already installed. `lib/email/send.ts` has two ways out: Resend, or the local mail catcher over its web address (`MAILPIT_URL`), which needs no package. Outside production, and without either, sending fails loudly.
-- Daily allowance: a setting, 100 by default. Each attempt is counted in `email_log`. At 80 a job tells every admin; at 100 emails asked for by strangers stop, and the last 5 are kept for admins.
+- Daily allowance: a setting, 100 by default. Each attempt is counted in `email_log`. At 80 a job tells every admin; 15 before the end, emails asked for by strangers stop: 10 are kept for warnings about pauses, 5 for admins. Requests count, not only emails sent, so that the moment does not tell whether an address is known.
 
 ## R12: Testing
 
