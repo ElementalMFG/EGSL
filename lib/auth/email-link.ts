@@ -20,18 +20,23 @@ const AGAIN_SECONDS = 7 * 86_400
 const kindSchema = z.enum(['sign_in', 'sign_up', 'reset'])
 export type CodeKind = z.infer<typeof kindSchema>
 /** What a new email needs. Sealed, as a link gets around: nobody reads in it whose address it is. */
-const againSchema = z.object({ email: z.string(), kind: kindSchema, next: z.string() })
+const againSchema = z.object({ email: z.string(), kind: kindSchema, next: z.string(), until: z.number() })
 const openedSchema = z.object({
   token: z.string(),
   kind: kindSchema,
   next: z.string(),
   email: z.string().nullable(),
+  /** Until when the address may be used, however late the link was opened. */
+  until: z.number(),
 })
 
-export function emailLink(token: string, { email, kind, next }: z.infer<typeof againSchema>): string {
+export function emailLink(
+  token: string,
+  { email, kind, next }: Omit<z.infer<typeof againSchema>, 'until'>,
+): string {
   const link = new URL(PAGE, serverEnv.NEXT_PUBLIC_SITE_URL)
   const again = seal(
-    { email, kind, next },
+    { email, kind, next, until: Date.now() + AGAIN_SECONDS * 1000 } satisfies z.infer<typeof againSchema>,
     { purpose: 'link_address', ttlSeconds: AGAIN_SECONDS },
     serverEnv.AUTH_HASH_KEY,
   )
@@ -52,6 +57,7 @@ export function keepLink({ pathname, searchParams }: URL): CookieChange | null {
     token: token.slice(0, 200),
     ...(again ?? {
       email: null,
+      until: 0,
       kind: kindSchema.safeParse(searchParams.get('kind')).data ?? 'sign_in',
       next: returnPath(searchParams.get('next'), serverEnv.NEXT_PUBLIC_SITE_URL),
     }),
@@ -65,8 +71,10 @@ export function keepLink({ pathname, searchParams }: URL): CookieChange | null {
 
 export const isLinkPage = (pathname: string): boolean => isBelow(pathname, PAGE)
 
-const unsealLink = (cookie: string) =>
-  unseal(cookie, { purpose: 'link_token', schema: openedSchema }, serverEnv.AUTH_HASH_KEY)
+function unsealLink(cookie: string): z.infer<typeof openedSchema> | null {
+  const link = unseal(cookie, { purpose: 'link_token', schema: openedSchema }, serverEnv.AUTH_HASH_KEY)
+  return link && { ...link, email: Date.now() < link.until ? link.email : null }
+}
 
 /** Names a link without giving it away. */
 const nameOf = (token: string) => createHash('sha256').update(token).digest('base64url').slice(0, 22)

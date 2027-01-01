@@ -178,6 +178,16 @@ describe('the link', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     await open('sign_in', () => vi.setSystemTime(Date.now() + 7 * 86_400_000))
     expect(await (await load()).openedLink()).toMatchObject(plain)
+    // Opened in time, but pressed too late.
+    await open('sign_in', () => vi.setSystemTime(Date.now() + 7 * 86_400_000 - 1000))
+    expect(await (await load()).openedLink()).toMatchObject({ canSendAgain: true })
+    vi.setSystemTime(Date.now() + 1000)
+    expect(await (await load()).openedLink()).toMatchObject(plain)
+    const { sendNewLink } = await load()
+    expect(await sendNewLink({ checkedForRobots: true, link: await shown() })).toEqual({
+      ok: false,
+      reason: 'start_again',
+    })
   })
 
   it('follows no changed kind and no address of another website', async () => {
