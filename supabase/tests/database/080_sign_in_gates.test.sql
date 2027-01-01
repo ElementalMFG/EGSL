@@ -2,7 +2,7 @@
 -- the limits and pauses, the alerts and the clean-up. Tries at the same moment: tests/db (T013).
 begin;
 \ir support/sign_in.psql
-select plan(285);
+select plan(305);
 
 -- Objects and rights -------------------------------------------------------------------------------
 
@@ -36,7 +36,8 @@ select results_eq(
               'public.tell_about_pause(public.sign_in_events, timestamptz)',
               'public.business_day(timestamptz)', 'public.emails_sent_today(timestamptz)',
               'public.email_passes_gate(text)', 'public.email_requests_today()',
-              'public.email_day(timestamptz)', 'public.follow_password()'
+              'public.email_day(timestamptz)', 'public.follow_password()',
+              'public.lock_person(uuid)', 'public.forget_browsers(uuid)'
             ]) with ordinality as f(name, position)
       order by f.position $$,
   $$ values ('public.sign_in_gate(text, bytea, uuid, inet, bytea)', false, false, true, false),
@@ -52,7 +53,9 @@ select results_eq(
             ('public.email_passes_gate(text)', false, false, false, false),
             ('public.email_requests_today()', false, false, true, false),
             ('public.email_day(timestamptz)', false, false, false, false),
-            ('public.follow_password()', false, false, false, false) $$,
+            ('public.follow_password()', false, false, false, false),
+            ('public.lock_person(uuid)', false, false, false, false),
+            ('public.forget_browsers(uuid)', false, false, false, false) $$,
   'the server calls the gates, the sign-in service only its hook, and nobody the parts');
 
 -- The send-email hook ------------------------------------------------------------------------------
@@ -399,18 +402,36 @@ create function pg_temp.password_state(who text) returns text language sql as $$
             from public.customers c where c.id = pg_temp.person(who));
 $$;
 
-select pg_temp.start_over();
-update public.customers set created_at = now() - interval '59 minutes' where id = pg_temp.person('ann');
-update public.customers set created_at = now() - interval '61 minutes' where id = pg_temp.person('ben');
-select pg_temp.set_password('ann', 'first');
-select is(pg_temp.password_state('ann'), '0 told, set now',
-  'the first password of an account less than an hour old is part of registering');
+-- A first password of ann's, confirmed so many minutes ago, with an event of our gate so many seconds ago.
+create function pg_temp.first_password(confirmed int, gate int, answer text default 'open',
+  kind text default 'password_set', who text default 'ann') returns text language plpgsql as $$
+begin
+  perform pg_temp.start_over();
+  -- The age of the account is not that of its row in customers, and it may have waited to be confirmed.
+  update auth.users set encrypted_password = null, created_at = now() - interval '6 days',
+         email_confirmed_at = now() - make_interval(mins => confirmed)
+   where id = pg_temp.person('ann');
+  update public.customers set password_set_at = null, created_at = now() where id = pg_temp.person('ann');
+  insert into public.sign_in_events (kind, result, user_id, ip, at)
+  select kind, answer, pg_temp.person(who), '10.0.0.1', now() - make_interval(secs => gate) where gate is not null;
+  perform pg_temp.set_password('ann', 'first');
+  return pg_temp.password_state('ann');
+end;
+$$;
+select is(pg_temp.first_password(14, 45), '0 told, set now',
+  'the first password on our page, right after confirming the address, is part of registering');
 select pg_temp.set_password('ann', 'second');
 select is(pg_temp.password_state('ann'), '1 told, set now', 'the second one is told, however new the account');
 select pg_temp.set_password('ann', 'third');
 select is(pg_temp.password_state('ann'), '2 told, set now', 'and every further one by a job of its own');
-select pg_temp.set_password('ben', 'first');
-select is(pg_temp.password_state('ben'), '1 told, set now', 'so is the first password of an older account');
+select is(pg_temp.first_password(16, 45), '1 told, set now',
+  'the first one of an older account is told, also when its row in customers is new');
+select is(pg_temp.first_password(14, null), '1 told, set now', 'so is one that our gate knows nothing of');
+select is(pg_temp.first_password(14, 75), '1 told, set now', 'or was asked about too long ago');
+select is(pg_temp.first_password(14, 45, 'refused'), '1 told, set now', 'or that is over at our gate');
+select is(pg_temp.first_password(14, 45, 'open', 'code'), '1 told, set now', 'or a try of another kind');
+select is(pg_temp.first_password(14, 45, 'open', 'password_set', 'ben'), '1 told, set now', 'or of another person');
+select pg_temp.set_password('ann', 'third');
 
 update public.customers set password_set_at = now() - interval '9 days' where id = pg_temp.person('ann');
 select pg_temp.start_over();
@@ -480,6 +501,65 @@ select count(pg_temp.try('adi', 1, null, 'desk', 'password_set'));
 select pg_temp.set_password('adi', 'third');
 select pg_temp.result('ok', 'adi', 'laptop');
 select is(pg_temp.marks('adi'), 'laptop', 'nor does the mark of another browser than the one at the gate');
+
+-- Somebody else than the person of the gate gets no mark for app codes.
+select pg_temp.start_over();
+select count(pg_temp.try('adi', 1, 'ok', 'desk', 'app_code'));
+select count(pg_temp.try('adi', 1, null, 'desk', 'password_set'));
+select pg_temp.result('ok', 'ada', 'desk');
+select is(pg_temp.marks('ada'), 'desk', 'the kind of the mark belongs to the person of the gate');
+
+-- A try from before the change may have used the old password.
+create function pg_temp.late_result(try_kind text, in_time boolean) returns text language plpgsql as $$
+begin
+  perform pg_temp.start_over();
+  if in_time then
+    perform pg_temp.set_password('adi', gen_random_uuid()::text);
+  end if;
+  perform pg_temp.try('adi', 1, null, 'desk', try_kind);
+  if not in_time then
+    perform pg_temp.set_password('adi', gen_random_uuid()::text);
+  end if;
+  perform pg_temp.result('ok', 'adi', 'desk');
+  return pg_temp.marks('adi');
+end;
+$$;
+select is(pg_temp.late_result(kind, false), 'none', 'no mark after a change of the password in between: ' || kind)
+  from unnest(array['password', 'code', 'link', 'google', 'apple', 'azure', 'app_code']) kind;
+select is(pg_temp.late_result('password', true), 'desk', 'a try that began after the change gives one');
+
+-- When admin access ends or begins anew, an open try cannot bring back a mark for app codes.
+create function pg_temp.mark_after(change text, try_kind text) returns text language plpgsql as $$
+declare
+  session uuid := gen_random_uuid();
+  code text;
+begin
+  perform pg_temp.start_over();
+  insert into public.admin_users (user_id) values (pg_temp.person('adi')) on conflict do nothing;
+  if change = 'accept' then
+    code := public.start_admin_setup(pg_temp.person('adi'));
+    insert into auth.sessions (id, user_id, created_at) values (session, pg_temp.person('adi'), now());
+    insert into auth.mfa_amr_claims (id, session_id, created_at, updated_at, authentication_method)
+    values (gen_random_uuid(), session, now(), now(), 'password');
+  end if;
+  perform pg_temp.try('adi', 1, 'ok', 'desk', 'app_code');
+  perform pg_temp.try('adi', 1, null, 'desk', try_kind);
+  case change
+    when 'reset' then perform public.start_admin_setup(pg_temp.person('adi'));
+    when 'removal' then perform public.revoke_admin(pg_temp.person('adi'));
+    when 'accept' then
+      if not public.accept_setup_code(pg_temp.person('adi'), session, code) then
+        return 'the code was refused';
+      end if;
+  end case;
+  perform pg_temp.result('ok', 'adi', 'desk');
+  return pg_temp.marks('adi');
+end;
+$$;
+select is(pg_temp.mark_after(change, kind), 'desk', format('no mark for app codes: %s during %s', change, kind))
+  from unnest(array['reset', 'removal', 'accept']) change, unnest(array['app_code', 'password_set']) kind;
+insert into public.admin_users (user_id) values (pg_temp.person('adi')) on conflict do nothing;
+delete from public.admin_setup;
 
 -- Emails about pauses ------------------------------------------------------------------------------
 

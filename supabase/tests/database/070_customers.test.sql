@@ -29,9 +29,8 @@ select results_eq(
       where t.attrelid = 'public.customers'::regclass
       order by 1, 2 $$,
   $$ values ('authenticated', 'company', 'UPDATE'), ('authenticated', 'name', 'UPDATE'),
-            ('authenticated', 'news_consent_at', 'UPDATE'), ('authenticated', 'phone', 'UPDATE'),
-            ('service_role', 'password_set_at', 'UPDATE') $$,
-  'a person may change four columns, the server one'
+            ('authenticated', 'news_consent_at', 'UPDATE'), ('authenticated', 'phone', 'UPDATE') $$,
+  'a person may change four columns, the server none'
 );
 
 select results_eq(
@@ -342,10 +341,10 @@ select results_eq('select id from public.customers',
   'an admin without the second factor reads only their own row');
 
 select tests.as_server();
-select lives_ok(
+select throws_ok(
   $$ update public.customers set password_set_at = '2026-05-06T07:08:09Z'
       where id = '00000000-0000-4000-8000-000000007001' $$,
-  'the server writes password_set_at');
+  '42501', null, 'the server cannot write password_set_at: the database follows the sign-in service');
 select throws_ok($$ update public.customers set email = 'x-070@example.test' $$, '42501', null,
   'the server cannot change the address here: it follows the sign-in service');
 reset role;

@@ -19,6 +19,27 @@ const connections = (count: number) =>
     return connection
   })
 
+/** A connection in the role of the sign-in service. */
+function asService(): Connection {
+  const connection = connect('supabase_auth_admin')
+  open.push(connection)
+  return connection
+}
+/** Starts a statement and comes back when it waits for a lock. `answer` is its first column or the SQLSTATE. */
+async function startWaiting(connection: Connection, sql: string): Promise<{ answer: Promise<string> }> {
+  const [pid] = await connection.query('select pg_backend_pid()')
+  const answer = connection.query(sql).then(
+    (rows) => rows[0] ?? '',
+    (error: Error) => error.message,
+  )
+  await expect
+    .poll(() => owner.query(`select wait_event_type from pg_stat_activity where pid = ${pid}`), {
+      timeout: 10_000,
+    })
+    .toEqual(['Lock'])
+  return { answer }
+}
+
 /**
  * Runs one statement on each connection, all at the same moment of the database's clock. `commit` ends the
  * open transaction of each directly after its statement: the next one may be waiting for it.
@@ -336,25 +357,12 @@ describe('the admin who stays', () => {
 })
 
 describe('a changed password', () => {
-  const asService = () => {
-    const connection = connect('supabase_auth_admin')
-    open.push(connection)
-    return connection
-  }
   const told = (id: string) =>
     owner.query(`select payload from public.jobs where kind = 'password_changed'
       and payload ->> 'user_id' = '${id}'`)
-  /** Somebody whose account is older than an hour. */
-  async function makeOldPerson(): Promise<string> {
-    const id = await makePerson()
-    await owner.query(
-      `update public.customers set created_at = now() - interval '2 hours' where id = '${id}'`,
-    )
-    return id
-  }
 
   it('is told in the transaction of the sign-in service, in its own role', async () => {
-    const id = await makeOldPerson()
+    const id = await makePerson()
     const service = asService()
     expect(await service.query('select current_user')).toEqual(['supabase_auth_admin'])
     await service.query('begin')
@@ -370,7 +378,7 @@ describe('a changed password', () => {
   })
 
   it('leaves no mark of a sign-in that is being written down at that moment', async () => {
-    const id = await makeOldPerson()
+    const id = await makePerson()
     const [browser] = connections(1) as [Connection]
     const service = asService()
     const [event] = await owner.query(`select event_id from public.sign_in_gate('password',
@@ -392,6 +400,123 @@ describe('a changed password', () => {
     expect(await owner.query(`select count(*) from public.browser_marks where user_id = '${id}'`)).toEqual([
       '0',
     ])
+  })
+})
+
+describe('one order of locks', () => {
+  /** One more session, and a mark: what a change of the password deletes as well. */
+  async function addTraces(id: string): Promise<void> {
+    await owner.query(
+      `insert into auth.sessions (id, user_id, created_at) values (gen_random_uuid(), '${id}', now())`,
+    )
+    await owner.query(
+      `insert into public.browser_marks (mark_hash, user_id) values (sha256('${id}'), '${id}')`,
+    )
+  }
+
+  type Case = { id: string; sql: string; answer: string | RegExp; session?: string }
+  const cases: Record<string, () => Promise<Case>> = {
+    change_customer_email: async () => {
+      const id = await makePerson()
+      const sql = `select public.change_customer_email('${id}', '${id}', 'before@${DOMAIN}')`
+      return { id, sql, answer: '' }
+    },
+    reset_admin_apps: async () => {
+      const { id } = await makeAdmin()
+      return { id, sql: `select public.reset_admin_apps('${id}')`, answer: /^[A-Z0-9]{12}$/ }
+    },
+    revoke_admin: async () => {
+      const { id } = await makeAdmin()
+      return { id, sql: `select public.revoke_admin('${id}')`, answer: '' }
+    },
+    accept_setup_code: async () => {
+      const id = await makePerson()
+      const session = randomUUID()
+      await owner.query(`insert into public.admin_users (user_id) values ('${id}')`)
+      const [code] = await owner.query(`select public.reset_admin_apps('${id}')`)
+      await owner.query(
+        `insert into auth.sessions (id, user_id, created_at) values ('${session}', '${id}', now())`,
+      )
+      await owner.query(`insert into auth.mfa_amr_claims
+        (id, session_id, created_at, updated_at, authentication_method)
+        values (gen_random_uuid(), '${session}', now(), now(), 'password')`)
+      const sql = `select public.accept_setup_code('${id}', '${session}', '${code}')`
+      return { id, sql, answer: 't', session }
+    },
+    remove_admin_app: async () => {
+      const { id, session, app } = await makeAdmin()
+      const [other] = await owner.query(`select factor_id from public.admin_apps
+        where user_id = '${id}' and factor_id <> '${app}'`)
+      return { id, sql: `select public.remove_admin_app('${id}', '${session}', '${other}')`, answer: '' }
+    },
+    add_admin_app: async () => {
+      const { id, session } = await makeAdmin()
+      const app = randomUUID()
+      await owner.query(`insert into auth.mfa_factors
+        (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
+        values ('${app}', '${id}', '${app}', 'totp', 'verified', now(), now(), 'x')`)
+      const sql = `select public.add_admin_app('${id}', '${session}', '${app}', 'Third')`
+      return { id, sql, answer: '' }
+    },
+  }
+
+  it.each(['change_customer_email', 'reset_admin_apps', 'revoke_admin', 'accept_setup_code'])(
+    '%s and a changed password do not stop each other',
+    async (name) => {
+      await makeAdmin()
+      const { id, sql, answer, session } = await cases[name]!()
+      await addTraces(id)
+      const [connection] = connections(1) as [Connection]
+      // As the sign-in service does it: the person and, by our trigger, the marks, then the other sessions.
+      const service = asService()
+      await service.query('begin')
+      await service.query(`update users set encrypted_password = 'a' where id = '${id}'`)
+      const change = await startWaiting(connection, sql)
+      await service.query(
+        `delete from sessions where user_id = '${id}' and id::text <> '${session ?? 'none'}'`,
+      )
+      await service.query('commit')
+      expect(await change.answer).toMatch(answer === '' ? /^$/ : answer)
+    },
+  )
+
+  it.each(['reset_admin_apps', 'revoke_admin', 'remove_admin_app', 'add_admin_app'])(
+    '%s and the deletion of the same admin do not stop each other',
+    async (name) => {
+      await makeAdmin()
+      const { id, sql, answer } = await cases[name]!()
+      const [holder, connection] = connections(2) as [Connection, Connection]
+      const service = asService()
+      // Both wait, the change first. Then both go on.
+      await holder.query('begin')
+      await holder.query('select public.lock_admins()')
+      const change = await startWaiting(connection, sql)
+      const deletion = await startWaiting(service, `delete from users where id = '${id}'`)
+      await holder.query('commit')
+      expect(await change.answer).toMatch(answer === '' ? /^$/ : answer)
+      expect(await deletion.answer).toBe('')
+      expect(await owner.query(`select count(*) from auth.users where id = '${id}'`)).toEqual(['0'])
+    },
+  )
+
+  it.each(['gate', 'result'])('a reset sees an app code whose %s is being written down', async (step) => {
+    const { id } = await makeAdmin()
+    const [browser, connection] = connections(2) as [Connection, Connection]
+    const gate = `select event_id from public.sign_in_gate('app_code', null, '${id}', '192.0.2.77', null)`
+    const result = (event: string | undefined) =>
+      `select public.sign_in_result(${event}, 'ok', '${id}', 'parallel', sha256('${id}'))`
+    let event: string | undefined
+    if (step === 'result') [event] = await owner.query(gate)
+    await browser.query('begin')
+    if (step === 'gate') [event] = await browser.query(gate)
+    else await browser.query(result(event))
+    const reset = await startWaiting(connection, `select public.reset_admin_apps('${id}')`)
+    await browser.query('commit')
+    expect(await reset.answer).toMatch(/^[A-Z0-9]{12}$/)
+    if (step === 'gate') await owner.query(result(event))
+    expect(
+      await owner.query(`select count(*) from public.browser_marks where user_id = '${id}' and by_app_code`),
+    ).toEqual(['0'])
   })
 })
 

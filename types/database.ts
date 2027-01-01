@@ -393,6 +393,9 @@ isOneToOne: false
 "finish_job":
 { Args: { "p_error": string,"p_id": number,"p_try": number }; Returns: string
                            },
+"forget_browsers":
+{ Args: { "p_user": string }; Returns: undefined
+                           },
 "grant_admin":
 { Args: { "p_actor"?: string,"user_email": string }; Returns: {
               "setup_code": string,"user_id": string
@@ -411,6 +414,9 @@ isOneToOne: false
                            },
 "lock_admins":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"lock_person":
+{ Args: { "p_user": string }; Returns: undefined
                            },
 "log_email":
 { Args: { "p_kind": string,"p_provider_id": string,"p_result": string,"p_user_id": string }; Returns: number
