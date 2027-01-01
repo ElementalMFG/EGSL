@@ -151,12 +151,16 @@ test('an address without an account gets no email about a new password', async (
 
 const TRIES = 50
 /**
- * SC-003 allows 100 milliseconds between the medians of 50 tries each, and this is that limit. What makes it hold
- * on a busy machine is how it is measured: the tries of both kinds take turns, so a slow moment meets both; the order
- * is A B B A, so each follows each equally often, because an email is still being sent when the next try begins; only
- * the answer of the server is timed, not the browser; and a median does not care about the worst 24 tries.
+ * SC-003 allows 100 milliseconds between the medians of 50 tries each. That alone would miss a real leak: when the
+ * email was sent before the answer, they lay 77 to 101 apart, and 74 for a password without its waiting time. As it
+ * should be they lay 0 to 15 apart, on a computer with more work than processors (2027-01-01). So the limit is
+ * between the two.
+ *
+ * A busy machine does not break it, because the tries of both kinds take turns, so a slow moment meets both; the
+ * order is A B B A, so each follows each equally often, as an email is still being sent when the next try begins;
+ * only the answer of the server is timed, not the browser; and a median does not care about the worst 24 tries.
  */
-const LIMIT_MS = 100
+const LIMIT_MS = 40
 
 const median = (times: number[]) => {
   const sorted = times.toSorted((a, b) => a - b)
