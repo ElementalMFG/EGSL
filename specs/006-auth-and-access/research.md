@@ -65,7 +65,7 @@ Broad evidence, with sources: `.specify/assessments/006-auth-and-access/research
 
 ## R9: Providers
 
-- **Google, Microsoft**: server redirect with PKCE, back to `/auth/callback`. Microsoft needs `xms_edov`; without a confirmed address the account is removed again and the person is offered the email link.
+- **Google, Microsoft**: server redirect with PKCE, back to `/auth/callback`. Microsoft needs `xms_edov`; the database refuses to store an identity without a proven address (trigger `refuse_unproven_identity`), because the service would join it to an existing account before our callback hears of it. The sign-in is undone as a whole and the person is offered the email link.
 - **Apple**: its script on the page, the token goes to our server, `signInWithIdToken`. Proven only with a membership; until then behind its switch, tested with a stand-in. If the real trial fails: the redirect way, as above, with a key and the warning of FR-012.
 - A provider shows only when its switch is set: `AUTH_PROVIDERS=google,azure,apple`.
 - **Tests**: Supabase lets the address of the Microsoft provider be changed, so a small stand-in server plays Microsoft. Google uses the same code and is tried by hand.

@@ -85,7 +85,7 @@ begin
   insert into auth.users (id, email) values (person, address);
   insert into auth.identities (provider_id, user_id, provider, identity_data)
   values (person::text, person, provider,
-          '{"email_verified": true}'::jsonb || jsonb_build_object('email', address) || identity);
+          '{"email_verified": true, "custom_claims": {"xms_edov": true}}'::jsonb || jsonb_build_object('email', address) || identity);
   update auth.users set email_confirmed_at = now() where id = person;
   return (select coalesce(name, '(none)') from public.customers where id = person);
 end;
@@ -119,9 +119,9 @@ select is(pg_temp.by_provider('00000000-0000-4000-8000-00000000701b', 'p1b-070@e
 select is(pg_temp.by_provider('00000000-0000-4000-8000-000000007015', 'p15-070@example.test',
     '{"full_name": "Stranger"}', 'email'),
   '(none)', 'a name typed at registration is not taken');
-select is(pg_temp.by_provider('00000000-0000-4000-8000-000000007016', 'p16-070@example.test',
-    '{"full_name": "Stranger", "email_verified": false}', 'azure'),
-  '(none)', 'nor one from a provider that did not confirm the address');
+select throws_ok($$ select pg_temp.by_provider('00000000-0000-4000-8000-000000007016', 'p16-070@example.test',
+    '{"full_name": "Stranger", "email_verified": false}', 'azure') $$,
+  '23514', null, 'nor one from a provider that did not confirm the address: it is not even stored (110)');
 select is(pg_temp.by_provider('00000000-0000-4000-8000-000000007017', 'p17-070@example.test',
     '{"full_name": "Stranger", "email": "other-070@example.test"}', 'azure'),
   '(none)', 'nor one from a provider account with another address');

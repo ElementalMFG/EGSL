@@ -9,6 +9,9 @@ import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto'
 import { createServer } from 'node:http'
 import { text } from 'node:stream/consumers'
 
+/** What the service takes for a proven address. Also when Microsoft says nothing about it! */
+const PROVEN = [undefined, true, '1', 'true']
+
 const encode = (part) => Buffer.from(JSON.stringify(part)).toString('base64url')
 
 /** `issuer` is the address under which the sign-in service reaches this server, with `/v2.0`. */
@@ -21,7 +24,7 @@ export function createProvider({ issuer, clientId }) {
   let next = null
   const codes = new Map()
 
-  function idToken({ email, name, subject, edov }, nonce) {
+  function idToken({ email, name, subject, edov, verified = PROVEN.includes(edov) }, nonce) {
     const now = Math.floor(Date.now() / 1000)
     const claims = {
       iss: issuer,
@@ -32,8 +35,7 @@ export function createProvider({ issuer, clientId }) {
       ...(nonce && { nonce }),
       name,
       email,
-      // The service takes an address as confirmed when Microsoft says nothing about it.
-      email_verified: edov ?? true,
+      email_verified: verified,
       ...(edov !== undefined && { custom_claims: { xms_edov: edov } }),
     }
     const body = `${encode({ alg: 'RS256', typ: 'JWT', kid })}.${encode(claims)}`
@@ -98,7 +100,9 @@ export function createProvider({ issuer, clientId }) {
           next = { name: 'Test Person', subject, ...person }
           return response.writeHead(204).end()
         } catch {
-          return response.writeHead(400).end('expected { email, name?, subject?, edov? } or { error }')
+          return response
+            .writeHead(400)
+            .end('expected { email, name?, subject?, edov?, verified? } or { error }')
         }
       }
       default:

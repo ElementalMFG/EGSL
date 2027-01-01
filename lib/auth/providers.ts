@@ -62,11 +62,12 @@ export function startProvider(
   })
 }
 
-/** What the provider's answer at /auth/callback brings: `code`, or `error` with `error_code`. */
+/** What the provider's answer at /auth/callback brings: `code`, or `error`, `error_code` and `error_description`. */
 export function finishProvider(answer: {
   code?: string
   error?: string
   errorCode?: string
+  errorDescription?: string
 }): Promise<
   Result<{ access: SignedIn; next: string }, 'cancelled' | 'unconfirmed' | 'start_again' | 'paused' | 'down'>
 > {
@@ -82,6 +83,7 @@ export function finishProvider(answer: {
     const { provider, next, stay } = started
 
     if (answer.errorCode === 'provider_email_needs_verification') return no('unconfirmed')
+    if (NOT_STORED.includes(answer.errorDescription ?? '')) return no('unconfirmed')
     if (answer.error === 'access_denied') return no('cancelled')
     if (answer.error) return unanswered('a provider', { code: answer.errorCode })
     const { code } = answer
@@ -113,6 +115,12 @@ export function finishProvider(answer: {
     return result.ok ? { ...result, next } : result
   })
 }
+/**
+ * The database stores no identity with an unproven address (trigger refuse_unproven_identity), and the service passes
+ * that on as a fault of its own, with nothing but these sentences to know it by: for a new identity its own, for one
+ * that it knows ours. The first would also hide a real fault at that step; the email link is then right as well.
+ */
+const NOT_STORED = ['Error creating identity', 'the provider did not confirm this address']
 const OLD_PROVIDER_CODE = [
   'flow_state_not_found',
   'flow_state_expired',

@@ -879,7 +879,7 @@ select set_config('request.jwt.claims', '', true);
 insert into auth.users (id, email, email_confirmed_at) values
   ('00000000-0000-4000-8000-000000009006', 'new-090@example.test', now());
 insert into auth.identities (provider_id, user_id, provider, identity_data) values
-  ('g', '00000000-0000-4000-8000-000000009006', 'google', '{}'),
+  ('g', '00000000-0000-4000-8000-000000009006', 'google', '{"email": "old-090@example.test", "email_verified": true}'),
   ('e', '00000000-0000-4000-8000-000000009006', 'email', '{}');
 insert into auth.sessions (id, user_id) values (gen_random_uuid(), '00000000-0000-4000-8000-000000009006');
 insert into public.browser_marks (mark_hash, user_id) values (sha256('eli'), '00000000-0000-4000-8000-000000009006');

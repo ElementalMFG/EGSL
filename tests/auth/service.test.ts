@@ -911,7 +911,19 @@ describe('providers', () => {
   it.each([
     [{ error: 'access_denied' }, 'cancelled'],
     [{ error: 'access_denied', errorCode: 'provider_email_needs_verification' }, 'unconfirmed'],
+    // The two answers after the database refused the identity (migration proven_provider_identities): a new one,
+    // and one that is known. Seen at v2.200.0 of the service.
+    [
+      {
+        error: 'server_error',
+        errorCode: 'unexpected_failure',
+        errorDescription: 'Error creating identity',
+      },
+      'unconfirmed',
+    ],
+    [{ error: 'server_error', errorDescription: 'the provider did not confirm this address' }, 'unconfirmed'],
     [{ error: 'server_error', errorCode: 'unexpected_failure' }, 'down'],
+    [{ error: 'server_error', errorDescription: 'Error creating flow state' }, 'down'],
     [{}, 'start_again'],
   ])('comes back with %j as %s', async (answer, reason) => {
     const { startProvider, finishProvider } = await load()
