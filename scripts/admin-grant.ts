@@ -29,6 +29,6 @@ export const runAdminGrant = (argv: string[], deps: Deps): Promise<number> =>
 if (import.meta.main) {
   process.exitCode = await runAdminGrant(process.argv.slice(2), {
     ...terminal,
-    rpc: async (email) => secretKeyClient().rpc('grant_admin', { user_email: email }),
+    rpc: async (email) => secretKeyClient(terminal).rpc('grant_admin', { user_email: email }),
   })
 }

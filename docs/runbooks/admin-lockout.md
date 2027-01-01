@@ -74,15 +74,20 @@ locked-out admin.
    npm run --silent admin:reset -- name@example.com
    ```
 
+   Before you hand out the code, compare the first line of the answer, "Database: ...", with the database of the live
+   website: TODO(owner): write its name here once the website is live. If it says "this computer" or another name, the
+   live website was not changed and the code does not work there: do not hand it out, and use way 3.
+
 4. You should see this, with another code:
 
    ```text
+   Database: <name of the live database>
    Reset the code apps of n***@example.com and signed them out everywhere
    Set-up code, valid for one hour and shown only now:
    ACDEFGHJKMNP
    ```
 
-5. Give the person the code, then close the terminal.
+5. If the first line is right, give the person the code. Then close the terminal.
 
 The person goes on with [Set up two apps again](#set-up-two-apps-again).
 
@@ -142,7 +147,7 @@ You should see the admin area. The Team page shows 2 under "Code apps" for you.
 | "This code was used already."                  | Wait for the next code in the app.                                                                                                                                                                                |
 | "Too many tries. Wait 15 minutes"              | Wait 15 minutes, then try once, slowly.                                                                                                                                                                           |
 | There is no "Reset code apps" beside your name | Nobody can reset themselves. Ask another admin, or use way 2 or 3.                                                                                                                                                |
-| Way 2: "There is no confirmed account for ..." | Check the spelling. If it is right, this computer is set up for another database: use way 3.                                                                                                                      |
+| Way 2: "There is no confirmed account for ..." | Check the spelling. If it is right, the first line of the answer shows which database was asked. If it is not the one of the live website, use way 3.                                                             |
 | Way 3: no row                                  | Check the spelling, and that you opened the right project.                                                                                                                                                        |
 | "this person is no admin"                      | The account is not on the list of admins. If it should be, another admin adds it on the Team page with **Add admin**.                                                                                             |
 | Way 2: "Usage: ..."                            | The address is missing or not complete, or there is a space in it.                                                                                                                                                |

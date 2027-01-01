@@ -28,9 +28,12 @@ export const runAdminReset = (argv: string[], deps: Deps): Promise<number> =>
   })
 
 if (import.meta.main) {
+  // Made at the first question, so that a wrongly typed command says only how to type it.
+  let client: ReturnType<typeof secretKeyClient> | undefined
+  const database = () => (client ??= secretKeyClient(terminal))
   process.exitCode = await runAdminReset(process.argv.slice(2), {
     ...terminal,
-    find: async (email) => secretKeyClient().from('customers').select('id').eq('email', email).maybeSingle(),
-    reset: async (userId) => secretKeyClient().rpc('reset_admin_apps', { p_user: userId }),
+    find: async (email) => database().from('customers').select('id').eq('email', email).maybeSingle(),
+    reset: async (userId) => database().rpc('reset_admin_apps', { p_user: userId }),
   })
 }

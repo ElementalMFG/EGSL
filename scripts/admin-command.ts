@@ -45,9 +45,19 @@ export function printSetupCode({ log }: Output, code: string) {
   log(code)
 }
 
-/** `lib/supabase/admin.ts` is `server-only`, so the secret-key client is made here. */
-export function secretKeyClient() {
+/** The host alone: the rest of the address can hold more than a terminal should show. */
+function databaseName(url: string): string {
+  const { hostname } = new URL(url)
+  return ['localhost', '127.0.0.1'].includes(hostname) ? 'this computer' : hostname
+}
+
+/**
+ * `lib/supabase/admin.ts` is `server-only`, so the secret-key client is made here. Make one for each command:
+ * it says which database the settings name, before anything can be changed there.
+ */
+export function secretKeyClient({ log }: Output) {
   const env = parseEnv(process.env)
+  log(`Database: ${databaseName(env.NEXT_PUBLIC_SUPABASE_URL)}`)
   return createClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   })
