@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import Link from 'next/link'
 import { cn } from 'cn'
 import { MenuIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useEarlyPress } from '@/components/shell/early-press'
+import { showFocused, useFoldedMenu } from '@/components/shell/use-folded-menu'
 import { isChildMarked, isMarked, WithPathname, type Pathname } from '@/components/shell/with-pathname'
 import { TONES } from '@/lib/design/tones'
 import type { NavEntry } from '@/lib/navigation/site-nav'
@@ -33,7 +34,7 @@ function Sections({ nav, pathname, onChoose }: SectionsProps) {
   )
 
   return (
-    <nav aria-label="Main" className="px-1.5">
+    <nav aria-label="Main" onFocus={showFocused} className="px-1.5">
       <ul className="flex flex-col gap-1">
         {nav.map((entry) => (
           <li key={entry.href}>
@@ -74,22 +75,9 @@ export function MobileNav({
   basketSlot?: ReactNode
   className?: string
 }) {
-  const [open, setOpen] = useState(false)
+  const { open, setOpen, closeAfterLink } = useFoldedMenu(WIDE)
   const button = useRef<HTMLButtonElement>(null)
   useEarlyPress(button)
-
-  // The wide header has no menu button, so nobody could close a menu left open there.
-  useEffect(() => {
-    const wide = window.matchMedia(WIDE)
-    const close = () => setOpen(false)
-    wide.addEventListener('change', close)
-    return () => wide.removeEventListener('change', close)
-  }, [])
-
-  // A link leads away. A button may have opened something that lives in this menu and would go with it.
-  const closeAfterLink = ({ target }: MouseEvent) => {
-    if (target instanceof Element && target.closest('a')) setOpen(false)
-  }
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>

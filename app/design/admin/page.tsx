@@ -1,28 +1,14 @@
 import type { Metadata } from 'next'
-import {
-  BoxIcon,
-  CalendarIcon,
-  GlobeIcon,
-  PanelLeftIcon,
-  SwatchBookIcon,
-  TrendingUpIcon,
-  UsersIcon,
-} from 'lucide-react'
+import { BoxIcon, CalendarIcon, TrendingUpIcon, UsersIcon } from 'lucide-react'
 import { ResponsiveTable } from '@/components/blocks/responsive-table'
 import { StatTile } from '@/components/blocks/stat-tile'
-import { AdminFrame } from '@/components/shell/admin-frame'
+import { AdminPage } from '@/components/shell/admin-frame'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { assertReferencePage } from '@/lib/design/reference-page'
 
 export const metadata: Metadata = { title: 'Admin frame' }
-
-const NAV = [
-  { label: 'Reference', href: '/design', icon: SwatchBookIcon },
-  { label: 'Admin frame', href: '/design/admin', icon: PanelLeftIcon },
-  { label: 'Public frame', href: '/design/frame', icon: GlobeIcon },
-]
 
 const COLUMNS = [
   { key: 'name', label: 'Name' },
@@ -48,23 +34,28 @@ export default function AdminFramePage() {
   assertReferencePage()
 
   return (
-    <AdminFrame title="Sample admin page" nav={NAV} actions={<Button>Sample action</Button>}>
+    <AdminPage title="Sample admin page" actions={<Button>Sample action</Button>}>
       <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         <StatTile label="Sample in green" value="12" icon={CalendarIcon} />
         <StatTile label="Sample in cyan" value="34" icon={UsersIcon} accent="cyan" />
         <StatTile label="Sample in purple" value="56" icon={BoxIcon} accent="purple" />
         <StatTile label="Sample in orange" value="78" icon={TrendingUpIcon} accent="orange" />
       </div>
-      <Tabs defaultValue="table">
-        <TabsList aria-label="Sample tabs">
-          <TabsTrigger value="table">Table</TabsTrigger>
-          <TabsTrigger value="text">Text</TabsTrigger>
-        </TabsList>
-        <TabsContent value="table">
-          <ResponsiveTable caption="Sample table" columns={COLUMNS} rows={ROWS} />
-        </TabsContent>
-        <TabsContent value="text">A sample panel with text only.</TabsContent>
-      </Tabs>
-    </AdminFrame>
+      <section aria-labelledby="sample-title" className="flex flex-col gap-4">
+        <h2 id="sample-title" className="text-2xl">
+          Sample section title
+        </h2>
+        <Tabs defaultValue="table">
+          <TabsList aria-label="Sample tabs">
+            <TabsTrigger value="table">Table</TabsTrigger>
+            <TabsTrigger value="text">Text</TabsTrigger>
+          </TabsList>
+          <TabsContent value="table">
+            <ResponsiveTable caption="Sample table" columns={COLUMNS} rows={ROWS} />
+          </TabsContent>
+          <TabsContent value="text">A sample panel with text only.</TabsContent>
+        </Tabs>
+      </section>
+    </AdminPage>
   )
 }

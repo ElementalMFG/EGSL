@@ -639,7 +639,7 @@ export default function DesignPage() {
             sections. What moves without end has a page of its own.
           </p>
           <Link href="/design/sparkle" className={buttonVariants({ variant: 'outline', className: 'w-fit' })}>
-            Endless movement
+            Endless sparkle
           </Link>
         </Section>
 
