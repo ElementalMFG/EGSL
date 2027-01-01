@@ -347,7 +347,9 @@ describe('a changed password', () => {
   /** Somebody whose account is older than an hour. */
   async function makeOldPerson(): Promise<string> {
     const id = await makePerson()
-    await owner.query(`update public.customers set created_at = now() - interval '2 hours' where id = '${id}'`)
+    await owner.query(
+      `update public.customers set created_at = now() - interval '2 hours' where id = '${id}'`,
+    )
     return id
   }
 
