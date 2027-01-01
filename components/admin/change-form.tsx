@@ -2,12 +2,28 @@
 
 import type { ComponentProps, ReactNode } from 'react'
 import Link from 'next/link'
+import { useIsPending, useTellPending } from '@/components/admin/newest-change'
 import { ActionForm, SubmitButton } from '@/components/auth/action-form'
 import { CodeField } from '@/components/auth/code-field'
 import { buttonVariants } from '@/components/ui/button'
 import type { FormState } from '@/lib/auth/form-state'
 
 const TEAM = '/admin/team'
+
+/** A link to another question, or to none. It waits while a change is on its way. */
+function QuestionLink({ onClick, ...props }: Omit<ComponentProps<typeof Link>, 'scroll' | 'prefetch'>) {
+  const pending = useIsPending()
+  return (
+    <Link
+      scroll={false}
+      prefetch={false}
+      aria-disabled={pending || undefined}
+      data-disabled={pending || undefined}
+      onClick={(event) => (pending ? event.preventDefault() : onClick?.(event))}
+      {...props}
+    />
+  )
+}
 
 /** Opens the question about one change, in the same place. A link, so that it also works without scripts. */
 export function AskLink({
@@ -22,16 +38,14 @@ export function AskLink({
   children: ReactNode
 }) {
   return (
-    <Link
+    <QuestionLink
       href={`${TEAM}?${to}`}
-      scroll={false}
-      prefetch={false}
       aria-label={label}
       onClick={onClick}
       className={buttonVariants({ variant: 'outline', className: 'md:h-11' })}
     >
       {children}
-    </Link>
+    </QuestionLink>
   )
 }
 
@@ -53,6 +67,7 @@ export function ChangeForm({
   state: FormState<'appCode'>
   codeHint?: string
 }) {
+  useTellPending(pending)
   return (
     <ActionForm
       aria-label={title}
@@ -69,14 +84,9 @@ export function ChangeForm({
         <SubmitButton pending={pending} busy={busy} variant="destructive">
           {button}
         </SubmitButton>
-        <Link
-          href={TEAM}
-          scroll={false}
-          prefetch={false}
-          className={buttonVariants({ variant: 'ghost', size: 'lg' })}
-        >
+        <QuestionLink href={TEAM} className={buttonVariants({ variant: 'ghost', size: 'lg' })}>
           Cancel
-        </Link>
+        </QuestionLink>
       </div>
     </ActionForm>
   )
