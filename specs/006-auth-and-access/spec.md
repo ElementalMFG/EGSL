@@ -4,7 +4,7 @@
 
 **Created**: 2027-01-01
 
-**Status**: Draft
+**Status**: Approved (owner, 2027-01-01, with the five decisions below as recommended)
 
 **Input**: User description: backlog rows `006-auth-and-access` and `033-customer-passwords-and-social-login`, built as one spec, plan and pull request. Covers R-117 to R-120, R-137, R-138, R-141, R-342 to R-346, R-348 to R-351, R-353 and R-552; builds part of R-116 and R-548. Replaces F-27 to F-30 and F-41, and part of F-31 and F-42.
 
@@ -16,7 +16,7 @@
 
 ## Owner Inputs Needed
 
-**Decided with the approval of this spec** (each has a recommendation, which the text below follows):
+**Decided by the owner on 2027-01-01, all as recommended:**
 
 1. **Rule change, constitution VII: where our server may use the secret key.** Today: the payment message and admin actions. New: also the sign-in code, the route that runs timed jobs, and the page a customer returns to after paying (012), so that this is asked only once. The key passes all access rules of the database, so it stays on the server, in these named places, and a check fails anywhere else. With it, limits count per visitor, and strangers can be stopped from calling the sign-in service directly. Without it, all customers share one limit, and the limits protect only our own pages. Recommended: yes.
 2. **Links and codes in emails are valid for one hour.** This shortens the 24 hours of R-344 and R-349. The sign-in service has one setting for all of them, and a short code should not live for a day. The codes have eight digits instead of six. Recommended: yes.

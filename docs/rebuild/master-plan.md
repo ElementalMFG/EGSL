@@ -165,13 +165,15 @@ Nothing set aside is deleted. Until stage F, equipment is sold and events are pl
 
 `CLAUDE.md`, the backlog introduction and `docs/PLAN.md` change to match in the same pull request.
 
+**Approved on 2027-01-01** with the spec of 006: the secret key may also be used, on the server, in the sign-in module, the job route and the
+payment return page (constitution VII, version 4.0.0).
+
 **Waiting for the owner's yes** (found by the design update; the constitution is unchanged until then)
 
 | Rule             | Today                                                 | Proposed                                                                                          |
 | ---------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | Constitution IV  | units by exclusion, pooled items by a summed quantity | every item by locked peak quantity in a database trigger; exclusion only on assigned units        |
 | Constitution VI  | paid state only from the webhook                      | paid state only from Stripe: a verified message, or our server reading it; never from the browser |
-| Constitution VII | secret key only in the webhook and admin actions      | also in the job route and the payment return page, on the server                                  |
 | Constitution VII | first-time renters always go to approval              | the owner's setting decides; restricted gear and orders above the set amount always wait          |
 | Platform         | one sweep route                                       | one job table with one 5-minute tick, watched from outside                                        |
 
