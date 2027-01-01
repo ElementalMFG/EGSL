@@ -28,6 +28,11 @@ afterEach(() => {
 it('answers a password after 600 ms, however early the timer fires', async () => {
   const { signInWithPassword } = await import('@/lib/auth/service')
   const start = performance.now()
-  await signInWithPassword({ email: EMAIL, password: 'violet kettle drifting north', stay: false })
+  await signInWithPassword({
+    email: EMAIL,
+    password: 'violet kettle drifting north',
+    stay: false,
+    checkedForRobots: true,
+  })
   expect(performance.now() - start).toBeGreaterThanOrEqual(600)
 })

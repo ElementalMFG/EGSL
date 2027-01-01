@@ -101,7 +101,12 @@ describe('signing in with a password', () => {
       stay: true,
       ...said,
     })
-    expect(service.signInWithPassword).toHaveBeenCalledWith({ email: EMAIL, password: 'typed', stay: true })
+    expect(service.signInWithPassword).toHaveBeenCalledWith({
+      email: EMAIL,
+      password: 'typed',
+      stay: true,
+      checkedForRobots: false,
+    })
   })
 
   it.each([
@@ -126,7 +131,12 @@ describe('the steps of an admin', () => {
   it('takes the address from the session, never from the form', async () => {
     service.signInWithPassword.mockResolvedValue(no('wrong'))
     await actions.giveAdminPassword({}, form({ password: 'typed', email: 'other@example.test' }))
-    expect(service.signInWithPassword).toHaveBeenCalledWith({ email: EMAIL, password: 'typed', stay: false })
+    expect(service.signInWithPassword).toHaveBeenCalledWith({
+      email: EMAIL,
+      password: 'typed',
+      stay: false,
+      checkedForRobots: false,
+    })
   })
 
   it.each([

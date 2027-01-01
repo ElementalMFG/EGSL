@@ -90,7 +90,8 @@ export async function signIn(_: SignInState, form: FormData): Promise<SignInStat
   const kept = { email: textOf(fields.email), stay: fields.stay !== undefined }
   const given = z.object({ email, password }).safeParse(fields)
   if (!given.success) return { ...kept, faults: faultsOf(given.error) }
-  const result = await signInWithPassword({ ...given.data, stay: kept.stay })
+  // The form does not show the check against robots yet, so the stricter limit counts.
+  const result = await signInWithPassword({ ...given.data, stay: kept.stay, checkedForRobots: false })
   return result.ok ? goOn(result.access, fields.next) : { ...kept, ...aboutPassword(result.reason) }
 }
 
@@ -102,7 +103,12 @@ export async function giveAdminPassword(_: PasswordState, form: FormData): Promi
   const { access, person } = await readAccess()
   if (access === 'down') return { problem: SAYS.down }
   if (!person) redirect(signInPage('/login', fields.next))
-  const result = await signInWithPassword({ email: person.email, ...given.data, stay: false })
+  const result = await signInWithPassword({
+    email: person.email,
+    ...given.data,
+    stay: false,
+    checkedForRobots: false,
+  })
   return result.ok ? goOn(result.access, fields.next) : aboutPassword(result.reason)
 }
 

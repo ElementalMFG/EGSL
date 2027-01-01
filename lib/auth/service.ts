@@ -50,22 +50,34 @@ async function accountOf({ server }: Visit, email: string): Promise<string | nul
   return rows?.[0]?.id ?? null
 }
 
-/** `access` is the next step: an admin is not in before verifyAppCode(). */
+/**
+ * `access` is the next step: an admin is not in before verifyAppCode(). A visitor without a passed check against robots
+ * (`checkedForRobots`) is also `paused` after ten wrong passwords in an hour over all addresses, except in a browser
+ * in which this person signed in before.
+ */
 export function signInWithPassword(input: {
   email: string
   password: string
   stay: boolean
+  checkedForRobots: boolean
 }): Promise<Result<{ access: SignedIn }, 'wrong' | 'paused' | 'down'>> {
   const signIn = async () => {
     const visit = await openVisit()
     const email = normalEmail(input.email)
     const userId = await accountOf(visit, email)
-    return openSession(visit, 'password', { email, userId }, input.stay, async () => {
-      const { data, error } = await visit.auth.signInWithPassword({ email, password: input.password })
-      return error
-        ? refusedBy('password', error, WRONG_PASSWORD, 'wrong')
-        : { result: 'ok', userId: data.user.id, value: null }
-    })
+    return openSession(
+      visit,
+      'password',
+      { email, userId },
+      input.stay,
+      async () => {
+        const { data, error } = await visit.auth.signInWithPassword({ email, password: input.password })
+        return error
+          ? refusedBy('password', error, WRONG_PASSWORD, 'wrong')
+          : { result: 'ok', userId: data.user.id, value: null }
+      },
+      { strict: !input.checkedForRobots },
+    )
   }
   return atLeast(PASSWORD_ANSWER_MS, () => orDown('signing in with a password', signIn))
 }

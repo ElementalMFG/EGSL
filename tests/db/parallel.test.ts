@@ -146,6 +146,18 @@ describe('signing in', () => {
     ).toEqual(['open|5', 'paused|15'])
   })
 
+  it('counts the tries of one visitor for many addresses at once', async () => {
+    const results = await atOnce(
+      connections(20).map((connection, n) => [
+        connection,
+        // Two for each address, so that both locks are waited for.
+        `select decision from public.sign_in_gate('password', sha256('${DOMAIN} ${Math.floor(n / 2)}'), null,
+          '192.0.2.78', null, true)`,
+      ]),
+    )
+    expect(answers(results)).toEqual([...times(10, 'ok'), ...times(10, 'paused')])
+  })
+
   it('does not stand in the way of deleting the person who signs in', async () => {
     const id = await makePerson()
     const [event] = await owner.query(`select event_id from public.sign_in_gate('password',

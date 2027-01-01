@@ -178,13 +178,14 @@ type ReasonOf<Given extends Verdict> = Extract<Given, { reason: Reason }>['reaso
 /**
  * Asks the limits, lets `judge` decide, and closes the try, also after a fault: an open one counts as wrong.
  * A success that cannot be written down is none, unless it `stands`: what was done cannot be undone.
+ * `strict`: a password of a visitor who passed no check against robots, who can try only a few addresses.
  */
 export async function attempt<Given extends Verdict>(
   visit: Visit,
   kind: TryKind,
   who: { email?: string; userId?: string | null },
   judge: () => Promise<Given>,
-  { dropMark = false, stands = false } = {},
+  { dropMark = false, stands = false, strict = false } = {},
 ): Promise<{ ok: true; value: ValueOf<Given> } | Refusal<ReasonOf<Given> | 'paused' | 'down'>> {
   const { server } = visit
   const rows = await answerOf(
@@ -195,6 +196,7 @@ export async function attempt<Given extends Verdict>(
       p_user_id: orNull(who.userId ?? null),
       p_ip: visit.ip,
       p_mark_hash: visit.markHash,
+      p_strict: strict,
     }),
   )
   const gate = z
@@ -251,15 +253,22 @@ export async function openSession<Why extends Reason>(
   who: { email?: string; userId?: string | null },
   stay: boolean,
   judge: () => Promise<Verdict<null, Why>>,
+  { strict = false } = {},
 ): Promise<Result<{ access: SignedIn }, Why | 'paused' | 'down'>> {
   // Not before there is a new session: the browser may still hold an older one, which stays.
   let opened = false
-  const tried = await attempt(visit, kind, who, async () => {
-    const verdict = await judge()
-    if ('reason' in verdict) return verdict
-    opened = true
-    return { ...verdict, value: await signedInAccess(visit) }
-  })
+  const tried = await attempt(
+    visit,
+    kind,
+    who,
+    async () => {
+      const verdict = await judge()
+      if ('reason' in verdict) return verdict
+      opened = true
+      return { ...verdict, value: await signedInAccess(visit) }
+    },
+    { strict },
+  )
   if (!tried.ok) {
     if (opened) await dropSession(visit)
     return tried

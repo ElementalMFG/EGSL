@@ -463,7 +463,7 @@ isOneToOne: false
 { Args: { "p_session": string,"p_user": string }; Returns: boolean
                            },
 "sign_in_gate":
-{ Args: { "p_address_hash": string,"p_ip": unknown,"p_kind": string,"p_mark_hash": string,"p_user_id": string }; Returns: {
+{ Args: { "p_address_hash": string,"p_ip": unknown,"p_kind": string,"p_mark_hash": string,"p_strict"?: boolean,"p_user_id": string }; Returns: {
               "decision": string,"event_id": number
             }[]
                            },

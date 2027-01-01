@@ -112,11 +112,12 @@ afterEach(() => {
 })
 
 describe('signInWithPassword', () => {
-  const signIn = async (more: { stay?: boolean } = {}) =>
+  const signIn = async (more: { stay?: boolean; checkedForRobots?: boolean } = {}) =>
     (await load()).signInWithPassword({
       email: ` ${EMAIL.toUpperCase()} `,
       password: PASSWORD,
       stay: false,
+      checkedForRobots: true,
       ...more,
     })
 
@@ -216,6 +217,68 @@ describe('signInWithPassword', () => {
     expect(await signIn()).toEqual({ ok: false, reason: 'paused' })
     expect(service.whats()).not.toContain('POST auth/token?password')
     expect(results()).toEqual([])
+  })
+
+  describe('of a visitor who tries many addresses', () => {
+    // As the database counts: wrong ones of a visitor over all addresses (130_visitor_gate.test.sql).
+    beforeEach(() => {
+      let wrong = 0
+      service.on('POST auth/token?password', () => refusal(400, 'invalid_credentials'))
+      service.on('POST rpc/sign_in_gate', ({ body }) => {
+        const paused = body.p_strict === true && wrong >= 10
+        if (!paused) wrong += 1
+        return Response.json([{ decision: paused ? 'paused' : 'ok', event_id: 41 }])
+      })
+    })
+    const tries = async (count: number, checkedForRobots: boolean) => {
+      const { signInWithPassword } = await load()
+      const answers = await Promise.all(
+        Array.from({ length: count }, (_, n) =>
+          signInWithPassword({
+            email: `person-${n}@example.test`,
+            password: PASSWORD,
+            stay: false,
+            checkedForRobots,
+          }),
+        ),
+      )
+      return answers.map((answer) => (answer.ok ? 'ok' : answer.reason))
+    }
+
+    it('looks at ten and pauses the rest, also all at once', async () => {
+      const answers = await tries(12, false)
+      expect(answers.filter((answer) => answer === 'wrong')).toHaveLength(10)
+      expect(answers.filter((answer) => answer === 'paused')).toHaveLength(2)
+      // The service hears only of those.
+      expect(service.bodies('POST auth/token?password')).toHaveLength(10)
+    })
+
+    it('pauses nobody who passed the check', async () => {
+      expect(new Set(await tries(12, true))).toEqual(new Set(['wrong']))
+    })
+
+    it('sends the mark of the browser along, which exempts it', async () => {
+      await signIn({ checkedForRobots: false })
+      expect(service.bodies('POST rpc/sign_in_gate')[0]).toMatchObject({
+        p_strict: true,
+        p_mark_hash: expect.stringMatching(/^\\x[0-9a-f]{64}$/),
+      })
+    })
+
+    it('gives the same answer for an address with an account', async () => {
+      await tries(10, false)
+      const unknown = await signIn({ checkedForRobots: false })
+      service.on('GET customers', [{ id: PERSON }])
+      expect(await signIn({ checkedForRobots: false })).toEqual(unknown)
+      expect(unknown).toEqual({ ok: false, reason: 'paused' })
+    })
+  })
+
+  it('leaves the other ways open', async () => {
+    service.on('POST auth/verify', session())
+    const { signInWithCode } = await load()
+    await signInWithCode({ email: EMAIL, code: CODE, stay: false })
+    expect(service.bodies('POST rpc/sign_in_gate')).toMatchObject([{ p_kind: 'code', p_strict: false }])
   })
 
   it('takes at least 600 ms, whatever the result', async () => {
@@ -1172,7 +1235,14 @@ describe('a service that hangs', () => {
     fastLimits()
     service.on('GET customers', answer)
     const { signInWithPassword, signInWithCode } = await load()
-    expect(await signInWithPassword({ email: EMAIL, password: PASSWORD, stay: false })).toEqual(down)
+    expect(
+      await signInWithPassword({
+        email: EMAIL,
+        password: PASSWORD,
+        stay: false,
+        checkedForRobots: false,
+      }),
+    ).toEqual(down)
     expect(tries('GET customers')).toBe(1)
     expect(await signInWithCode({ email: EMAIL, code: '12345678', stay: false })).toEqual(down)
     expect(tries('GET customers')).toBe(2)
@@ -1259,7 +1329,14 @@ describe('an app code whose try cannot be closed', () => {
 it('gives somebody who is banned the same answer as a wrong password', async () => {
   service.on('POST auth/token?password', () => refusal(400, 'user_banned'))
   const { signInWithPassword } = await load()
-  expect(await signInWithPassword({ email: EMAIL, password: PASSWORD, stay: false })).toEqual({
+  expect(
+    await signInWithPassword({
+      email: EMAIL,
+      password: PASSWORD,
+      stay: false,
+      checkedForRobots: false,
+    }),
+  ).toEqual({
     ok: false,
     reason: 'wrong',
   })

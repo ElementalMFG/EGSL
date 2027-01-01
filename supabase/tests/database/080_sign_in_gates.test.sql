@@ -28,7 +28,7 @@ select results_eq(
             has_function_privilege('service_role', f.name, 'execute'),
             has_function_privilege('supabase_auth_admin', f.name, 'execute')
        from unnest(array[
-              'public.sign_in_gate(text, bytea, uuid, inet, bytea)',
+              'public.sign_in_gate(text, bytea, uuid, inet, bytea, boolean)',
               'public.sign_in_result(bigint, text, uuid, text, bytea)',
               'public.email_gate(text, bytea, inet, boolean)', 'public.clean_up_sign_in()',
               'public.auth_sends_nothing(jsonb)', 'public.sign_in_setting(text)',
@@ -40,7 +40,7 @@ select results_eq(
               'public.lock_person(uuid)', 'public.forget_browsers(uuid)'
             ]) with ordinality as f(name, position)
       order by f.position $$,
-  $$ values ('public.sign_in_gate(text, bytea, uuid, inet, bytea)', false, false, true, false),
+  $$ values ('public.sign_in_gate(text, bytea, uuid, inet, bytea, boolean)', false, false, true, false),
             ('public.sign_in_result(bigint, text, uuid, text, bytea)', false, false, true, false),
             ('public.email_gate(text, bytea, inet, boolean)', false, false, true, false),
             ('public.clean_up_sign_in()', false, false, true, false),
