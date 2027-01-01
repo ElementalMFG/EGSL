@@ -358,6 +358,9 @@ isOneToOne: false
 "email_passes_gate":
 { Args: { "p_kind": string }; Returns: boolean
                            },
+"email_requests_today":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "emails_sent_today":
 { Args: { "p_now": string }; Returns: number
                            },
@@ -454,7 +457,7 @@ isOneToOne: false
 { Args: { "p_event": Omit<Database["public"]['Tables']["sign_in_events"]['Row'], Database["public"]['Tables']["sign_in_events"]['ComputedFields']>,"p_now": string }; Returns: undefined
                            },
 "tell_admins":
-{ Args: { "p_about": string,"p_by": string,"p_kind": string }; Returns: undefined
+{ Args: { "p_about": string,"p_by": string,"p_change"?: string,"p_kind": string }; Returns: undefined
                            },
 "touch_admin_session":
 { Args: Record<PropertyKey, never>; Returns: boolean

@@ -50,7 +50,7 @@ insert into rights values
   ('use_fresh_code(uuid, text)', 'false false false'),
   ('start_admin_setup(uuid)', 'false false false'),
   ('setup_code_hash(uuid, text)', 'false false false'),
-  ('tell_admins(text, uuid, text)', 'false false false'),
+  ('tell_admins(text, uuid, text, text)', 'false false false'),
   ('audit_actor()', 'false false false'),
   ('lock_admins()', 'false false false'),
   ('keep_last_admin()', 'false false false'),
@@ -588,15 +588,15 @@ select lives_ok(pg_temp.adding('ben', :'thief', :'app1', ' Phone '), 'the first 
 select is((select count(*) from public.jobs), 0::bigint, 'tells nobody');
 select throws_ok(pg_temp.adding('ben', :'thief', :'app1', 'Same'), '23505', null, 'the same app is not a second one');
 select lives_ok(pg_temp.adding('ben', :'thief', :'app2', 'Tablet'), 'the second app');
-create function pg_temp.told_about_apps_of(who text) returns text language sql as $$
+create function pg_temp.told_about_apps_of(who text, change text) returns text language sql as $$
   select results_eq(
     'select kind, payload from public.jobs order by payload ->> ''user_id''',
     format($q$ select 'admin_app_changed', jsonb_build_object('user_id', a.user_id, 'about_user_id', %1$L::uuid,
-                                                              'by', %1$L::uuid)
-                 from public.admin_users a order by a.user_id $q$, pg_temp.person(who)),
-    'every admin is told once about the apps of ' || who);
+                                                              'by', %1$L::uuid, 'change', %2$L::text)
+                 from public.admin_users a order by a.user_id $q$, pg_temp.person(who), change),
+    format('every admin is told once about the apps of %s: %s', who, change));
 $$;
-select pg_temp.told_about_apps_of('ben');
+select pg_temp.told_about_apps_of('ben', 'finished');
 select is_empty($$ select 1 from public.jobs where key !~ '^admin_app_changed:[0-9a-f-]{36}:[0-9]{20}:[0-9a-f-]{36}$' $$,
   'by a key that names the event');
 select results_eq(
@@ -766,7 +766,7 @@ reset role;
 select pg_temp.server('select public.record_fresh_code(%L, %L)', :'first', pg_temp.app('adi')::text);
 delete from public.jobs;
 select pg_temp.server('select public.remove_admin_app(%L, %L, %L)', pg_temp.person('adi')::text, :'first', :'lost');
-select pg_temp.told_about_apps_of('adi');
+select pg_temp.told_about_apps_of('adi', 'removed');
 select is_empty(format('select 1 from auth.mfa_factors where id = %L', :'lost'), 'a removed app is gone from the service');
 select is_empty(format('select 1 from auth.sessions where id in (%L, %L)', :'stolen', :'halfway'),
   'with every session opened with it, registered or not');
@@ -781,7 +781,7 @@ select throws_ok(pg_temp.adding('adi', :'first', :'extra', 'New'), '42501', null
 delete from public.jobs;
 select pg_temp.server('select public.record_fresh_code(%L, %L)', :'first', pg_temp.app('adi')::text);
 select lives_ok(pg_temp.adding('adi', :'first', :'extra', 'New'), 'a further app, with a new code');
-select pg_temp.told_about_apps_of('adi');
+select pg_temp.told_about_apps_of('adi', 'added');
 select pg_temp.factor('adi') as extra \gset
 
 -- Past our page: the service lets an admin delete an app by a direct call, and it may not.

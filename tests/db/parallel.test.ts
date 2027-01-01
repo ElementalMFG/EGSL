@@ -358,14 +358,10 @@ describe('jobs and emails', () => {
 })
 
 describe('emails that strangers ask for', () => {
-  it('keeps the last five of the day when 20 visitors ask at once', async () => {
-    // Up to 90 of the 100 that the seed allows, with what is there already.
+  it('keeps the last fifteen of the day when 20 visitors ask at once', async () => {
+    // Up to 80 of the 100 that the seed allows, with what is there already.
     await owner.query(`insert into public.email_log (kind, result)
-      select 'parallel', 'sent' from generate_series(1, 90
-        - (select count(*) from public.email_log e where e.result = 'sent'
-            and e.at >= (public.business_day(now())).starts_at)
-        - (select count(*) from public.sign_in_events e where e.kind = 'email_request' and e.result = 'ok'
-            and e.at >= (public.business_day(now())).starts_at))`)
+      select 'parallel', 'sent' from generate_series(1, 80 - public.email_requests_today())`)
     const results = await atOnce(
       connections(20).map((connection, n) => [
         connection,

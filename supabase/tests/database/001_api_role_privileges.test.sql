@@ -24,6 +24,7 @@ insert into allowed_functions values
   ('service_role', 'claim_jobs(integer, bigint)'),
   ('service_role', 'clean_up_sign_in()'),
   ('service_role', 'email_gate(text, bytea, inet, boolean)'),
+  ('service_role', 'email_requests_today()'),
   ('service_role', 'enqueue_job(text, text, jsonb, timestamp with time zone)'),
   ('service_role', 'finish_job(bigint, integer, text)'),
   ('service_role', 'grant_admin(text, uuid)'),

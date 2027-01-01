@@ -2,7 +2,7 @@
 -- the limits and pauses, the alerts and the clean-up. Tries at the same moment: tests/db (T013).
 begin;
 \ir support/sign_in.psql
-select plan(226);
+select plan(247);
 
 -- Objects and rights -------------------------------------------------------------------------------
 
@@ -35,7 +35,7 @@ select results_eq(
               'public.sign_in_is_paused(public.sign_in_events, timestamptz)',
               'public.tell_about_pause(public.sign_in_events, timestamptz)',
               'public.business_day(timestamptz)', 'public.emails_sent_today(timestamptz)',
-              'public.email_passes_gate(text)'
+              'public.email_passes_gate(text)', 'public.email_requests_today()'
             ]) with ordinality as f(name, position)
       order by f.position $$,
   $$ values ('public.sign_in_gate(text, bytea, uuid, inet, bytea)', false, false, true, false),
@@ -48,7 +48,8 @@ select results_eq(
             ('public.tell_about_pause(public.sign_in_events, timestamptz)', false, false, false, false),
             ('public.business_day(timestamptz)', false, false, false, false),
             ('public.emails_sent_today(timestamptz)', false, false, false, false),
-            ('public.email_passes_gate(text)', false, false, false, false) $$,
+            ('public.email_passes_gate(text)', false, false, false, false),
+            ('public.email_requests_today()', false, false, true, false) $$,
   'the server calls the gates, the sign-in service only its hook, and nobody the parts');
 
 -- The send-email hook ------------------------------------------------------------------------------
@@ -81,8 +82,8 @@ create function pg_temp.person(who text) returns uuid language sql immutable as 
                   when 'ben' then '00000000-0000-4000-8000-000000008002'
                   when 'adi' then '00000000-0000-4000-8000-000000008003'
                   when 'ada' then '00000000-0000-4000-8000-000000008004'
-                  else case when who ~ '^k[1-9]$'
-                            then ('00000000-0000-4000-8000-00000000810' || right(who, 1))::uuid end end;
+                  else case when who ~ '^k[0-9]+$'
+                            then ('00000000-0000-4000-8000-0000000081' || lpad(substr(who, 2), 2, '0'))::uuid end end;
 $$;
 create function pg_temp.hash(what text) returns bytea language sql immutable as
   $$ select sha256(what::bytea) $$;
@@ -391,7 +392,7 @@ select results_eq(
 
 -- One visitor cannot use up the emails of the day with the addresses of others.
 insert into auth.users (id, email, email_confirmed_at, created_at)
-  select pg_temp.person('k' || n), 'k' || n || '-080@example.test', now(), now() from generate_series(1, 9) n;
+  select pg_temp.person('k' || n), 'k' || n || '-080@example.test', now(), now() from generate_series(1, 14) n;
 create function pg_temp.told() returns text language sql as $$
   select string_agg(p.who, ' ' order by p.who)
     from public.jobs j
@@ -409,14 +410,26 @@ update public.jobs set created_at = created_at - interval '1 day';
 update public.sign_in_events set at = at - interval '1 day';
 select count(pg_temp.tries(6, 'k5', 1));
 select is(pg_temp.told(), 'k1 k2 k3 k4 k5', 'and the next day the same one');
--- Half of the allowance, 50, is the end: 45 sent and 5 waiting.
-insert into public.email_log (kind, result) select 'welcome', 'sent' from generate_series(1, 45);
-select count(pg_temp.tries(6, 'k6', 3));
-select is(pg_temp.told(), 'k1 k2 k3 k4 k5', 'none once emails sent and notices waiting reach half of the day');
-update public.jobs set state = 'done', done_at = now() where payload ->> 'user_id' = pg_temp.person('k1')::text;
-select count(pg_temp.try('k6', 3));
-select is(pg_temp.told(), 'k1 k2 k3 k4 k5 k6', 'below it there are again; a notice that went out waits no more');
-delete from public.email_log;
+-- Ten a day for the whole site, so that the emails of the day last, however many visitors there are.
+select pg_temp.start_over();
+select count(pg_temp.tries(6, 'k' || n, n)) from generate_series(1, 12) n;
+select is((select count(*) from public.jobs), 10::bigint, 'twelve visitors cause ten such emails in all');
+update public.jobs set state = 'done', done_at = now();
+select count(pg_temp.tries(6, 'k13', 13));
+select is((select count(*) from public.jobs), 10::bigint, 'also when they have gone out');
+select count(pg_temp.tries(6, 'adi', 1, kind => 'app_code'));
+select is((select count(*) from public.jobs where payload ? 'about_user_id'),
+  (select count(*) from public.admin_users), 'admins still hear about their app codes');
+update public.jobs set created_at = created_at - interval '1 day';
+select count(pg_temp.try('k13', 13));
+select is((select count(*) from public.jobs where created_at >= now()), 1::bigint, 'the next day begins at zero');
+select pg_temp.start_over();
+select count(pg_temp.tries(6, 'adi', 1, kind => 'app_code'));
+select pg_temp.setting('email.daily_allowance', '8');
+select count(pg_temp.tries(6, 'k' || n, n)) from generate_series(1, 4) n;
+select is((select count(*) from public.jobs where not payload ? 'about_user_id'), 2::bigint,
+  'with a small allowance a quarter of it, not counting those about app codes');
+select pg_temp.setting('email.daily_allowance', '100');
 
 -- The day is the one of the business.
 select pg_temp.start_over();
@@ -471,6 +484,19 @@ select is(public.sign_in_setting(key), looser_gives, 'a looser one only where it
 select pg_temp.setting(key, case key when 'auth.pause_minutes' then '1' else '999999' end::jsonb) from bounds;
 select is(public.sign_in_setting(key), case when looser_gives = looser then 999999 else looser_gives end,
   'nor a much looser one: ' || key) from bounds;
+-- Too strict would lock out the people it protects.
+create temp table extremes (key text, value int, gives int);
+insert into extremes values
+  ('auth.pause_minutes', 999999, 1440), ('auth.pause_minutes', 1441, 1440), ('auth.pause_minutes', 1440, 1440),
+  ('auth.admin_idle_minutes', 1, 5), ('auth.admin_idle_minutes', 4, 5), ('auth.admin_idle_minutes', 5, 5),
+  ('auth.admin_idle_minutes', 6, 6);
+create function pg_temp.with_setting(name text, new_value int) returns int language plpgsql as $$
+begin
+  perform pg_temp.setting(name, to_jsonb(new_value));
+  return public.sign_in_setting(name);
+end;
+$$;
+select is(pg_temp.with_setting(key, value), gives, format('%s: %s gives %s', key, value, gives)) from extremes;
 select pg_temp.setting(s.key, v.value) from seeded s, (values ('"7"'::jsonb)) v(value);
 select is(public.sign_in_setting(key), value::text::int, 'unusable text means the seeded value: ' || key)
   from seeded;
@@ -582,16 +608,20 @@ select is(pg_temp.ask('ann', 1, null, n => 3), 'ok ok quiet', 'an unknown form o
 
 -- The allowance of the day.
 select pg_temp.start_over();
-insert into public.email_log (kind, result) select 'welcome', 'sent' from generate_series(1, 91);
+insert into public.email_log (kind, result) select 'welcome', 'sent' from generate_series(1, 81);
 insert into public.email_log (kind, result) select 'welcome', 'failed' from generate_series(1, 50);
 insert into public.email_log (kind, result, at)
   select 'welcome', 'sent', (public.business_day(now())).starts_at - interval '1 second' from generate_series(1, 50);
-select is(pg_temp.ask('ann', 1, n => 4), 'ok ok ok quiet', '91 emails sent and three let through');
--- Whether those were sent depends on the address, so it must not count.
-insert into public.email_log (kind, result) select k, 'sent' from unnest(array['sign_in', 'sign_up',
-  'account_exists', 'reset']) k, generate_series(1, 20);
-select is(pg_temp.ask('ben', 1), 'ok', 'the 95th: what the gate let through is not counted again when it is sent');
-select is(pg_temp.ask('nobody', 2), 'used_up', 'the last five are kept for admins');
+insert into public.sign_in_events (kind, result, email_kind, address_hash, ip, at)
+  select 'email_request', 'ok', 'sign_in', pg_temp.hash('yesterday'), '10.0.2.1',
+         (public.business_day(now())).starts_at - interval '1 second' from generate_series(1, 95);
+select is(pg_temp.ask('ann', 1, n => 4), 'ok ok ok quiet', '81 emails sent and three let through');
+select tests.as_server();
+select is(public.email_requests_today(), 84,
+  'the server can ask for the number: of today, without what failed or was refused');
+reset role;
+select is(pg_temp.ask('ben', 1), 'ok', 'the 85th');
+select is(pg_temp.ask('nobody', 2), 'used_up', 'the last 15 are kept for warnings and for admins');
 select is(pg_temp.ask('ann', 1), 'used_up', 'which is said first, so it tells nothing about an address');
 select is(pg_temp.ask('adi', 3), 'used_up', 'not even that it is an admin''s');
 select is((select count(*) from public.sign_in_events where result = 'refused'), 4::bigint,
@@ -599,11 +629,44 @@ select is((select count(*) from public.sign_in_events where result = 'refused'),
 select pg_temp.setting('email.daily_allowance', '200');
 select is(pg_temp.ask('nobody', 2), 'ok', 'a higher allowance counts at once');
 select pg_temp.setting('email.daily_allowance', '100');
+
+-- A whole day of requests, each by a visitor and for an address of its own, until the answer is `used_up`.
+-- For known addresses the emails really go out, and every warning they cause too. With pauses, each request
+-- up to the 14th comes with a paused password. Returns how many were let through.
+create function pg_temp.whole_day(known boolean, pauses boolean) returns int language plpgsql as $$
+declare
+  job record;
+begin
+  perform pg_temp.start_over();
+  delete from public.email_log;
+  for n in 1..200 loop
+    if pauses and n <= 14 then
+      perform pg_temp.tries(6, case when known then 'k' else 'unknown' end || n, n);
+    end if;
+    if pg_temp.ask('day' || n, n) = 'used_up' then
+      return n - 1;
+    end if;
+    if known then
+      perform public.log_email('sign_in', null, 'sent', null);
+    end if;
+    for job in update public.jobs set state = 'done', done_at = now() where state = 'waiting' returning kind loop
+      perform public.log_email(job.kind, null, 'sent', null);
+    end loop;
+  end loop;
+end;
+$$;
+select is(pg_temp.whole_day(known, pauses), 85,
+  format('85 requests a day, addresses known: %s, with pauses: %s', known, pauses))
+  from unnest(array[false, true]) known, unnest(array[false, true]) pauses;
+select count(pg_temp.whole_day(true, true));
+select is((select count(*) from public.email_log where result = 'sent'), 85::bigint + 10
+            + (select count(*) from public.admin_users),
+  'and with 85 to known addresses, ten warnings and the alarm of the admins, the allowance is kept');
+select is((select pg_temp.whole_day(false, false) from pg_temp.setting('email.daily_allowance', to_jsonb(v.allowance))),
+    v.let_through, format('an allowance of %s lets %s through', v.allowance, v.let_through))
+  from (values (21, 6), (20, 5), (19, 5), (10, 3), (4, 1), (1, 1)) as v(allowance, let_through);
+select pg_temp.setting('email.daily_allowance', '100');
 delete from public.email_log;
-insert into public.sign_in_events (kind, result, email_kind, address_hash, ip, at)
-  select 'email_request', 'ok', 'sign_in', pg_temp.hash('yesterday'), '10.0.2.1',
-         (public.business_day(now())).starts_at - interval '1 second' from generate_series(1, 95);
-select is(pg_temp.ask('nobody', 2, kind => 'reset'), 'ok', 'requests of yesterday do not count');
 
 select tests.as_server();
 select throws_ok($$ select public.email_gate('sign_in', null, '10.0.0.1', false) $$, '22023', null,

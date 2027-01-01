@@ -52,7 +52,7 @@ values
   ('auth.admin_max_hours', to_jsonb(12), 'set', false,
    'Admins sign in again after this many hours. At most 12: a larger number counts as 12'),
   ('auth.admin_idle_minutes', to_jsonb(120), 'set', false,
-   'Admins sign in again after this many minutes without using the admin area. At most 120: a larger number counts as 120'),
+   'Admins sign in again after this many minutes without using the admin area. From 5 to 120: a number outside counts as the nearest of the two'),
   ('auth.customer_idle_days', to_jsonb(30), 'set', false,
    'Customers sign in again after this many days without a visit. At most 30: a larger number counts as 30'),
   ('auth.password_tries', to_jsonb(5), 'set', false,
@@ -60,9 +60,9 @@ values
   ('auth.password_tries_per_address', to_jsonb(50), 'set', false,
    'Wrong passwords or codes for one person in an hour, by everybody together, before a pause. Browsers the person has used before are not paused by it. At most 50: a larger number counts as 50'),
   ('auth.pause_minutes', to_jsonb(15), 'set', false,
-   'Length of a pause in minutes. Wrong tries count together when they lie within the same time. At least 15: a smaller number counts as 15'),
+   'Length of a pause in minutes. Wrong tries count together when they lie within the same time. From 15 to 1440, which is a day: a number outside counts as the nearest of the two'),
   ('auth.history_days', to_jsonb(90), 'set', false,
    'Days that the history of sign-ins is kept'),
   ('email.daily_allowance', to_jsonb(100), 'set', false,
-   'Emails the email service allows in a day. Admins are told at 80%, and the last 5 are kept for them')
+   'Emails the email service allows in a day. Admins are told at 80%. The last 15 are kept for warnings about pauses and for admins; of less than 20, a quarter is for everybody else')
 on conflict (key) do nothing;
