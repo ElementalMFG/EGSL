@@ -4,6 +4,7 @@ import { after } from 'next/server'
 import { appsOf, tryAppCode } from '@/lib/auth/admin-apps'
 import { atLeast } from '@/lib/auth/at-least'
 import { checkPassword } from '@/lib/auth/common-passwords'
+import { type CodeKind, emailLink, LINK_COOKIE, unsealLink } from '@/lib/auth/email-link'
 import { normalEmail } from '@/lib/auth/normal-email'
 import type { PasswordFault } from '@/lib/auth/password'
 import { addressHash } from '@/lib/auth/seal'
@@ -93,17 +94,23 @@ export function signInWithCode(input: {
   })
 }
 
-/** Uses the link up, so only after a press on our page. `token` is the one requestCode() put into the link. */
+/**
+ * Uses up the link that this browser opened (lib/auth/email-link.ts), so only after a press on our page. An old one
+ * stays in the browser, for sendNewLink().
+ */
 export function signInWithLink(input: {
-  token: string
   stay: boolean
 }): Promise<Result<{ access: SignedIn }, 'old_link' | 'paused' | 'down'>> {
   return orDown('signing in with a link', async () => {
     const visit = await openVisit()
+    const token = unsealLink(visit.cookie(LINK_COOKIE))?.token
+    if (!token) return no('old_link')
     return openSession(visit, 'link', {}, input.stay, async () => {
-      const { data, error } = await visit.auth.verifyOtp({ token_hash: input.token, type: 'email' })
+      const { data, error } = await visit.auth.verifyOtp({ token_hash: token, type: 'email' })
       if (error) return refusedBy('link', error, OLD_CODE, 'old_link')
-      return data.user ? { result: 'ok', userId: data.user.id, value: null } : unanswered('link')
+      if (!data.user) return unanswered('link')
+      visit.drop(LINK_COOKIE)
+      return { result: 'ok', userId: data.user.id, value: null }
     })
   })
 }
@@ -116,7 +123,7 @@ export function signInWithLink(input: {
  * (`checkedForRobots`) half of the limits count.
  */
 export function requestCode(
-  kind: 'sign_in' | 'sign_up' | 'reset',
+  kind: CodeKind,
   input: { email: string; next: unknown; checkedForRobots: boolean },
 ): Promise<Result<object, 'used_up' | 'down'>> {
   return orDown('asking for a code', async () => {
@@ -141,10 +148,26 @@ export function requestCode(
   })
 }
 
+/**
+ * Another email like the one whose link this browser opened, on any device. Whoever holds the link can do this, and
+ * no more: it goes to the same address, within the same limits. `email` is for the page that asks for the code.
+ */
+export function sendNewLink(input: {
+  checkedForRobots: boolean
+}): Promise<Result<{ kind: CodeKind; email: string; next: string }, 'start_again' | 'used_up' | 'down'>> {
+  return orDown('sending a new link', async () => {
+    const link = unsealLink((await openVisit()).cookie(LINK_COOKIE))
+    if (!link || link.email === null) return no('start_again')
+    const { kind, email, next } = link
+    const asked = await requestCode(kind, { email, next, ...input })
+    return asked.ok ? { ok: true, kind, email, next } : asked
+  })
+}
+
 /** Runs after the answer, so its time and its faults tell nothing about the address. */
 async function sendCode(
   server: Visit['server'],
-  kind: 'sign_in' | 'sign_up' | 'reset',
+  kind: CodeKind,
   email: string,
   next: unknown,
 ): Promise<Result> {
@@ -181,16 +204,17 @@ async function sendCode(
     if (error && error.code !== 'email_exists') unanswered('ending an older code', error)
   }
 
-  const link = new URL('/auth/confirm', serverEnv.NEXT_PUBLIC_SITE_URL)
-  link.searchParams.set('token', made.properties.hashed_token)
-  link.searchParams.set('kind', kind)
-  link.searchParams.set('next', returnPath(next, serverEnv.NEXT_PUBLIC_SITE_URL))
+  const link = emailLink(made.properties.hashed_token, {
+    email,
+    kind,
+    next: returnPath(next, serverEnv.NEXT_PUBLIC_SITE_URL),
+  })
   // Only the mailbox hears that there was an account already.
   const emailKind = kind === 'sign_up' && made.user.email_confirmed_at ? 'account_exists' : kind
   const sent = await sendEmail(
     emailKind,
     email,
-    { code: made.properties.email_otp, link: link.href },
+    { code: made.properties.email_otp, link },
     { key: `${emailKind}:${randomUUID()}`, userId: made.user.id },
   )
   if (sent === 'failed') logFault('sending a code')

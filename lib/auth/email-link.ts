@@ -1,0 +1,75 @@
+import 'server-only'
+import { cookies } from 'next/headers'
+import { z } from 'zod'
+import { seal, unseal } from '@/lib/auth/seal'
+import type { CookieChange } from '@/lib/auth/session'
+import { privateCookie } from '@/lib/auth/session-cookies'
+import { isBelow, returnPath } from '@/lib/auth/sign-in-pages'
+import { serverEnv } from '@/lib/env/server'
+
+// The link in an email with a code, from requestCode() to the press on /auth/confirm (specs/006 research R2, R14).
+
+const PAGE = '/auth/confirm'
+export const LINK_COOKIE = 'eg-link'
+/** For how long an opened link waits for the press. */
+const OPENED_SECONDS = 86_400
+/** For how long a link can send a new one. */
+const AGAIN_SECONDS = 7 * 86_400
+
+const kindSchema = z.enum(['sign_in', 'sign_up', 'reset'])
+export type CodeKind = z.infer<typeof kindSchema>
+/** What a new email needs. Sealed, as a link gets around: nobody reads in it whose address it is. */
+const againSchema = z.object({ email: z.string(), kind: kindSchema, next: z.string() })
+const openedSchema = z.object({
+  token: z.string(),
+  kind: kindSchema,
+  next: z.string(),
+  email: z.string().nullable(),
+})
+
+export function emailLink(token: string, { email, kind, next }: z.infer<typeof againSchema>): string {
+  const link = new URL(PAGE, serverEnv.NEXT_PUBLIC_SITE_URL)
+  const again = seal(
+    { email, kind, next },
+    { purpose: 'link_address', ttlSeconds: AGAIN_SECONDS },
+    serverEnv.AUTH_HASH_KEY,
+  )
+  for (const [name, value] of Object.entries({ token, kind, next, again })) link.searchParams.set(name, value)
+  return link.href
+}
+
+/** For proxy.ts: the cookie that takes an opened link over, so that it leaves the address. Null without one. */
+export function keepLink({ pathname, searchParams }: URL): CookieChange | null {
+  const token = searchParams.get('token')
+  if (token === null || pathname !== PAGE) return null
+  const again = unseal(
+    searchParams.get('again') ?? '',
+    { purpose: 'link_address', schema: againSchema },
+    serverEnv.AUTH_HASH_KEY,
+  )
+  const value: z.infer<typeof openedSchema> = {
+    token: token.slice(0, 200),
+    ...(again ?? {
+      email: null,
+      kind: kindSchema.safeParse(searchParams.get('kind')).data ?? 'sign_in',
+      next: returnPath(searchParams.get('next'), serverEnv.NEXT_PUBLIC_SITE_URL),
+    }),
+  }
+  return {
+    name: LINK_COOKIE,
+    value: seal(value, { purpose: 'link_token', ttlSeconds: OPENED_SECONDS }, serverEnv.AUTH_HASH_KEY),
+    options: privateCookie(OPENED_SECONDS),
+  }
+}
+
+export const isLinkPage = (pathname: string): boolean => isBelow(pathname, PAGE)
+
+/** With the token, so only for lib/auth/service.ts. */
+export const unsealLink = (cookie: string) =>
+  unseal(cookie, { purpose: 'link_token', schema: openedSchema }, serverEnv.AUTH_HASH_KEY)
+
+/** For the page: the link that this browser opened. Null when there is none, or when it was opened a day ago. */
+export async function openedLink(): Promise<{ kind: CodeKind; next: string; canSendAgain: boolean } | null> {
+  const link = unsealLink((await cookies()).get(LINK_COOKIE)?.value ?? '')
+  return link && { kind: link.kind, next: link.next, canSendAgain: link.email !== null }
+}

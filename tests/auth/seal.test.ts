@@ -76,6 +76,7 @@ describe('seal and unseal', () => {
       'sign_up_address',
       'reset_address',
       'link_token',
+      'link_address',
       'sign_out_everywhere',
     ]
     for (const made of purposes) {

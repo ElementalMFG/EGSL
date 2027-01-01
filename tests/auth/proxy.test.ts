@@ -70,6 +70,31 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('a link from an email', () => {
+  it.each(['GET', 'HEAD'])('leaves the address at once and is kept sealed (%s)', async (method) => {
+    const { status, to, cache, response } = await ask(
+      '/auth/confirm?token=hashed-token&kind=reset&next=%2Fcontact&again=sealed',
+      { method, cookies: signedIn },
+    )
+    expect([status, to, cache]).toEqual([307, '/auth/confirm', 'private, no-store'])
+    expect(response.headers.get('referrer-policy')).toBe('no-referrer')
+    const kept = response.cookies.get('eg-link')
+    expect(kept).toMatchObject({ httpOnly: true, sameSite: 'lax' })
+    expect(kept?.value).not.toContain('hashed-token')
+    expect(service.calls).toHaveLength(0)
+  })
+
+  it('opens its page without one', async () => {
+    const { status, response } = await ask('/auth/confirm')
+    expect([status, response.cookies.get('eg-link')]).toEqual([200, undefined])
+    expect(response.headers.get('referrer-policy')).toBe('no-referrer')
+  })
+
+  it('is looked for on its own page only', async () => {
+    expect((await ask('/contact?token=something')).status).toBe(200)
+  })
+})
+
 describe('a visitor without a session', () => {
   it('gets public pages without any call, and they stay cacheable', async () => {
     const { status, cache, response } = await ask('/')

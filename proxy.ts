@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server'
+import { isLinkPage, keepLink } from '@/lib/auth/email-link'
 import {
   accessOf,
   type CookieChange,
@@ -20,6 +21,9 @@ type Verdict = 'open' | 'hidden' | '/login' | '/login/admin'
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname, search, origin } = request.nextUrl
+  const link = request.method === 'GET' || request.method === 'HEAD' ? keepLink(request.nextUrl) : null
+  if (link) return withoutToken(request, link)
+
   const page = pathname + search
   const cookies = request.cookies.getAll()
   const forAdmins = isBelow(pathname, '/admin')
@@ -57,6 +61,16 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   if (changes.length > 0 || (guarded && verdict !== 'hidden') || isSignInPage(pathname)) {
     response.headers.set('Cache-Control', 'private, no-store')
   }
+  if (isLinkPage(pathname)) response.headers.set('Referrer-Policy', 'no-referrer')
+  return response
+}
+
+/** The link of an email: what it holds goes into a sealed cookie, and out of the address and the history. */
+function withoutToken(request: NextRequest, { name, value, options }: CookieChange): NextResponse {
+  const response = NextResponse.redirect(new URL(request.nextUrl.pathname, request.url), 307)
+  response.cookies.set({ ...options, name, value })
+  response.headers.set('Cache-Control', 'private, no-store')
+  response.headers.set('Referrer-Policy', 'no-referrer')
   return response
 }
 
