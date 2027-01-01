@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from 'next'
+import { CONFIRMED_NAME } from '@/lib/settings/confirmed'
 import { inter } from './fonts'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: { template: '%s | E.G. Sound & Lighting', default: 'E.G. Sound & Lighting' },
+  title: { template: `%s | ${CONFIRMED_NAME}`, default: CONFIRMED_NAME },
 }
 
 export const viewport: Viewport = { colorScheme: 'dark' }

@@ -1,6 +1,7 @@
 'use client'
 
 import type { ErrorInfo } from 'next/error'
+import { EgTile } from '@/components/blocks/eg-tile'
 import { Reference, TryAgain } from '@/components/blocks/fault'
 import { MessageCard } from '@/components/blocks/message-card'
 import { CONFIRMED_NAME } from '@/lib/settings/confirmed'
@@ -26,12 +27,7 @@ export default function GlobalError({ error, retry }: Pick<ErrorInfo, 'error' | 
             description="Sorry, we cannot show our site right now. Please try again in a moment."
             above={
               <div className="flex flex-col items-center gap-3 text-center">
-                <div
-                  aria-hidden="true"
-                  className="gradient-neon text-primary-foreground flex size-16 items-center justify-center rounded-lg text-2xl font-extrabold"
-                >
-                  EG
-                </div>
+                <EgTile />
                 <p className="text-xl font-bold">{CONFIRMED_NAME}</p>
               </div>
             }

@@ -24,7 +24,7 @@ What later features may rely on. Changed on 2026-12-31 to the original look (dec
 ## Building blocks
 
 - From shadcn, in `components/ui/`: accordion, alert, badge, button, card, checkbox, dialog, empty, field, input, label, navigation-menu, radio-group, select, separator, sheet, skeleton, table, tabs, textarea, toast, toggle-group, tooltip.
-- Ours, in `components/blocks/`: `ContactBand`, `EquipmentTypeBadge`, `FilterPanel`, `ImageWithFallback`, `Logo` (tile and name), `Notice` (success, warning, error, info), `OwnerTodo`, `SectionBoundary`, `SectionHeading`, `StatTile`, `StepIndicator`, `ResponsiveTable`.
+- Ours, in `components/blocks/`: `ContactBand`, `EgTile` (the large "EG" over a card that stands alone), `EquipmentTypeBadge`, `FilterPanel`, `ImageWithFallback`, `Logo` (tile and name), `Notice` (success, warning, error, info), `OwnerTodo`, `SectionBoundary`, `SectionHeading`, `StatTile`, `StepIndicator`, `ResponsiveTable`.
 - Effects, in `components/effects/`:
   - `<SparkleScene />` fills its nearest positioned parent, behind the text, and keeps its dots off all words but those marked `data-copy` (the copies behind a title). It draws while `data-effects` is `playing`, and never loads its canvas under reduced motion.
   - `<PauseEffects />` is the pause button for the whole page, a part of its own. When its script is ready it sets `data-effects="playing"` on `<html>` and appears; pressing it removes and restores the attribute; leaving the page removes it. Nothing is drawn under reduced motion. Every page with endless movement has exactly one; 003 uses it for the breathing titles of inner pages.
