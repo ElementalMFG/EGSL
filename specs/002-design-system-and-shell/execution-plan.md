@@ -242,8 +242,7 @@
 
 ### What the prototype gives
 
-The prototype is a scratch copy at
-`/tmp/claude-1000/-home-dylan-projects-eg-platform/claude-1000/-home-dylan-projects-eg-platform/834f7b2a-a297-42e9-a3cc-994ec920e98b/scratchpad/proto`.
+The prototype was a scratch copy outside the repository.
 It is our own code and may be used, but it can disappear: the contracts here are enough without it. It passes
 lint, formatting and types; it was not run against the tests, and it lacks `tests/shell/`.
 

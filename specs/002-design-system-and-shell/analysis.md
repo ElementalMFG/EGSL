@@ -87,11 +87,9 @@ Tasks without a requirement of their own: T037 (documents) and T038 (quickstart)
 | ------------------------ | --------------------------------------- |
 | Requirements             | 39 (27 functional, 12 success criteria) |
 | Requirements with a task | 39 (100%)                               |
-| Tasks                    | 59 (25 done, 34 open)                   |
+| Tasks                    | 59                                      |
 | Ambiguities              | 2                                       |
 | Duplications             | 1                                       |
 | CRITICAL                 | 0                                       |
 | HIGH still open          | 0                                       |
 | MEDIUM still open        | 0                                       |
-
-**Next**: build Task 12. The owner's answer to the corrected spec and to T059 is still needed.
