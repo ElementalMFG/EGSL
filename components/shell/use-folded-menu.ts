@@ -4,7 +4,8 @@ import { useEffect, useState, type FocusEvent, type MouseEvent } from 'react'
 
 /**
  * The state of a menu that is folded behind a button on narrow screens. It closes when the window reaches
- * `wide`, a media query: the button is hidden there, so nobody could close it.
+ * `wide`, a media query: the button is hidden there, so nobody could close it. It also closes when the visitor
+ * goes back or forward, or it would lie over another page: the frame around it stays.
  */
 export function useFoldedMenu(wide: string) {
   const [open, setOpen] = useState(false)
@@ -13,7 +14,11 @@ export function useFoldedMenu(wide: string) {
     const query = window.matchMedia(wide)
     const close = () => setOpen(false)
     query.addEventListener('change', close)
-    return () => query.removeEventListener('change', close)
+    window.addEventListener('popstate', close)
+    return () => {
+      query.removeEventListener('change', close)
+      window.removeEventListener('popstate', close)
+    }
   }, [wide])
 
   /** For `onClick` around the contents: a link leads away, but a button may have opened something in the menu. */

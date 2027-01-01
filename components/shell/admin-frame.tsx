@@ -40,10 +40,10 @@ export function AdminFrame({
   return (
     <>
       <SkipLink />
-      <div className="flex flex-1 flex-col lg:pl-64">
+      <div className="flex flex-1 flex-col lg:pl-64 print:pl-0">
         {/* Fixed at the side, or the page would scroll when an item in it gets the focus. Without scripts nothing
             could unfold the menu, so there it is never folded. */}
-        <header className="bg-background border-border sticky top-0 z-40 border-b lg:fixed lg:bottom-0 lg:left-0 lg:w-64 lg:border-r lg:border-b-0 noscript:static lg:noscript:fixed">
+        <header className="bg-background border-border sticky top-0 z-40 border-b lg:fixed lg:bottom-0 lg:left-0 lg:w-64 lg:border-r lg:border-b-0 print:hidden noscript:static lg:noscript:fixed">
           <RememberEarlyPress />
           <div className="flex h-full flex-col">
             <div className="lg:border-border flex h-(--header-height) shrink-0 items-center justify-between gap-4 px-4 md:px-8 lg:border-b lg:px-6">
