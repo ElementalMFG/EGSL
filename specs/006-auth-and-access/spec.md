@@ -19,7 +19,7 @@
 **Decided with the approval of this spec** (each has a recommendation, which the text below follows):
 
 1. **Rule change, constitution VII: where our server may use the secret key.** Today: the payment message and admin actions. New: also the sign-in code, the route that runs timed jobs, and the page a customer returns to after paying (012), so that this is asked only once. The key passes all access rules of the database, so it stays on the server, in these named places, and a check fails anywhere else. With it, limits count per visitor, and strangers can be stopped from calling the sign-in service directly. Without it, all customers share one limit, and the limits protect only our own pages. Recommended: yes.
-2. **Links and codes in emails are valid for one hour.** This shortens the 24 hours of R-344 and R-349. The sign-in service has one setting for all of them, and a six-digit code should not live for a day. Recommended: yes.
+2. **Links and codes in emails are valid for one hour.** This shortens the 24 hours of R-344 and R-349. The sign-in service has one setting for all of them, and a short code should not live for a day. The codes have eight digits instead of six. Recommended: yes.
 3. **Times:** admins sign in again after 12 hours, or after 2 hours without use; customers after 30 days without use; five wrong passwords pause the password for 15 minutes; sign-in history is kept for 90 days. Recommended: these values. They can be changed later.
 4. **A free outside service, Cloudflare Turnstile,** tells people from robots, mostly without a puzzle. It protects the sign-in service and the daily number of emails. Recommended: yes ($0, one free account).
 5. **The automatic checks on GitHub** start the sign-in service and a mail catcher, so that sign-in is tested on every change. This changes a file only the owner may unlock. Recommended: yes ($0, some minutes more).
@@ -44,6 +44,8 @@ Settled from the documents and the old app; the owner sees them with the approva
 - Q: What does a customer see at `/admin`? → A: "Page not found", like any address that does not exist. A person who is not signed in goes to the sign-in page (R-137 says "redirected").
 - Q: Where does a person go after setting a new password? → A: They stay signed in and return to their place. R-350 asked for a return to the sign-in page with the email filled in; this saves a step. All other devices are signed out. The password is typed once and can be shown, instead of twice. The page says that the link is valid for one hour, instead of counting down.
 - Q: What if an unknown address asks for a sign-in link? → A: It makes an account. The name is asked later, never as a barrier.
+- Q: Who is "a visitor"? → A: A network address. A browser in which a person signed in before carries a mark for that person and has its own count. Signing in by email gives the mark too.
+- Q: Why does registration ask for the password on the second screen? → A: So that nobody can prepare an account for somebody else's address: nothing but the address exists before the code proves the mailbox.
 - Q: Is a locked person shut out? → A: Only the password pauses, and only for the visitor and address that tried. A browser in which the person signed in before is never paused by somebody else's tries.
 - Q: What does "unusual pattern" in R-348 mean? → A: A new device, and a paused password. Nothing else raises an alert.
 - Q: How are common passwords refused? → A: Against a list kept in the app. No other service is asked.
@@ -69,8 +71,8 @@ As the person who runs the business, I sign in with what I already know and a co
 3. **Given** an admin who signed in by email link, **When** they open `/admin`, **Then** they are asked for the password and the code.
 4. **Given** a signed-in customer, **When** they open any address under `/admin`, **Then** they get the "not found" page; a person not signed in gets the sign-in page and afterwards the page they wanted, if they are an admin.
 5. **Given** an admin whose 12 hours, or 2 hours without use, are over, **When** they do anything, **Then** they sign in again and return to the same page, and no data was shown or changed.
-6. **Given** a wrong or used code, **When** it is entered, **Then** a plain message stands beside the field and the field is ready again. After five wrong codes, entering codes is paused for 15 minutes for that visitor, and every admin gets an email.
-7. **Given** a person who knows an admin's password or reads their mailbox, **When** that admin has no code apps yet or was reset, **Then** the person cannot add apps without the set-up code.
+6. **Given** a wrong or used code, **When** it is entered, **Then** a plain message stands beside the field and the field is ready again. After five wrong codes, entering codes is paused for 15 minutes for that visitor, and every admin gets an email. A browser with the admin's mark has its own count.
+7. **Given** a person who knows an admin's password or reads their mailbox, **When** that admin has no code apps yet or was reset, **Then** the person cannot get in without the set-up code, neither on our pages nor by calling the sign-in service directly. An app added in any other way never counts.
 
 ---
 
@@ -90,7 +92,7 @@ As a customer on my phone, I give my email address, type the code or press the l
 4. **Given** a link that is old, used or damaged, **When** it is opened, **Then** the page says so and sends a new one with one press.
 5. **Given** any page, **When** the person signs in from it, **Then** they return to it. An address of another website is never followed.
 6. **Given** a signed-in person, **When** they press "Sign out", **Then** only this device is signed out.
-7. **Given** five wrong tries for a code from an email, **Then** that code no longer works and a new one is needed.
+7. **Given** five wrong tries for a code from an email, **Then** typing codes for that address is paused for that visitor for 15 minutes. The code and the link stay valid for the person who has the email.
 
 ---
 
@@ -104,14 +106,14 @@ As a customer who likes passwords, I make an account, confirm my address, and ca
 
 **Acceptance Scenarios**:
 
-1. **Given** `/signup`, **When** a person gives name, email and a password of at least 12 characters, **Then** the next screen asks for the code from the email, and the right code signs them in. Phone, company and news by email are optional, and the news box is never ticked beforehand.
-2. **Given** a password that is too short, common, or made from the person's own address, **When** it is sent, **Then** the reason stands beside the field. No kind of character is required. A meter gives advice only.
-3. **Given** an address that already has an account, **When** somebody registers with it, **Then** the screen is the same as for a new one, and the owner of the address gets an email saying that they already have an account. It holds a sign-in code that works in the same field.
-4. **Given** an address not confirmed yet, **When** the right password is given, **Then** the person is asked to confirm and can have the email sent again. No protected page opens before that.
+1. **Given** `/signup`, **When** a person gives their email address, **Then** the next screen asks for the code from the email, a name and a password of at least 12 characters, and one press signs them in. Phone, company and news by email are optional, and the news box is never ticked beforehand.
+2. **Given** a password that is too short, common, or made from the person's own address, **When** it is sent, **Then** the reason stands beside the field and the code from the email is not used up. No kind of character is required. A meter gives advice only.
+3. **Given** an address that already has an account, **When** somebody registers with it, **Then** the screen is the same as for a new one, and the owner of the address gets an email saying that they already have an account. It holds a sign-in code that works on the same screen; the person is signed in to the account they have, and a line says that the name and password just typed were not used.
+4. **Given** a registration that was never finished, **When** the person tries a password, **Then** they get the message of scenario 9, and the email link signs them in. No protected page opens before the address is confirmed.
 5. **Given** "Forgot password?", **When** a person gives an address, **Then** the answer is the same for every address, and the email leads to one field for the new password.
 6. **Given** a new password was set, **Then** the person stays signed in here, every other device is signed out, and an email tells them.
 7. **Given** a signed-in customer, **When** they change their password on the account page, **Then** the current one is asked. Somebody without a password sets one after a code by email.
-8. **Given** a stranger registered with another person's address, **When** the real owner confirms it, registers too, or comes by link or provider, **Then** the stranger's password, name and phone are gone and never open the account.
+8. **Given** a stranger starts a registration with another person's address, **When** the real owner uses the code or link, registers too, or comes by a provider, **Then** the account holds nothing the stranger typed, and the stranger cannot open it.
 9. **Given** a wrong password or an unknown address, **Then** the message is the same: "Email or password is not right.", with the other ways beside it.
 
 ---
@@ -162,10 +164,10 @@ As a customer or admin, I am protected from guessing, and I hear about sign-ins 
 **Acceptance Scenarios**:
 
 1. **Given** five wrong passwords within 15 minutes, **When** the same visitor tries a sixth, **Then** the password of that address is paused for them for 15 minutes, with the same text for known and unknown addresses. The other ways stay open, and the owner of a known address gets at most one email a day about it.
-2. **Given** tries for one address from many visitors, **When** a higher limit is reached, **Then** the password is paused for all browsers except those in which the person signed in before.
+2. **Given** tries for one address from many visitors, **When** there are 50 in an hour, **Then** the password is paused for all browsers except those with the person's mark.
 3. **Given** a sign-in in a browser that has no mark from an earlier one, **Then** the person gets an email with the time, the kind of device and a link to a page where one press signs out everywhere and leads to a new password. The first sign-in of a new account sends none.
 4. **Given** the account page, **Then** the person sees their last 20 sign-ins with time, way, device and result, and can press "Sign out everywhere else".
-5. **Given** more than three emails of one kind asked for one address in an hour, or too many by one visitor, **Then** no further email goes out, and the screen stays the same.
+5. **Given** more than three emails of one kind asked for one address in an hour, or too many by one visitor, **Then** no further email goes out. The screen is the same in every case and says: "If no new email comes, use the newest one you have."
 
 ---
 
@@ -207,7 +209,7 @@ As a new customer, I know what my account is for, and nobody forced me to have o
 **Access**
 
 - **FR-001**: Public, customer and admin pages MUST have separate addresses. Every customer and admin page, every action and every piece of data MUST check on the server who is asking, and the database MUST refuse on its own when a page forgets. (R-137, R-141, F-30)
-- **FR-002**: The admin area MUST open only for a person on the list of admins who signed in with a password **and** an authenticator code. An email link or a provider plus a code is not enough. The database itself MUST enforce the 12 hours, signing out and removal from the list, at once; pages and actions MUST also enforce the 2 hours without use. (R-138, F-31, constitution VII)
+- **FR-002**: The admin area MUST open only for a person on the list of admins who signed in with a password **and** an authenticator code. An email link or a provider plus a code is not enough. The database MUST also refuse an admin whose set-up is not finished: only apps added through our set-up page after the set-up code count, accepting that code removes all others, and a reset makes the set-up unfinished again. The database itself MUST enforce the 12 hours, signing out and removal from the list, at once; pages and actions MUST also enforce the 2 hours without use. (R-138, F-31, constitution VII)
 - **FR-003**: Customers who are signed in MUST get the "not found" page for every admin address; people who are not signed in MUST get the sign-in page. (R-137)
 - **FR-004**: After signing in, a person MUST return to the page they came from. Only addresses of this site count. (R-346)
 - **FR-005**: Session times MUST be stored settings with the values of owner input 3; 016 adds the screen for them. "Stay signed in" MUST be a choice for customers; without it the session ends with the browser. (R-346)
@@ -215,8 +217,8 @@ As a new customer, I know what my account is for, and nobody forced me to have o
 **Customers**
 
 - **FR-006**: The sign-in page MUST offer, on one screen: the providers that are set up, email and password, an email link, "Forgot password?" and "Create an account". (F-28)
-- **FR-007**: The sign-in email MUST hold a six-digit code and a link. The link MUST work on another device, and only a press on our page uses it up. (R-344)
-- **FR-008**: Registration MUST work as in US3. What was typed before the address is confirmed MUST count only when the code is entered in the browser that typed it, and then replaces anything earlier; otherwise it is dropped, and the person may set a password. Consent to news by email MUST be kept with its time, and the page MUST name the privacy notice. (R-117, R-342, F-27)
+- **FR-007**: The sign-in email MUST hold an eight-digit code and a link. The link MUST work on another device, and only a press on our page uses it up. (R-344)
+- **FR-008**: Registration MUST work as in US3. Before the address is confirmed, nothing but the address is stored. Consent to news by email MUST be kept with its time, and the page MUST name the privacy notice. (R-117, R-342, F-27)
 - **FR-009**: Passwords MUST have at least 12 characters and at most what the sign-in service can hold (72 bytes), with a message for both. Only the sign-in service stores them. (R-342)
 - **FR-010**: No protected page MUST open before the email address is confirmed. All links and codes MUST work once and for one hour, and the email MUST say so. (R-344, R-349)
 - **FR-011**: Reset and change of a password MUST work as in US3. FR-028 limits the emails. (R-119, R-349, R-350, F-29, F-41)
@@ -230,12 +232,12 @@ As a new customer, I know what my account is for, and nobody forced me to have o
 - **FR-016**: Attempts to sign in and register MUST be recorded with time, way, result, network address and device, and deleted after 90 days. An address without an account MUST NOT be stored readably. Customers see only their own. Admins see new devices and pauses marked in a list on the Team page. (R-348)
 - **FR-017**: Limits, pauses and alerts MUST work as in US1, US2 and US6 on our pages and count per visitor and per address, never for all visitors together. (R-120, R-348)
 - **FR-028**: All emails that a stranger can cause MUST be limited: three an hour of each kind for one address, and a limit per visitor. Sign-in, registration and reset MUST have a check against robots when a visitor looks suspicious; people without scripts get stricter limits instead. At 80% of the emails allowed a day, every admin MUST get an email. (R-349)
-- **FR-029**: A call to the sign-in service that does not come from our server MUST be refused for passwords, registration, reset and email links. The plan starts with a trial of this; it passes when 20 such calls all fail while our forms work, also without scripts. If it does not pass, the work stops there and the owner decides. (R-120)
+- **FR-029**: A call to the sign-in service that does not come from our server MUST be refused for passwords, registration, reset and email links; the key of the service's own check against robots is shown on no page. The plan starts with a trial: 20 direct calls with right passwords and real addresses all fail, while our forms work, also without scripts. If it does not pass, the work stops there and the owner decides. The trial also measures guessing of emailed codes and app codes, and a change of address, by direct calls, and the owner is told what remains open. (R-120)
 - **FR-018**: Changes to admins, their code apps and a customer's email address MUST be recorded with who did it. The record MUST NOT keep copies of customers' personal data. A check MUST fail when the secret key is used outside the places of owner input 1. (R-552, constitution VII)
 
 **Admins**
 
-- **FR-019**: The Team page MUST list admins with their last sign-in and number of code apps, and MUST add, remove and reset as in US5. Each of these asks for a fresh authenticator code. A set-up code works once, for one hour, and is shown once. The first admin gets theirs from the command that production set-up runs. (R-552)
+- **FR-019**: The Team page MUST list admins with their last sign-in and number of code apps, and MUST add, remove and reset as in US5. Each of these asks for a fresh authenticator code. A set-up code is shown once and works for one hour, until both apps are added; five wrong tries end it. The first admin gets theirs from the command that production set-up runs. (R-552)
 - **FR-020**: Every admin MUST have two code apps and confirm that they are on two devices. The keeper's login to the database service MUST have its own second factor that is not only on the admin's phone. The launch check MUST report any admin with fewer. The written way back MUST have been carried out on a test stack before this feature is finished. (R-552)
 - **FR-021**: Staff MUST be able to find a customer by email address and, after checking who the person is, send a reset email or change the address. The new address must be confirmed, the old one is told, the customer is signed out everywhere, and linked providers are removed. Admin accounts are left out of this search. Staff never see or set a password. (R-351)
 - **FR-022**: The admin area MUST have a start page in the admin frame that leads to what exists: Team and the customer search. It MUST have its own error and loading pages, and the menu MUST show the entry of a page that is opened directly. 007 and 016 add to it.
@@ -269,7 +271,7 @@ As a new customer, I know what my account is for, and nobody forced me to have o
 - **SC-005**: Each of the three ways back in US5 was carried out on a test stack in under 15 minutes, following the written text only.
 - **SC-006**: Of 100 jobs, of which every third fails at first, all are done in the end and 0 emails go out twice.
 - **SC-007**: 0 accessibility violations on every new page, and every flow except Apple's works with scripts off.
-- **SC-009**: In all cases of US3 scenario 8 and US1 scenario 7, the stranger gets in 0 times.
+- **SC-009**: In all cases of US3 scenario 8 and US1 scenario 7, also by direct calls, the stranger gets in 0 times.
 - **SC-008**: 0 forwardings to another website from any sign-in address, over a list of known tricks.
 
 ## Assumptions
