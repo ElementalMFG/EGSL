@@ -237,6 +237,8 @@ describe('running the script directly', () => {
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'publishable-fake',
     NEXT_PUBLIC_SITE_URL: 'http://localhost:3000',
     SUPABASE_SECRET_KEY: 'server-fake',
+    AUTH_HASH_KEY: 'hash-fake-'.repeat(4),
+    JOBS_SECRET: 'jobs-fake-'.repeat(4),
   })
 
   const script = fileURLToPath(SCRIPT)

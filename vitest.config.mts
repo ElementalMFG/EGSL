@@ -15,7 +15,7 @@ export default defineConfig({
     // Node by default; component tests opt in with `// @vitest-environment jsdom`.
     environment: 'node',
     include: ['**/*.test.{ts,tsx}'],
-    exclude: ['node_modules/**', 'e2e/**', '.next/**'],
+    exclude: ['node_modules/**', 'e2e/**', '.next/**', '.next-accounts/**'],
     setupFiles: ['./vitest.setup.ts'],
     coverage: {
       provider: 'v8',

@@ -14,6 +14,10 @@ const url = z.url({ protocol: /^https?$/, ...message('must be an http(s) URL') }
 const email = z.email(message('must be an email address'))
 const prefixed = (pattern: RegExp, rule: string) => z.string().regex(pattern, rule)
 
+const secret = text.min(32, { error: 'must have at least 32 characters' })
+
+const PROVIDERS = ['google', 'azure', 'apple'] as const
+
 const serviceRoleClaims = z.object({ role: z.literal('service_role') })
 
 /** A secret key or a legacy service_role JWT. Both bypass row-level security. */
@@ -41,6 +45,10 @@ const clientSchema = z.object({
     /^pk_(test|live)_/,
     'must start with pk_test_ or pk_live_',
   ).optional(),
+  // Required when AUTH_PROVIDERS has apple.
+  NEXT_PUBLIC_APPLE_CLIENT_ID: text.optional(),
+  // The robot check on our forms: both of its keys or none.
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: text.optional(),
 })
 
 const serverSchema = clientSchema.extend({
@@ -48,29 +56,78 @@ const serverSchema = clientSchema.extend({
   // Required from 011/012.
   STRIPE_SECRET_KEY: prefixed(/^sk_(test|live)_/, 'must start with sk_test_ or sk_live_').optional(),
   STRIPE_WEBHOOK_SECRET: prefixed(/^whsec_/, 'must start with whsec_').optional(),
-  // Required from 005.
+  // Required on a live site (`betweenKeys` below).
   RESEND_API_KEY: prefixed(/^re_/, 'must start with re_').optional(),
   EMAIL_FROM: email.optional(),
   OWNER_ALERT_EMAIL: email.optional(),
   // Builds the reference pages under app/design (specs/002 research R8). Off unless set.
   ENABLE_REFERENCE_PAGE: z.literal('1', message('must be 1 or unset')).optional(),
+  // Keys the hash of addresses without an account (specs/006 research R6).
+  AUTH_HASH_KEY: secret,
+  // What the clock sends to the job route (specs/006 research R10).
+  JOBS_SECRET: secret,
+  // The local mail catcher. Refused on a live site.
+  MAILPIT_URL: url.optional(),
+  // The ways of signing in with another account that the pages offer.
+  AUTH_PROVIDERS: z
+    .string()
+    .transform((list, context) => {
+      const names = z.array(z.enum(PROVIDERS)).safeParse(list.split(',').map((name) => name.trim()))
+      if (names.success) return names.data
+      context.addIssue(`must be a comma-separated list of ${PROVIDERS.join(', ')}`)
+      return z.NEVER
+    })
+    .default([]),
+  TURNSTILE_SECRET_KEY: text.optional(),
+  // Believe `x-forwarded-for`. Only behind a proxy of our own that sets it.
+  TRUST_PROXY_HEADER: z.literal('1', message('must be 1 or unset')).optional(),
 })
 
 export type ClientEnv = z.infer<typeof clientSchema>
 export type ServerEnv = z.infer<typeof serverSchema>
 
-function parse<Schema extends z.ZodType>(schema: Schema, source: EnvSource): z.output<Schema> {
+/**
+ * Rules between keys, as [key, rule]. They read the raw values, because Zod skips checks of a whole object
+ * once one key is bad, and every bad key has to be named.
+ */
+function betweenKeys(set: EnvSource): [string, string][] {
+  const broken: [string, string][] = []
+  const need = (key: string, when: string) => {
+    if (set[key] === undefined) broken.push([key, `is required ${when}`])
+  }
+
+  if (/^https:/i.test(set.NEXT_PUBLIC_SITE_URL ?? '')) {
+    const live = 'when NEXT_PUBLIC_SITE_URL is https'
+    need('RESEND_API_KEY', live)
+    need('EMAIL_FROM', live)
+    if (set.MAILPIT_URL !== undefined) broken.push(['MAILPIT_URL', `must be unset ${live}`])
+  }
+  if (set.AUTH_PROVIDERS?.split(',').some((name) => name.trim() === 'apple')) {
+    need('NEXT_PUBLIC_APPLE_CLIENT_ID', 'when AUTH_PROVIDERS has apple')
+  }
+  const robotKeys = ['NEXT_PUBLIC_TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'] as const
+  for (const [key, other] of [robotKeys, robotKeys.toReversed()] as [string, string][]) {
+    if (set[other] !== undefined) need(key, `with ${other}`)
+  }
+  return broken
+}
+
+function parse<Schema extends z.ZodType>(
+  schema: Schema,
+  source: EnvSource,
+  rules: (set: EnvSource) => [string, string][] = () => [],
+): z.output<Schema> {
   // A blank value counts as unset: `.env.example` ships the optional keys present and empty.
   const set = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ''))
   const result = schema.safeParse(set)
-  if (result.success) return result.data
+  const broken = rules(set)
+  if (result.success && broken.length === 0) return result.data
 
+  const issues = (result.error?.issues ?? []).map((issue) => [String(issue.path[0]), issue.message])
   throw new Error(
-    result.error.issues
-      .map((issue) => `Invalid configuration: ${issue.path.join('.')}: ${issue.message}`)
-      .join('\n'),
+    [...issues, ...broken].map(([key, rule]) => `Invalid configuration: ${key}: ${rule}`).join('\n'),
   )
 }
 
-export const parseEnv = (source: EnvSource): ServerEnv => parse(serverSchema, source)
+export const parseEnv = (source: EnvSource): ServerEnv => parse(serverSchema, source, betweenKeys)
 export const parseClientEnv = (source: EnvSource): ClientEnv => parse(clientSchema, source)

@@ -59,11 +59,13 @@ const eslintConfig = defineConfig([
   },
   globalIgnores([
     '.next/**',
+    '.next-accounts/**',
     'out/**',
     'build/**',
     'next-env.d.ts',
     'playwright-report/**',
     'test-results/**',
+    'test-results-accounts/**',
     'coverage/**',
     'reports/**',
     '.stryker-tmp/**',

@@ -10,8 +10,12 @@ const SETTINGS_CHANGE = /\/settings-change\.spec\.ts$/
 // Measures time, so it runs alone too, as the very last.
 const SPEED = /\/performance\.spec\.ts$/
 
+// They need the real sign-in service, so they have playwright.accounts.config.ts.
+const ACCOUNTS = /\/e2e\/accounts\//
+
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: ACCOUNTS,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
@@ -24,8 +28,12 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: [SETTINGS_CHANGE, SPEED] },
-    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: [SETTINGS_CHANGE, SPEED] },
+    {
+      name: 'desktop',
+      use: { ...devices['Desktop Chrome'] },
+      testIgnore: [ACCOUNTS, SETTINGS_CHANGE, SPEED],
+    },
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: [ACCOUNTS, SETTINGS_CHANGE, SPEED] },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: JOURNEYS },
     { name: 'safari', use: { ...devices['iPhone 15'] }, testMatch: JOURNEYS },
     {
@@ -66,6 +74,15 @@ export default defineConfig({
         SUPABASE_SECRET_KEY: 'placeholder',
         NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
         ENABLE_REFERENCE_PAGE: '1',
+        AUTH_HASH_KEY: 'placeholder-'.repeat(3),
+        JOBS_SECRET: 'placeholder-'.repeat(3),
+        // Blank means "not set", whatever `.env.local` says.
+        MAILPIT_URL: '',
+        AUTH_PROVIDERS: '',
+        NEXT_PUBLIC_APPLE_CLIENT_ID: '',
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: '',
+        TURNSTILE_SECRET_KEY: '',
+        TRUST_PROXY_HEADER: '',
       },
     },
   ],

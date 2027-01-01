@@ -103,6 +103,8 @@ beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'http://localhost:3000')
   vi.stubEnv('NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY', undefined)
   vi.stubEnv('SUPABASE_SECRET_KEY', SERVER_ONLY_VALUE)
+  vi.stubEnv('AUTH_HASH_KEY', 'hash-fake-'.repeat(4))
+  vi.stubEnv('JOBS_SECRET', 'jobs-fake-'.repeat(4))
 })
 
 afterEach(() => {
