@@ -119,14 +119,14 @@ isOneToOne: true
                   ]
                 },"browser_marks": {
                   Row: {
-                    "last_used_at": string,"mark_hash": string,"user_id": string
+                    "by_app_code": boolean,"last_used_at": string,"mark_hash": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "last_used_at"?: string,"mark_hash": string,"user_id": string
+                    "by_app_code"?: boolean,"last_used_at"?: string,"mark_hash": string,"user_id": string
                   }
                   Update: {
-                    "last_used_at"?: string,"mark_hash"?: string,"user_id"?: string
+                    "by_app_code"?: boolean,"last_used_at"?: string,"mark_hash"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -354,6 +354,9 @@ isOneToOne: false
                            },
 "email_gate":
 { Args: { "p_address_hash": string,"p_ip": unknown,"p_kind": string,"p_strict": boolean }; Returns: string
+                           },
+"email_passes_gate":
+{ Args: { "p_kind": string }; Returns: boolean
                            },
 "emails_sent_today":
 { Args: { "p_now": string }; Returns: number

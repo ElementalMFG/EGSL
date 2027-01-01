@@ -78,7 +78,7 @@ async function cleanUp(): Promise<void> {
        or payload ->> 'user_id' in (select id::text from auth.users where email like '%@${DOMAIN}')
        or payload ->> 'about_user_id' in (select id::text from auth.users where email like '%@${DOMAIN}');
     delete from public.email_log where kind = 'parallel';
-    delete from public.sign_in_events where device = 'parallel' or host(ip) = '192.0.2.77';
+    delete from public.sign_in_events where device = 'parallel' or ip <<= '192.0.2.0/24';
     delete from auth.users where email like '%@${DOMAIN}';
     alter table public.admin_users enable trigger keep_last_admin;
   end $$`)
@@ -120,6 +120,48 @@ describe('signing in', () => {
       await owner.query(`select result, count(*) from public.sign_in_events
         where host(ip) = '192.0.2.77' group by 1 order by 1`),
     ).toEqual(['open|5', 'paused|15'])
+  })
+
+  it('does not stand in the way of deleting the person who signs in', async () => {
+    const id = await makePerson()
+    const [event] = await owner.query(`select event_id from public.sign_in_gate('password',
+      sha256('${id}'), '${id}', '192.0.2.77', null)`)
+    const [deletion, result] = connections(2) as [Connection, Connection]
+    // What a deletion does first. Then the result comes, and has to wait.
+    await deletion.query('begin')
+    await deletion.query(`select 1 from auth.users where id = '${id}' for update`)
+    const [pid] = await result.query('select pg_backend_pid()')
+    const answer = result
+      .query(`select public.sign_in_result(${event}, 'ok', '${id}', 'parallel', sha256('mark'))`)
+      .catch((reason: unknown) => (reason as Error).message)
+    await expect.poll(() => owner.query(`select cardinality(pg_blocking_pids(${pid}))`)).toEqual(['1'])
+
+    await deletion.query(`delete from auth.users where id = '${id}'`)
+    await deletion.query('commit')
+    // A success of nobody is refused, and the try stays open: it counts as wrong.
+    expect(await answer).toBe('22023')
+    expect(
+      await owner.query(`select result, user_id is null from public.sign_in_events where id = ${event}`),
+    ).toEqual(['open|t'])
+  })
+
+  it('tells at most three people when one visitor pauses six at once', async () => {
+    const people = await Promise.all(Array.from({ length: 6 }, () => makePerson()))
+    await owner.query(`insert into public.sign_in_events (kind, result, user_id, address_hash, ip, at)
+      select 'password', 'wrong', p::uuid, sha256(p::bytea), '192.0.2.77', clock_timestamp()
+        from unnest(array['${people.join("','")}']) p, generate_series(1, 5)`)
+    const results = await atOnce(
+      connections(6).map((connection, n) => [
+        connection,
+        `select decision from public.sign_in_gate('password', sha256('${people[n]}'), '${people[n]}',
+          '192.0.2.77', null)`,
+      ]),
+    )
+    expect(answers(results)).toEqual(times(6, 'paused'))
+    expect(
+      await owner.query(`select count(*) from public.jobs
+        where kind = 'pause_notice' and payload ->> 'user_id' in ('${people.join("','")}')`),
+    ).toEqual(['3'])
   })
 
   it('gives one row the address when two people confirm it at once', async () => {
@@ -256,6 +298,25 @@ describe('jobs and emails', () => {
         .map(Number)
         .toSorted((a, b) => a - b),
     ).toEqual(Array.from({ length: 12 }, (_, n) => n + 1))
+  })
+})
+
+describe('emails that strangers ask for', () => {
+  it('keeps the last five of the day when 20 visitors ask at once', async () => {
+    // Up to 90 of the 100 that the seed allows, with what is there already.
+    await owner.query(`insert into public.email_log (kind, result)
+      select 'parallel', 'sent' from generate_series(1, 90
+        - (select count(*) from public.email_log e where e.result = 'sent'
+            and e.at >= (public.business_day(now())).starts_at)
+        - (select count(*) from public.sign_in_events e where e.kind = 'email_request' and e.result = 'ok'
+            and e.at >= (public.business_day(now())).starts_at))`)
+    const results = await atOnce(
+      connections(20).map((connection, n) => [
+        connection,
+        `select public.email_gate('sign_in', sha256('parallel ${n}'), '192.0.2.${n + 1}', false)`,
+      ]),
+    )
+    expect(answers(results)).toEqual([...times(5, 'ok'), ...times(15, 'used_up')])
   })
 })
 
