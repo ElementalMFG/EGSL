@@ -7,6 +7,8 @@ const SETTINGS_PORT = 3199
 const JOURNEYS = /\/(shell|home|keyboard|errors)\.spec\.ts$/
 // Changes the settings every page shows, so it runs alone, after all the other projects.
 const SETTINGS_CHANGE = /\/settings-change\.spec\.ts$/
+// Measures time, so it runs alone too, as the very last.
+const SPEED = /\/performance\.spec\.ts$/
 
 export default defineConfig({
   testDir: './e2e',
@@ -22,8 +24,8 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: SETTINGS_CHANGE },
-    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: SETTINGS_CHANGE },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: [SETTINGS_CHANGE, SPEED] },
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: [SETTINGS_CHANGE, SPEED] },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: JOURNEYS },
     { name: 'safari', use: { ...devices['iPhone 15'] }, testMatch: JOURNEYS },
     {
@@ -31,6 +33,15 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       testMatch: SETTINGS_CHANGE,
       dependencies: ['desktop', 'mobile', 'firefox', 'safari'],
+    },
+    {
+      name: 'speed',
+      // One point of the screen is one pixel here: the processor paints, and no graphics chip helps it.
+      // Recording what happens would be measured too.
+      use: { ...devices['Pixel 7'], deviceScaleFactor: 1, trace: 'off', screenshot: 'off' },
+      testMatch: SPEED,
+      workers: 1,
+      dependencies: ['settings-change'],
     },
   ],
   // Started in this order: the build already reads the settings. Each is awaited by what it prints, not
