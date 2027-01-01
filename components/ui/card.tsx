@@ -28,7 +28,8 @@ function Card({
 /**
  * A `CardAction` stands beside the title, or on a line below where the title would get too narrow: its longest
  * word sets its least width, and only a word wider than the card breaks. The size containment keeps such a
- * word from widening what is around the card.
+ * word from widening what is around the card. It also means that such a header gives the card no width: a card
+ * that is as wide as its contents (`w-fit`) then needs a width of its own.
  */
 function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (

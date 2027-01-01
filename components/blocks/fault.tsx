@@ -28,6 +28,11 @@ function settle(owner: string, place: (heading: HTMLElement | null) => HTMLEleme
   target.focus({ preventScroll: true })
 }
 
+/** The visitor has left the section while it was trying, so its outcome takes no focus when they come back. */
+export function forgetPress(owner: string) {
+  if (pressed?.owner === owner) pressed = null
+}
+
 /** Loads what failed again from the server. Pass `retry`, not `reset`, which would only draw the same error. */
 export function TryAgain({ retry, owner = WHOLE, size }: { retry: () => void; owner?: string; size?: 'lg' }) {
   const button = useRef<HTMLButtonElement>(null)
