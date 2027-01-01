@@ -1,11 +1,14 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { contrast, type Rgb, rgb } from '../tests/design/colour'
+import { CONTRACT } from '../tests/design/css'
 import { openOverlay, OVERLAYS, type Overlay } from './support/overlays'
 import { PAGES } from './support/pages'
+import { coloursAt } from './support/pixels'
 import { settled, visit } from './support/visit'
 
 // Every page with the Tab key alone, in all three engines (T027; User Story 3 scenario 2, SC-006).
 // Already covered elsewhere: Escape and the focus trap of the phone menu and drop-down (shell.spec.ts), the
-// arrow keys in tabs and toggles (components.spec.ts), the colour of the ring (look.spec.ts).
+// arrow keys in tabs and toggles (components.spec.ts).
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
@@ -302,6 +305,84 @@ for (const { path } of PAGES) {
       expect.soft(faultsOf(up.slice(1)), 'on the way up').toEqual([])
     })
   }
+}
+
+/** The colour of the focus ring: contracts/design-tokens.md. */
+const RING = rgb(CONTRACT.get('ring')!)
+
+/** The ring of what has the focus, as it is painted: how many of its sides are in the window and stand out. */
+async function paintedRing(page: Page) {
+  const { colour, sides } = await page.evaluate(() => {
+    const element = document.activeElement!
+    element.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    // Some colours fade, which the test does not wait for.
+    for (const fade of element.getAnimations()) fade.finish()
+    // Of a link that runs over two lines, the first.
+    const box = element.getClientRects()[0] ?? new DOMRect()
+    const { outlineWidth, outlineOffset, outlineColor } = getComputedStyle(element)
+    const [width, offset] = [Number.parseFloat(outlineWidth), Number.parseFloat(outlineOffset)]
+    // A ring inside its element lies on that, any other on the page around it.
+    const beside = offset < 0 ? offset - 2.5 : offset + width + 2.5
+    // Three places across the line: browsers round its position up or down.
+    const across = [-1, 0, 1].map((by) => offset + width / 2 + by)
+    const [x, y] = [(box.left + box.right) / 2, (box.top + box.bottom) / 2]
+    const outwards: ((out: number) => [number, number])[] = [
+      (out) => [x, box.top - out],
+      (out) => [x, box.bottom + out],
+      (out) => [box.left - out, y],
+      (out) => [box.right + out, y],
+    ]
+    return {
+      colour: outlineColor,
+      sides: outwards
+        // The pixel that holds the place.
+        .map((side) => [beside, ...across].map((out) => side(out).map(Math.floor) as [number, number]))
+        .filter((places) =>
+          places.every(([x, y]) => x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight),
+        ),
+    }
+  })
+  const found = await coloursAt(page, await page.screenshot({ scale: 'css' }), sides.flat())
+  const isRing = (one: Rgb) => one.every((channel, i) => Math.abs(channel - RING[i]!) <= 12)
+  const clear = sides.filter((_, i) => {
+    const [beside, ...line] = found.slice(i * 4, i * 4 + 4)
+    return line.some((one) => isRing(one) && contrast(one, beside!) >= 3)
+  })
+  return { colour, sides: sides.length, clear: clear.length }
+}
+
+for (const { path } of PAGES) {
+  test(`${path}: the focus ring has its own colour and stands out from what is around it`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000)
+    await visit(page, path)
+    const faults: string[] = []
+    let count = 0
+    for (; count < 300; count++) {
+      await page.keyboard.press('Tab')
+      const name = await page.evaluate(() => {
+        const element = document.activeElement
+        if (!element || element.matches('body, html, [data-ring-seen]')) return null
+        element.setAttribute('data-ring-seen', '')
+        return (element.getAttribute('aria-label') || element.textContent.trim() || element.id).slice(0, 60)
+      })
+      if (name === null) break
+      let ring = await paintedRing(page)
+      // The others may touch a letter or a control beside it. Whether a side is cut off, the walk above checks.
+      const standsOut = () => ring.clear >= Math.max(1, ring.sides / 2)
+      // Safari scrolls a moment after it moves the focus.
+      const wanted = `rgb(${RING.join(', ')})`
+      for (let i = 0; i < 5 && ring.colour === wanted && !standsOut(); i++) {
+        await page.waitForTimeout(100)
+        ring = await paintedRing(page)
+      }
+      if (ring.colour !== wanted) faults.push(`"${name}": its ring is ${ring.colour}`)
+      else if (!standsOut()) faults.push(`"${name}": ${ring.clear} of ${ring.sides} sides stand out`)
+    }
+    expect(count, 'what the Tab key reaches').toBeGreaterThan(0)
+    expect(faults).toEqual([])
+  })
 }
 
 test.describe('"Skip to main content"', () => {
