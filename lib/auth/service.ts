@@ -4,7 +4,7 @@ import { after } from 'next/server'
 import { appsOf, tryAppCode } from '@/lib/auth/admin-apps'
 import { atLeast } from '@/lib/auth/at-least'
 import { checkPassword } from '@/lib/auth/common-passwords'
-import { type CodeKind, emailLink, LINK_COOKIE, unsealLink } from '@/lib/auth/email-link'
+import { type CodeKind, emailLink, LINK_COOKIE, pressedLink } from '@/lib/auth/email-link'
 import { normalEmail } from '@/lib/auth/normal-email'
 import type { PasswordFault } from '@/lib/auth/password'
 import { addressHash } from '@/lib/auth/seal'
@@ -108,15 +108,18 @@ export function signInWithCode(input: {
 
 /**
  * Uses up the link that this browser opened (lib/auth/email-link.ts), so only after a press on our page. An old one
- * stays in the browser, for sendNewLink().
+ * stays in the browser, for sendNewLink(). `link` comes from openedLink(), by the form: it must be the one shown.
  */
 export function signInWithLink(input: {
   stay: boolean
-}): Promise<Result<{ access: SignedIn }, 'old_link' | 'paused' | 'down'>> {
+  link: string
+}): Promise<Result<{ access: SignedIn }, 'old_link' | 'other_link' | 'paused' | 'down'>> {
   return orDown('signing in with a link', async () => {
     const visit = await openVisit()
-    const token = unsealLink(visit.cookie(LINK_COOKIE))?.token
-    if (!token) return no('old_link')
+    const link = pressedLink(visit.cookie(LINK_COOKIE), input.link)
+    if (link === 'other') return no('other_link')
+    if (!link?.token) return no('old_link')
+    const { token } = link
     return openSession(visit, 'link', {}, input.stay, async () => {
       const { data, error } = await visit.auth.verifyOtp({ token_hash: token, type: 'email' })
       if (error) return refusedBy('link', error, OLD_CODE, 'old_link')
@@ -166,12 +169,16 @@ export function requestCode(
  */
 export function sendNewLink(input: {
   checkedForRobots: boolean
-}): Promise<Result<{ kind: CodeKind; email: string; next: string }, 'start_again' | 'used_up' | 'down'>> {
+  link: string
+}): Promise<
+  Result<{ kind: CodeKind; email: string; next: string }, 'start_again' | 'other_link' | 'used_up' | 'down'>
+> {
   return orDown('sending a new link', async () => {
-    const link = unsealLink((await openVisit()).cookie(LINK_COOKIE))
+    const link = pressedLink((await openVisit()).cookie(LINK_COOKIE), input.link)
+    if (link === 'other') return no('other_link')
     if (!link || link.email === null) return no('start_again')
     const { kind, email, next } = link
-    const asked = await requestCode(kind, { email, next, ...input })
+    const asked = await requestCode(kind, { email, next, checkedForRobots: input.checkedForRobots })
     return asked.ok ? { ok: true, kind, email, next } : asked
   })
 }

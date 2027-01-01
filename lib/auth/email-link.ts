@@ -1,4 +1,5 @@
 import 'server-only'
+import { createHash } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { z } from 'zod'
 import { seal, unseal } from '@/lib/auth/seal'
@@ -64,12 +65,34 @@ export function keepLink({ pathname, searchParams }: URL): CookieChange | null {
 
 export const isLinkPage = (pathname: string): boolean => isBelow(pathname, PAGE)
 
-/** With the token, so only for lib/auth/service.ts. */
-export const unsealLink = (cookie: string) =>
+const unsealLink = (cookie: string) =>
   unseal(cookie, { purpose: 'link_token', schema: openedSchema }, serverEnv.AUTH_HASH_KEY)
 
-/** For the page: the link that this browser opened. Null when there is none, or when it was opened a day ago. */
-export async function openedLink(): Promise<{ kind: CodeKind; next: string; canSendAgain: boolean } | null> {
+/** Names a link without giving it away. */
+const nameOf = (token: string) => createHash('sha256').update(token).digest('base64url').slice(0, 22)
+
+/**
+ * The opened link with its token, so only for lib/auth/service.ts. `shown` is the name of the link whose page the
+ * person pressed a button on. There is one cookie for all tabs, and another website can open a link to an account of
+ * its own in a second one: then it is `other`.
+ */
+export function pressedLink(cookie: string, shown: string): z.infer<typeof openedSchema> | 'other' | null {
+  const link = unsealLink(cookie)
+  return link && nameOf(link.token) !== shown ? 'other' : link
+}
+
+/**
+ * For the page: the link that this browser opened. Null when there is none, or when it was opened a day ago. The forms
+ * send `link` along, for signInWithLink() and sendNewLink().
+ */
+export async function openedLink(): Promise<{
+  kind: CodeKind
+  next: string
+  canSendAgain: boolean
+  link: string
+} | null> {
   const link = unsealLink((await cookies()).get(LINK_COOKIE)?.value ?? '')
-  return link && { kind: link.kind, next: link.next, canSendAgain: link.email !== null }
+  return (
+    link && { kind: link.kind, next: link.next, canSendAgain: link.email !== null, link: nameOf(link.token) }
+  )
 }

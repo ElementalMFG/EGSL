@@ -55,6 +55,9 @@ async function open(
   return link
 }
 
+/** What the form of the page that is open now sends along. */
+const shown = async () => (await (await load()).openedLink())?.link ?? ''
+
 beforeEach(() => {
   vi.resetModules()
   stubEnvironment()
@@ -86,14 +89,22 @@ describe('the link', () => {
 
   it.each(['sign_in', 'sign_up', 'reset'] as const)('tells its page what it is for (%s)', async (kind) => {
     await open(kind)
-    expect(await (await load()).openedLink()).toEqual({ kind, next: '/contact', canSendAgain: true })
+    expect(await (await load()).openedLink()).toEqual({
+      kind,
+      next: '/contact',
+      canSendAgain: true,
+      link: expect.stringMatching(/^[\w-]{22}$/),
+    })
   })
 
   it('signs in, and is then forgotten', async () => {
     service.on('POST auth/verify', session())
     await open()
     const { signInWithLink, openedLink } = await load()
-    expect(await signInWithLink({ stay: false })).toEqual({ ok: true, access: 'customer' })
+    expect(await signInWithLink({ stay: false, link: await shown() })).toEqual({
+      ok: true,
+      access: 'customer',
+    })
     expect(service.bodies('POST auth/verify')[0]).toMatchObject({ token_hash: LINK })
     expect(await openedLink()).toBeNull()
   })
@@ -101,17 +112,41 @@ describe('the link', () => {
   it('is old without a call when there is none', async () => {
     const { signInWithLink, sendNewLink, openedLink } = await load()
     expect(await openedLink()).toBeNull()
-    expect(await signInWithLink({ stay: false })).toEqual({ ok: false, reason: 'old_link' })
-    expect(await sendNewLink({ checkedForRobots: false })).toEqual({ ok: false, reason: 'start_again' })
+    expect(await signInWithLink({ stay: false, link: '' })).toEqual({ ok: false, reason: 'old_link' })
+    expect(await sendNewLink({ checkedForRobots: false, link: '' })).toEqual({
+      ok: false,
+      reason: 'start_again',
+    })
     expect(service.calls).toHaveLength(0)
+  })
+
+  // Another website can open a link to an account of its own in a second tab.
+  it.each([
+    ['a link opened after the page', async () => shown()],
+    ['a form without one', async () => ''],
+  ])('does nothing for %s', async (_, before) => {
+    await open()
+    const link = await before()
+    await open('sign_in', ({ searchParams }) => searchParams.set('token', 'of-a-stranger'))
+    const { signInWithLink, sendNewLink } = await load()
+    const calls = service.calls.length
+    const other = { ok: false, reason: 'other_link' }
+    expect(await signInWithLink({ stay: false, link })).toEqual(other)
+    expect(await sendNewLink({ checkedForRobots: true, link })).toEqual(other)
+    // Nothing is used up or counted, and the page of the newer link still works.
+    expect(service.calls).toHaveLength(calls)
+    service.on('POST auth/verify', session())
+    expect(await signInWithLink({ stay: false, link: await shown() })).toMatchObject({ ok: true })
+    expect(service.bodies('POST auth/verify')).toMatchObject([{ token_hash: 'of-a-stranger' }])
   })
 
   it('sends a new one of the same kind once it is used up', async () => {
     await open('sign_up')
     service.on('POST auth/verify', () => refusal(403, 'otp_expired'))
     const { signInWithLink, sendNewLink } = await load()
-    expect(await signInWithLink({ stay: false })).toEqual({ ok: false, reason: 'old_link' })
-    expect(await sendNewLink({ checkedForRobots: false })).toEqual({
+    const link = await shown()
+    expect(await signInWithLink({ stay: false, link })).toEqual({ ok: false, reason: 'old_link' })
+    expect(await sendNewLink({ checkedForRobots: false, link })).toEqual({
       ok: true,
       kind: 'sign_up',
       email: EMAIL,
@@ -129,17 +164,20 @@ describe('the link', () => {
     service.on('POST rpc/email_gate', () =>
       reason === 'down' ? refusal(500, 'XX000') : Response.json(reason),
     )
-    expect(await (await load()).sendNewLink({ checkedForRobots: false })).toEqual({ ok: false, reason })
+    expect(await (await load()).sendNewLink({ checkedForRobots: false, link: await shown() })).toEqual({
+      ok: false,
+      reason,
+    })
   })
 
   it('sends nothing for a changed address or after a week, and still says where it led', async () => {
     const plain = { kind: 'sign_in', next: '/contact', canSendAgain: false }
     await open('sign_in', ({ searchParams }) => searchParams.set('again', `A${searchParams.get('again')}`))
-    expect(await (await load()).openedLink()).toEqual(plain)
+    expect(await (await load()).openedLink()).toMatchObject(plain)
 
     vi.useFakeTimers({ toFake: ['Date'] })
     await open('sign_in', () => vi.setSystemTime(Date.now() + 7 * 86_400_000))
-    expect(await (await load()).openedLink()).toEqual(plain)
+    expect(await (await load()).openedLink()).toMatchObject(plain)
   })
 
   it('follows no changed kind and no address of another website', async () => {
@@ -148,7 +186,7 @@ describe('the link', () => {
       searchParams.set('kind', 'admin')
       searchParams.delete('again')
     })
-    expect(await (await load()).openedLink()).toEqual({
+    expect(await (await load()).openedLink()).toMatchObject({
       kind: 'sign_in',
       next: '/customer',
       canSendAgain: false,

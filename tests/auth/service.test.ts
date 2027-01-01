@@ -521,19 +521,25 @@ describe('signInWithCode and signInWithLink', () => {
 
   it('signs in with a link, and calls an old one old', async () => {
     const { signInWithLink } = await load()
-    const { keepLink } = await import('@/lib/auth/email-link')
+    const { keepLink, openedLink } = await import('@/lib/auth/email-link')
     const open = () => {
       const kept = keepLink(new URL(`http://localhost:3000/auth/confirm?token=${LINK}`))
       cookies.brought.set(kept?.name ?? '', kept?.value ?? '')
     }
     open()
-    expect(await signInWithLink({ stay: false })).toEqual({ ok: true, access: 'customer' })
+    expect(await signInWithLink({ stay: false, link: (await openedLink())?.link ?? '' })).toEqual({
+      ok: true,
+      access: 'customer',
+    })
     expect(service.bodies('POST auth/verify')[0]).toMatchObject({ token_hash: LINK, type: 'email' })
     expect(service.bodies('POST rpc/sign_in_gate')[0]).toMatchObject({ p_kind: 'link', p_address_hash: null })
 
     service.on('POST auth/verify', () => refusal(403, 'otp_expired'))
     open()
-    expect(await signInWithLink({ stay: false })).toEqual({ ok: false, reason: 'old_link' })
+    expect(await signInWithLink({ stay: false, link: (await openedLink())?.link ?? '' })).toEqual({
+      ok: false,
+      reason: 'old_link',
+    })
   })
 })
 

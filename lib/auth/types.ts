@@ -22,6 +22,7 @@ export type Reason =
   | 'used' // an app code that was right, but works only once
   | 'used_up' // no email can go out today
   | 'old_link'
+  | 'other_link' // the browser opened another link after the page was shown
   | 'down' // the service or the database does not answer
   | 'signed_out'
   | 'not_allowed' // this person has nothing to do here
