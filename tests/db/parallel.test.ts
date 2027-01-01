@@ -258,6 +258,62 @@ describe('the admin who stays', () => {
     expect(await finished()).toEqual(['1'])
   })
 
+  it('keeps one app when an admin removes both at once', async () => {
+    const { id, session, app } = await makeAdmin()
+    const second = randomUUID()
+    const [other] = await owner.query(`select factor_id from public.admin_apps
+      where user_id = '${id}' and factor_id <> '${app}'`)
+    // Opened with the other app, each session removes the app of the other one.
+    await owner.query(`insert into auth.sessions (id, user_id, created_at, aal, factor_id)
+      values ('${second}', '${id}', now(), 'aal2', '${other}')`)
+    await owner.query(`insert into public.admin_sessions (session_id, user_id, factor_id, fresh_code_at)
+      values ('${second}', '${id}', '${other}', clock_timestamp())`)
+    const results = await atOnce(
+      connections(2).map((connection, n) => [
+        connection,
+        n === 0
+          ? `select public.remove_admin_app('${id}', '${session}', '${other}')`
+          : `select public.remove_admin_app('${id}', '${second}', '${app}')`,
+      ]),
+    )
+    // The session of the slower one went with its app.
+    expect(answers(results)).toEqual(['', '42501'])
+    expect(await owner.query(`select count(*) from public.admin_apps where user_id = '${id}'`)).toEqual(['1'])
+  })
+
+  it('finishes a set-up once when both apps are added at once', async () => {
+    const id = await makePerson()
+    const session = randomUUID()
+    const apps = [randomUUID(), randomUUID()]
+    await owner.query(`insert into public.admin_users (user_id) values ('${id}')`)
+    await owner.query(
+      `insert into auth.sessions (id, user_id, created_at) values ('${session}', '${id}', now())`,
+    )
+    await owner.query(`insert into auth.mfa_amr_claims
+      (id, session_id, created_at, updated_at, authentication_method)
+      values (gen_random_uuid(), '${session}', now(), now(), 'password')`)
+    await owner.query(`insert into public.admin_setup
+      (user_id, code_hash, expires_at, accepted_at, accepted_session_id)
+      values ('${id}', sha256('x'), now() + interval '1 hour', now(), '${session}')`)
+    for (const app of apps) {
+      await owner.query(`insert into auth.mfa_factors
+        (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
+        values ('${app}', '${id}', '${app}', 'totp', 'verified', now(), now(), 'x')`)
+    }
+    const results = await atOnce(
+      connections(2).map((connection, n) => [
+        connection,
+        `select public.add_admin_app('${id}', '${session}', '${apps[n]}', 'App ${n}')`,
+      ]),
+    )
+    expect(answers(results)).toEqual(['', ''])
+    expect(await finished()).toEqual(['1'])
+    expect(
+      await owner.query(`select count(*) from public.jobs
+        where kind = 'admin_app_changed' and payload ->> 'user_id' = '${id}'`),
+    ).toEqual(['1'])
+  })
+
   it('makes one change with one fresh code', async () => {
     const admin = await makeAdmin()
     const others = [await makeAdmin(), await makeAdmin()]

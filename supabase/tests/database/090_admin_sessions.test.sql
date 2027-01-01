@@ -3,7 +3,7 @@
 -- tests/db (T013).
 begin;
 \ir support/sign_in.psql
-select plan(254);
+select plan(267);
 
 -- Objects and rights -------------------------------------------------------------------------------
 
@@ -226,6 +226,12 @@ select is(pg_temp.after(c.change, 'select public.is_admin()', role => 'person'),
     ('false', 'a shorter time in the settings', $c$
       update public.business_settings set value = '1' where key = 'auth.admin_max_hours';
       update public.admin_sessions set started_at = now() - interval '61 minutes' $c$),
+    ('false', 'a longer time in the settings does not count', $c$
+      update public.business_settings set value = '999999' where key = 'auth.admin_max_hours';
+      update public.admin_sessions set started_at = now() - interval '12 hours' $c$),
+    ('false', 'nor does a longer pause', $c$
+      update public.business_settings set value = '999999' where key = 'auth.admin_idle_minutes';
+      update public.admin_sessions set last_used_at = now() - interval '2 hours' $c$),
     ('false', 'a shorter pause in the settings', $c$
       update public.business_settings set value = '5' where key = 'auth.admin_idle_minutes';
       update public.admin_sessions set last_used_at = now() - interval '6 minutes' $c$)
@@ -336,6 +342,7 @@ reset role;
 
 -- App codes and fresh codes ------------------------------------------------------------------------
 
+select set_config('t.audited', (select count(*) from public.audit_log)::text, true);
 select is(
   (select string_agg(pg_temp.server('select public.use_app_code(%L, %s)', pg_temp.app('adi')::text, s.step), ' '
                      order by s.n)
@@ -345,6 +352,17 @@ select is(pg_temp.server('select public.use_app_code(%L, 100)', pg_temp.app('adi
   'each app counts on its own');
 select is(pg_temp.server('select public.use_app_code(%L, 1000)', pg_temp.factor('adi')::text), 'false',
   'an app our page did not add is refused');
+-- now() stands still in this test, the clock does not: one step of room.
+select is(
+  (select string_agg(pg_temp.server('select public.use_app_code(%L, %s)', pg_temp.app('adi')::text,
+                                    (floor(extract(epoch from clock_timestamp()) / 30)::bigint + s.ahead)::text), ' '
+                     order by s.n)
+     from unnest(array[4, 1000000000, 0, 2]) with ordinality as s(ahead, n)),
+  'false false true true', 'a step far ahead of the clock is refused, or it would block the app for good');
+select is((select count(*) from public.audit_log), current_setting('t.audited')::bigint,
+  'an app code writes nothing into the audit log');
+update public.admin_apps set name = 'Renamed' where factor_id = pg_temp.app('ada', 2);
+select is((select count(*) from public.audit_log), current_setting('t.audited')::bigint + 1, 'a new name does');
 
 select is(pg_temp.after(c.change, format('select public.record_fresh_code(''{s}'', %L)', c.app)), c.expected,
     'fresh code: ' || c.what)
@@ -489,6 +507,7 @@ select pg_temp.enter('ben') as other \gset
 select pg_temp.enter('ben') as mine \gset
 select is(pg_temp.access(), 'admin_setup_code', 'after the password comes the set-up code');
 reset role;
+insert into public.browser_marks (mark_hash, user_id, by_app_code) values (sha256('ben'), pg_temp.person('ben'), true);
 -- Apps added by direct calls before the code.
 select pg_temp.factor('ben') as early \gset
 select is(pg_temp.server('select public.accept_setup_code(%L, %L, %L)', pg_temp.person('ben')::text, :'mine', 'WRONG'),
@@ -510,6 +529,8 @@ select results_eq($$ select id from auth.sessions where user_id = pg_temp.person
   format($$ values (%L::uuid) $$, :'mine'), 'the other sessions of the person are closed');
 select is_empty($$ select 1 from auth.mfa_factors where user_id = pg_temp.person('ben') $$,
   'and all apps from before are gone');
+select is_empty($$ select 1 from public.browser_marks where user_id = pg_temp.person('ben') $$,
+  'and the marks of their browsers');
 
 select tests.sign_in(pg_temp.person('ben'), 'aal1', :'mine');
 select is(pg_temp.access(), 'admin_apps', 'now come the apps');
@@ -562,9 +583,22 @@ select results_eq(
             (select count(*) from auth.sessions where user_id = pg_temp.person('ben')) $$,
   $$ values (0::bigint, 0::bigint, 1::bigint) $$, 'which starts over, in one session');
 select pg_temp.factor('ben') as app1, pg_temp.factor('ben') as app2 \gset
+delete from public.jobs;
 select lives_ok(pg_temp.adding('ben', :'thief', :'app1', ' Phone '), 'the first app again');
+select is((select count(*) from public.jobs), 0::bigint, 'tells nobody');
 select throws_ok(pg_temp.adding('ben', :'thief', :'app1', 'Same'), '23505', null, 'the same app is not a second one');
 select lives_ok(pg_temp.adding('ben', :'thief', :'app2', 'Tablet'), 'the second app');
+create function pg_temp.told_about_apps_of(who text) returns text language sql as $$
+  select results_eq(
+    'select kind, payload from public.jobs order by payload ->> ''user_id''',
+    format($q$ select 'admin_app_changed', jsonb_build_object('user_id', a.user_id, 'about_user_id', %1$L::uuid,
+                                                              'by', %1$L::uuid)
+                 from public.admin_users a order by a.user_id $q$, pg_temp.person(who)),
+    'every admin is told once about the apps of ' || who);
+$$;
+select pg_temp.told_about_apps_of('ben');
+select is_empty($$ select 1 from public.jobs where key !~ '^admin_app_changed:[0-9a-f-]{36}:[0-9]{20}:[0-9a-f-]{36}$' $$,
+  'by a key that names the event');
 select results_eq(
   $$ select m.setup_done_at is not null, (select string_agg(a.name, ',' order by a.name) from public.admin_apps a
                                            where a.user_id = m.user_id),
@@ -610,6 +644,11 @@ select is(pg_temp.access(), 'customer', 'for 30 days');
 select pg_temp.enter('dee', age => '30 days') as session \gset
 select is(pg_temp.access(), 'none', 'and then no more');
 reset role;
+update public.business_settings set value = '999999' where key = 'auth.customer_idle_days';
+set local role authenticated;
+select is(pg_temp.access(), 'none', 'whatever the setting');
+reset role;
+update public.business_settings set value = '30' where key = 'auth.customer_idle_days';
 update auth.sessions set refreshed_at = (now() - interval '29 days') at time zone 'UTC' where id = :'session';
 set local timezone = 'Pacific/Honolulu';
 set local role authenticated;
@@ -725,7 +764,9 @@ update auth.sessions set factor_id = pg_temp.app('adi', 1) where id = :'stolen';
 select pg_temp.enter('adi', '{otp,totp}', 'aal2', factor => :'lost') as halfway \gset
 reset role;
 select pg_temp.server('select public.record_fresh_code(%L, %L)', :'first', pg_temp.app('adi')::text);
+delete from public.jobs;
 select pg_temp.server('select public.remove_admin_app(%L, %L, %L)', pg_temp.person('adi')::text, :'first', :'lost');
+select pg_temp.told_about_apps_of('adi');
 select is_empty(format('select 1 from auth.mfa_factors where id = %L', :'lost'), 'a removed app is gone from the service');
 select is_empty(format('select 1 from auth.sessions where id in (%L, %L)', :'stolen', :'halfway'),
   'with every session opened with it, registered or not');
@@ -736,6 +777,12 @@ select results_eq(
   $$ values (pg_temp.person('adi')) $$, 'and the log says who removed it');
 select pg_temp.factor('adi') as extra \gset
 select throws_ok(pg_temp.adding('adi', :'first', :'extra', 'New'), '42501', null, 'the code was used up by that');
+
+delete from public.jobs;
+select pg_temp.server('select public.record_fresh_code(%L, %L)', :'first', pg_temp.app('adi')::text);
+select lives_ok(pg_temp.adding('adi', :'first', :'extra', 'New'), 'a further app, with a new code');
+select pg_temp.told_about_apps_of('adi');
+select pg_temp.factor('adi') as extra \gset
 
 -- Past our page: the service lets an admin delete an app by a direct call, and it may not.
 select throws_ok(

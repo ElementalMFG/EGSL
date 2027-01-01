@@ -2,7 +2,7 @@
 -- directly. Users: ...4001 is an admin member, ...4002 is not.
 begin;
 \ir support/sign_in.psql
-select plan(22);
+select plan(23);
 
 -- Coverage, read from the catalog so that a future table cannot be missed -------------------------
 
@@ -34,8 +34,19 @@ select is_empty(
                         join pg_trigger g on g.tgrelid = t.tgrelid and g.tgname = t.tgname
                        where t.tgrelid = p.oid and t.tgtype::int & 67 = 1
                          and g.tgenabled in ('O', 'A') and g.tgqual is null
-                         and cardinality(g.tgattr::int2[]) = 0), 0) <> 28 $$,
+                         and (cardinality(g.tgattr::int2[]) = 0 or p.name = 'admin_apps')), 0) <> 28 $$,
   'every public table except the logs, jobs, marks, set-up codes and sessions audits insert, update and delete'
+);
+
+-- admin_apps is no exception, except for last_step: every app code writes it, and sign_in_events has the code.
+select results_eq(
+  $$ select a.attname::text collate "default" from pg_attribute a
+      where a.attrelid = 'public.admin_apps'::regclass and a.attnum > 0 and not a.attisdropped
+        and not exists (select 1 from pg_trigger g join audit_triggers t on t.tgrelid = g.tgrelid and t.tgname = g.tgname
+                         where g.tgrelid = a.attrelid and a.attnum = any (g.tgattr::int2[]))
+      order by 1 $$,
+  $$ values ('added_at'), ('last_step') $$,
+  'the audit of admin_apps leaves out only when the app was added and its last code'
 );
 
 select set_eq(

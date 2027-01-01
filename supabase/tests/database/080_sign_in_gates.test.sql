@@ -2,7 +2,7 @@
 -- the limits and pauses, the alerts and the clean-up. Tries at the same moment: tests/db (T013).
 begin;
 \ir support/sign_in.psql
-select plan(205);
+select plan(226);
 
 -- Objects and rights -------------------------------------------------------------------------------
 
@@ -456,19 +456,32 @@ select results_eq(
   'the seeded settings of sign-in');
 create temp table seeded as
   select key, value from public.business_settings where key like 'auth.%' or key like 'email.%';
-select pg_temp.setting(key, '7') from seeded;
-select is(public.sign_in_setting(key), 7, 'a changed setting counts: ' || key) from seeded;
+-- Stricter values count, looser ones do not: otherwise an open admin session could switch off its own limits.
+create temp table bounds (key text, stricter int, looser int, looser_gives int);
+insert into bounds values
+  ('auth.admin_max_hours', 11, 13, 12), ('auth.admin_idle_minutes', 119, 121, 120),
+  ('auth.customer_idle_days', 29, 31, 30), ('auth.password_tries', 4, 6, 5),
+  ('auth.password_tries_per_address', 49, 51, 50), ('auth.pause_minutes', 16, 14, 15),
+  ('auth.history_days', 89, 91, 91), ('email.daily_allowance', 99, 101, 101);
+select set_eq('select key from bounds', 'select key from seeded', 'each setting of sign-in has a bound or is free');
+select pg_temp.setting(key, to_jsonb(stricter)) from bounds;
+select is(public.sign_in_setting(key), stricter, 'a stricter setting counts: ' || key) from bounds;
+select pg_temp.setting(key, to_jsonb(looser)) from bounds;
+select is(public.sign_in_setting(key), looser_gives, 'a looser one only where it is free: ' || key) from bounds;
+select pg_temp.setting(key, case key when 'auth.pause_minutes' then '1' else '999999' end::jsonb) from bounds;
+select is(public.sign_in_setting(key), case when looser_gives = looser then 999999 else looser_gives end,
+  'nor a much looser one: ' || key) from bounds;
 select pg_temp.setting(s.key, v.value) from seeded s, (values ('"7"'::jsonb)) v(value);
 select is(public.sign_in_setting(key), value::text::int, 'unusable text means the seeded value: ' || key)
   from seeded;
-create function pg_temp.tries_with(new_value jsonb) returns int language plpgsql as $$
+create function pg_temp.days_with(new_value jsonb) returns int language plpgsql as $$
 begin
-  perform pg_temp.setting('auth.password_tries', new_value);
-  return public.sign_in_setting('auth.password_tries');
+  perform pg_temp.setting('auth.history_days', new_value);
+  return public.sign_in_setting('auth.history_days');
 end;
 $$;
-select is(pg_temp.tries_with('999999'), 999999, 'the largest number');
-select is(pg_temp.tries_with(v.value), 5, format('unusable: %s', v.value))
+select is(pg_temp.days_with('999999'), 999999, 'the largest number, where it is free');
+select is(pg_temp.days_with(v.value), 90, format('unusable: %s', v.value))
   from unnest(array['0', '-3', '2.5', '1000000', 'true', '[5]']::jsonb[]) as v(value);
 delete from public.business_settings where key in (select key from seeded);
 select is(public.sign_in_setting(key), value::text::int, 'a missing one too: ' || key) from seeded;
@@ -478,14 +491,28 @@ select throws_ok($$ select public.sign_in_setting('auth.no_such') $$, '22023', n
 select pg_temp.start_over();
 select pg_temp.setting('auth.password_tries', '2');
 select pg_temp.setting('auth.password_tries_per_address', '4');
-select pg_temp.setting('auth.pause_minutes', '5');
+select pg_temp.setting('auth.pause_minutes', '20');
 select is(pg_temp.tries(3, 'ann', 1), 'ok ok paused', 'the limit per visitor follows its setting');
 select count(pg_temp.tries(2, 'ann', 2));
 select is(pg_temp.try('ann', 3), 'paused', 'and the one per address');
 select pg_temp.start_over();
 select count(pg_temp.tries(3, 'ann', 1));
-select pg_temp.pass('5 minutes 1 second');
-select is(pg_temp.try('ann', 1), 'ok', 'and the length of the pause');
+select pg_temp.pass('19 minutes 50 seconds');
+select is(pg_temp.try('ann', 1), 'paused', 'and the length of the pause');
+select pg_temp.pass('15 seconds');
+select is(pg_temp.try('ann', 1), 'ok', 'which then ends');
+
+-- Settings that would switch the limits off.
+select pg_temp.setting('auth.password_tries', '999999');
+select pg_temp.setting('auth.password_tries_per_address', '999999');
+select pg_temp.setting('auth.pause_minutes', '1');
+select pg_temp.start_over();
+select is(pg_temp.tries(6, 'ann', 1), 'ok ok ok ok ok paused', 'five wrong tries pause, whatever the setting');
+select pg_temp.pass('14 minutes 50 seconds');
+select is(pg_temp.try('ann', 1), 'paused', 'for 15 minutes, whatever the setting');
+select pg_temp.start_over();
+select count(pg_temp.tries(5, 'ann', v)) from generate_series(1, 10) v;
+select is(pg_temp.try('ann', 11), 'paused', 'and fifty pause everybody, whatever the setting');
 delete from public.business_settings where key in (select key from seeded);
 insert into public.business_settings (key, value, status) select key, value, 'set' from seeded;
 
