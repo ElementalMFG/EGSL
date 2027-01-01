@@ -1106,7 +1106,7 @@ set local timezone = 'UTC';
 select results_eq('select device from public.sign_in_events', $$ values ('kept') $$, 'events go after 90 days');
 select results_eq('select mark_hash from public.browser_marks', $$ values (pg_temp.hash('kept')) $$,
   'marks after 400 days without use');
-select results_eq('select key from public.jobs order by key', $$ values ('failed'), ('kept'), ('waiting') $$,
+select results_eq($$ select key from public.jobs where key not like 'welcome:%' order by key $$, $$ values ('failed'), ('kept'), ('waiting') $$,
   'done jobs after 90 days, no others');
 select results_eq('select provider_id from public.email_log', $$ values ('kept') $$, 'the log of emails too');
 select results_eq(

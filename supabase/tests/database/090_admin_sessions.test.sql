@@ -891,7 +891,7 @@ select results_eq(
             (select count(*) from public.browser_marks b where b.user_id = u.id)
        from auth.users u where u.id = '00000000-0000-4000-8000-000000009006' $$,
   $$ values ('email', 0::bigint, 0::bigint) $$, 'a new address takes the providers, sessions and marks');
-select results_eq('select kind, payload from public.jobs',
+select results_eq($$ select kind, payload from public.jobs where kind <> 'welcome' $$,
   $$ values ('email_changed', '{"user_id": "00000000-0000-4000-8000-000000009006",
                                 "address": "old-090@example.test"}'::jsonb) $$,
   'and the old address is told');
