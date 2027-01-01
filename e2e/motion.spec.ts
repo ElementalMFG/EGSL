@@ -45,6 +45,8 @@ interface Movement {
   properties: string[]
   /** Milliseconds from its start to its end, with the delay. */
   time: number
+  /** For what follows the scroll position instead: how, and from where to where. */
+  scroll?: string
 }
 
 declare global {
@@ -93,12 +95,22 @@ const watcher = () => {
         .flatMap((frame) => Object.keys(frame))
         .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key))
         .map((key) => key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`))
+      const style = effect?.target ? getComputedStyle(effect.target, effect.pseudoElement) : null
+      const scroll =
+        style && !(one.timeline instanceof DocumentTimeline)
+          ? [
+              style.animationTimingFunction,
+              style.getPropertyValue('animation-range-start'),
+              style.getPropertyValue('animation-range-end'),
+            ].join(' ')
+          : undefined
       add({
         name: one instanceof CSSAnimation ? one.animationName : 'animation',
         on: nameOf(effect?.target ?? null) + (effect?.pseudoElement ?? ''),
         properties: [...new Set(properties)],
         // What follows the scroll position has no time. JSON knows no Infinity.
         time: typeof end === 'number' ? Math.min(Math.round(end), Number.MAX_SAFE_INTEGER) : 0,
+        scroll,
       })
     }
     requestAnimationFrame(look)
@@ -110,14 +122,17 @@ const watchMotion = (page: Page) => page.addInitScript(watcher)
 const watchFromNow = (page: Page) => page.evaluate(watcher)
 
 /**
- * The one decided exception: the header turns solid by switching its background in a single step, which
- * is not movement. Its own test is below. Nothing else may use it.
+ * The one decided exception: the header turns solid by switching its background in a single step, which is a
+ * state and not movement. With reduced motion its line and blur, on `::before`, switch in the same way, and
+ * only if they do so within the first pixel of scrolling. Their own tests are below. Nothing else may use it.
  */
-const isHeaderSwitch = ({ name, on, properties }: Movement) =>
-  name === 'header-solid' &&
-  /^<header [^>]*>$/.test(on) &&
+const isHeaderSwitch = ({ name, on, properties, scroll }: Movement) =>
   properties.length === 1 &&
-  properties[0] === 'background-color'
+  ((name === 'header-solid' && /^<header [^>]*>$/.test(on) && properties[0] === 'background-color') ||
+    (name === 'header-fade' &&
+      /^<header [^>]*>::before$/.test(on) &&
+      properties[0] === 'opacity' &&
+      scroll === 'steps(1) 0px 1px'))
 
 const movements = async (page: Page) =>
   (await page.evaluate(() => [...window.seenMotion.values()])).filter((one) => !isHeaderSwitch(one))
@@ -589,6 +604,41 @@ test.describe('with reduced motion', () => {
 
       await close(page, overlay)
       expect.soft(await movements(page)).toEqual([])
+    })
+  }
+
+  test('the line of the header switches in one step at the first pixel', async ({ page }) => {
+    await watchMotion(page)
+    await visit(page, '/contact')
+    const seen: string[] = []
+    for (const top of [0, 1, 2, 5, 20, 64, 200, 0]) {
+      await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), top)
+      await page.waitForTimeout(50)
+      seen.push(
+        await page.getByRole('banner').evaluate((element) => getComputedStyle(element, '::before').opacity),
+      )
+    }
+    expect(seen).toEqual(['0', '1', '1', '1', '1', '1', '1', '0'])
+    expect(await movements(page)).toEqual([])
+  })
+
+  for (const { what, timing, range } of [
+    { what: 'gradually', timing: 'linear', range: '0px 4rem' },
+    { what: 'gradually within the first pixel', timing: 'linear', range: '0px 1px' },
+    { what: 'in one step, but further down', timing: 'steps(1, jump-end)', range: '0px 4rem' },
+    { what: 'in several steps', timing: 'steps(4, jump-end)', range: '0px 1px' },
+  ]) {
+    test(`the check itself: a line of the header that appears ${what} is named`, async ({ page }) => {
+      await visit(page, '/contact')
+      // Of two important rules, the one in the earlier layer wins.
+      await page.addStyleTag({
+        content: `@layer theme { header::before {
+          animation-timing-function: ${timing} !important; animation-range: ${range} !important } }`,
+      })
+      await watchFromNow(page)
+      await expect
+        .poll(async () => (await movements(page)).map(({ name, on }) => `${name} ${on.replace(/ .*>/, '>')}`))
+        .toEqual(['header-fade <header>::before'])
     })
   }
 
