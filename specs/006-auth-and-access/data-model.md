@@ -29,12 +29,14 @@ Made by a trigger when an address becomes confirmed, so never for an unconfirmed
 | `ip`           | inet                | IPv6 as /64                                                                                                                              |
 | `device`       | text, up to 120     | browser and system in words, not the raw text                                                                                            |
 | `new_device`   | boolean             |                                                                                                                                          |
+| `mark_hash`    | bytea, null         | the mark the browser showed; a marked browser has its own count                                                                          |
+| `email_kind`   | text, null          | for `email_request`: which email was asked for                                                                                           |
 
 The person reads own rows with `ok`, `wrong` and `paused`; admins read all. Only functions write. Deleted after 90 days (setting).
 
 ### `browser_marks`
 
-`mark_hash` bytea, `user_id` uuid (key together), `last_used_at`. Server only. Deleted after 400 days without use, and all of a person's on "sign out everywhere".
+`mark_hash` bytea, `user_id` uuid (key together), `last_used_at`. Server only. An admin's browser is marked only by an app code: a mark for the password alone would lead past the limit of 50. Deleted after 400 days without use, and all of a person's on "sign out everywhere".
 
 ### `admin_users` (exists) and its helpers
 
