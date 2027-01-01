@@ -3,7 +3,7 @@
 -- tests/db (T013).
 begin;
 \ir support/sign_in.psql
-select no_plan();
+select plan(254);
 
 -- Objects and rights -------------------------------------------------------------------------------
 
@@ -56,9 +56,8 @@ insert into rights values
   ('keep_last_admin()', 'false false false'),
   ('admin_leaves_with_user()', 'false false false');
 select is(
-  concat_ws(' ', has_function_privilege('anon', 'public.' || name, 'execute'),
-                 has_function_privilege('authenticated', 'public.' || name, 'execute'),
-                 has_function_privilege('service_role', 'public.' || name, 'execute')),
+  (select string_agg(has_function_privilege(r, 'public.' || name, 'execute')::text, ' ' order by n)
+     from unnest(array['anon', 'authenticated', 'service_role']) with ordinality as u(r, n)),
   rights, 'rights of ' || name) from rights;
 select is_empty(
   $$ select r.name from rights r join pg_proc p on p.oid = ('public.' || r.name)::regprocedure
@@ -251,6 +250,9 @@ select is(
     ('false', 'the password is missing', $c$
       update auth.mfa_amr_claims set authentication_method = 'otp'
        where session_id = '{s}' and authentication_method = 'password' $c$, 'adi', '{1}'),
+    ('false', 'only the code left a trace', $c$
+      delete from auth.mfa_amr_claims where session_id = '{s}' and authentication_method = 'password' $c$,
+      'adi', '{1}'),
     ('false', 'a provider instead of the password', $c$
       update auth.mfa_amr_claims set authentication_method = 'oauth'
        where session_id = '{s}' and authentication_method = 'password' $c$, 'adi', '{1}'),
@@ -266,6 +268,8 @@ select is(
        where session_id = '{s}' and authentication_method = 'password' $c$, 'adi', '{1}'),
     ('false', 'the session has ended', 'delete from auth.sessions where id = ''{s}''', 'adi', '{1}'),
     ('false', 'the session of another admin', 'select 1', 'ada', '{1}'),
+    ('false', 'the session of a customer, for an admin',
+      'update auth.sessions set user_id = pg_temp.person(''ben'') where id = ''{s}''', 'adi', '{1}'),
     ('false', 'a customer', 'update auth.sessions set user_id = pg_temp.person(''ben'') where id = ''{s}''',
       'ben', '{1}'),
     ('false', 'registered before', 'select public.register_admin_session(pg_temp.person(''adi''), ''{s}'', ''{1}'')',
@@ -288,6 +292,16 @@ select is(
     pg_temp.app('ada')::text),
   'false', 'registering: the app of another admin');
 select is(pg_temp.server('select public.register_admin_session(null, null, null)'), 'false', 'registering: nothing given');
+-- Two sessions alike: only the one that is named counts.
+select pg_temp.enter('adi', '{password,totp}', 'aal2', factor => pg_temp.app('adi'));
+reset role;
+select pg_temp.enter('adi', '{password,totp}', 'aal2', factor => pg_temp.app('adi')) as session \gset
+reset role;
+delete from public.admin_sessions;
+select pg_temp.server('select public.register_admin_session(%L, %L, %L)', pg_temp.person('adi')::text, :'session',
+  pg_temp.app('adi')::text);
+select results_eq('select session_id from public.admin_sessions', format('values (%L::uuid)', :'session'),
+  'registering: only the session that is named');
 
 -- touch_admin_session() ----------------------------------------------------------------------------
 
@@ -348,6 +362,12 @@ select is(pg_temp.after('select 1', c.statement, role => 'person'), '42501', 'wi
     'select setup_code from public.grant_admin(''ben-090@example.test'')',
     'select public.revoke_admin(pg_temp.person(''ada''))',
     'select public.reset_admin_apps(pg_temp.person(''ada''))']) as c(statement);
+select is(
+  pg_temp.after($c$ select public.record_fresh_code('{s}', '{1}');
+      select set_config('request.jwt.claims', 
+        (current_setting('request.jwt.claims')::jsonb || '{"aal": "aal1"}')::text, true) $c$,
+    'select public.revoke_admin(pg_temp.person(''ada''))', role => 'person'), '42501',
+  'a fresh code does not help a token from before the code');
 select is(
   pg_temp.after(c.change, 'select public.revoke_admin(pg_temp.person(''ada''))', role => 'person'), c.expected,
   'a fresh code: ' || c.what)
@@ -513,6 +533,17 @@ select throws_ok(pg_temp.adding('dee', :'mine', :'app1', 'x'), 'P0002', null, 'o
 update public.admin_setup set accepted_at = now() - interval '1 hour' where user_id = pg_temp.person('ben');
 select throws_ok(pg_temp.adding('ben', :'mine', :'app1', 'x'), '42501', null, 'an hour after the code it is too late');
 update public.admin_setup set accepted_at = now() where user_id = pg_temp.person('ben');
+create function pg_temp.adding_after_the_end(session uuid, statement text) returns text language plpgsql as $$
+begin
+  delete from auth.sessions where id = session;
+  execute statement;
+  return 'added';
+exception when others then
+  return sqlstate;
+end;
+$$;
+select is(pg_temp.adding_after_the_end(:'mine', pg_temp.adding('ben', :'mine', :'app1', 'x')), '42501',
+  'nor in a session that has ended');
 select lives_ok(pg_temp.adding('ben', :'mine', :'app1', ' Phone '), 'the first app');
 select is((select setup_done_at from public.admin_users where user_id = pg_temp.person('ben')), null,
   'does not finish the set-up');
@@ -644,7 +675,7 @@ select results_eq($$ select distinct kind from public.jobs where payload ->> 'by
 insert into public.browser_marks (mark_hash, user_id) values (sha256('ben'), pg_temp.person('ben'));
 select pg_temp.server('select public.reset_admin_apps(%L)', pg_temp.person('ben')::text) as code2 \gset
 select is((select count(*) from public.browser_marks where user_id = pg_temp.person('ben')), 0::bigint, 'so does a reset');
-select isnt(:'code2', :'code', 'each time it is another code');
+select isnt(:'code2'::text, :'code'::text, 'each time it is another code');
 select throws_ok($$ select pg_temp.server('select public.reset_admin_apps(%L)', pg_temp.person('dee')::text) $$,
   'P0002', null, 'who is no admin cannot be reset');
 
@@ -786,6 +817,7 @@ reset role;
 -- change_customer_email() --------------------------------------------------------------------------
 
 delete from public.jobs;
+select set_config('request.jwt.claims', '', true);
 insert into auth.users (id, email, email_confirmed_at) values
   ('00000000-0000-4000-8000-000000009006', 'new-090@example.test', now());
 insert into auth.identities (provider_id, user_id, provider, identity_data) values

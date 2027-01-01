@@ -23,16 +23,82 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "admin_users": {
+            "admin_apps": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"user_id": string
+                    "added_at": string,"factor_id": string,"last_step": number | null,"name": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"user_id": string
+                    "added_at"?: string,"factor_id": string,"last_step"?: number | null,"name": string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"user_id"?: string
+                    "added_at"?: string,"factor_id"?: string,"last_step"?: number | null,"name"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "admin_apps_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "admin_users"
+      referencedColumns: ["user_id"]
+    }
+                  ]
+                },"admin_sessions": {
+                  Row: {
+                    "factor_id": string,"fresh_code_at": string | null,"last_used_at": string,"session_id": string,"started_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "factor_id": string,"fresh_code_at"?: string | null,"last_used_at"?: string,"session_id": string,"started_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "factor_id"?: string,"fresh_code_at"?: string | null,"last_used_at"?: string,"session_id"?: string,"started_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "admin_sessions_factor_id_fkey"
+      columns: ["factor_id"]
+isOneToOne: false
+      referencedRelation: "admin_apps"
+      referencedColumns: ["factor_id"]
+    },{
+      foreignKeyName: "admin_sessions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "admin_users"
+      referencedColumns: ["user_id"]
+    }
+                  ]
+                },"admin_setup": {
+                  Row: {
+                    "accepted_at": string | null,"accepted_session_id": string | null,"code_hash": string,"expires_at": string,"tries": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accepted_at"?: string | null,"accepted_session_id"?: string | null,"code_hash": string,"expires_at": string,"tries"?: number,"user_id": string
+                  }
+                  Update: {
+                    "accepted_at"?: string | null,"accepted_session_id"?: string | null,"code_hash"?: string,"expires_at"?: string,"tries"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "admin_setup_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "admin_users"
+      referencedColumns: ["user_id"]
+    }
+                  ]
+                },"admin_users": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"setup_done_at": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"setup_done_at"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"setup_done_at"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -235,14 +301,32 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "auth_sends_nothing":
+            "accept_setup_code":
+{ Args: { "p_code": string,"p_session": string,"p_user": string }; Returns: boolean
+                           },
+"add_admin_app":
+{ Args: { "p_factor": string,"p_name": string,"p_session": string,"p_user": string }; Returns: undefined
+                           },
+"admin_session_is_open":
+{ Args: { "p_session": string,"p_user": string }; Returns: boolean
+                           },
+"audit_actor":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"auth_sends_nothing":
 { Args: { "event": Json }; Returns: Json
+                           },
+"begin_admin_change":
+{ Args: { "p_actor": string }; Returns: string
                            },
 "business_day":
 { Args: { "p_at": string }; Returns: Record<string, unknown>
                            },
 "business_timezone":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"change_customer_email":
+{ Args: { "p_actor": string,"p_old_address": string,"p_user": string }; Returns: undefined
                            },
 "claim_jobs":
 { Args: { "p_id"?: number,"p_limit": number }; Returns: {
@@ -281,7 +365,9 @@ isOneToOne: false
 { Args: { "p_error": string,"p_id": number,"p_try": number }; Returns: string
                            },
 "grant_admin":
-{ Args: { "user_email": string }; Returns: string
+{ Args: { "p_actor"?: string,"user_email": string }; Returns: {
+              "setup_code": string,"user_id": string
+            }[]
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -294,22 +380,52 @@ isOneToOne: false
               "item": string,"reason": string
             }[]
                            },
+"lock_admins":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "log_email":
 { Args: { "p_kind": string,"p_provider_id": string,"p_result": string,"p_user_id": string }; Returns: number
+                           },
+"my_access":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "public_settings":
 { Args: Record<PropertyKey, never>; Returns: {
               "key": string,"value": Json
             }[]
                            },
+"record_fresh_code":
+{ Args: { "p_factor": string,"p_session": string }; Returns: boolean
+                           },
+"register_admin_session":
+{ Args: { "p_factor": string,"p_session": string,"p_user": string }; Returns: boolean
+                           },
+"remove_admin_app":
+{ Args: { "p_factor": string,"p_session": string,"p_user": string }; Returns: undefined
+                           },
 "repair_customers":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"reset_admin_apps":
+{ Args: { "p_actor"?: string,"p_user": string }; Returns: string
                            },
 "retry_job":
 { Args: { "p_id": number }; Returns: undefined
                            },
+"revoke_admin":
+{ Args: { "p_actor"?: string,"p_user": string }; Returns: undefined
+                           },
 "session_is_live":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"session_password_at":
+{ Args: { "p_session": string,"p_user": string }; Returns: string
+                           },
+"setup_code_hash":
+{ Args: { "p_code": string,"p_user": string }; Returns: string
+                           },
+"setup_is_open":
+{ Args: { "p_session": string,"p_user": string }; Returns: boolean
                            },
 "sign_in_gate":
 { Args: { "p_address_hash": string,"p_ip": unknown,"p_kind": string,"p_mark_hash": string,"p_user_id": string }; Returns: {
@@ -325,11 +441,26 @@ isOneToOne: false
 "sign_in_setting":
 { Args: { "p_key": string }; Returns: number
                            },
+"start_admin_setup":
+{ Args: { "p_user": string }; Returns: string
+                           },
 "sync_customer":
 { Args: { "user_id": string }; Returns: undefined
                            },
 "tell_about_pause":
 { Args: { "p_event": Omit<Database["public"]['Tables']["sign_in_events"]['Row'], Database["public"]['Tables']["sign_in_events"]['ComputedFields']>,"p_now": string }; Returns: undefined
+                           },
+"tell_admins":
+{ Args: { "p_about": string,"p_by": string,"p_kind": string }; Returns: undefined
+                           },
+"touch_admin_session":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"use_app_code":
+{ Args: { "p_factor": string,"p_step": number }; Returns: boolean
+                           },
+"use_fresh_code":
+{ Args: { "p_session": string,"p_user": string }; Returns: undefined
                            }
           }
           Enums: {
