@@ -34,10 +34,20 @@ function ask(): Stack {
   }
 }
 
+/** The flows make and delete people with the secret key, so a stack elsewhere is refused. */
+function onThisComputer(stack: Stack): Stack {
+  for (const key of ['API_URL', 'MAILPIT_URL'] as const) {
+    if (!['127.0.0.1', 'localhost'].includes(new URL(stack[key]).hostname)) {
+      throw new Error(`The account flows run only against this computer: ${key} leads elsewhere`)
+    }
+  }
+  return stack
+}
+
 /** The local stack's addresses and keys. Never print them. Asked once: the test workers inherit the answer. */
 export function localStack(): Stack {
   const known = process.env[HANDED_ON]
-  const stack = known ? stackSchema.parse(JSON.parse(known)) : ask()
+  const stack = onThisComputer(known ? stackSchema.parse(JSON.parse(known)) : ask())
   process.env[HANDED_ON] = JSON.stringify(stack)
   return stack
 }

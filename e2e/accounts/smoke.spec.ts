@@ -1,8 +1,18 @@
-import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import { lastMail, mailCount } from './support/mail.ts'
-import { asServer, asStranger, makeAdmin, makePerson, newEmail, signIn } from './support/people.ts'
+import {
+  asServer,
+  asStranger,
+  deleteLater,
+  deletePeople,
+  makeAdmin,
+  makePerson,
+  newEmail,
+  signIn,
+} from './support/people.ts'
 import { nextAtMicrosoft } from './support/provider.ts'
 import { localStack, SITE_URL } from './support/stack.ts'
+import { expect, test } from './support/test.ts'
 
 // The ground the flows stand on (006 T004): when one of these fails, look at the stack, not at the pages.
 
@@ -31,6 +41,8 @@ test('a made-up robot token does not help a direct password call', async () => {
   })
   // With Cloudflare out of reach the service refuses as well, with another error.
   expect(error?.status).toBeGreaterThanOrEqual(400)
+  // Refused for the token, not for too many tries.
+  expect(error?.status).not.toBe(429)
   expect(data.session).toBeNull()
 })
 
@@ -52,6 +64,14 @@ test('an admin signs in with both factors', async () => {
   const { session } = await makeAdmin()
   const { data } = await asServer().auth.getClaims(session.access_token)
   expect(data?.claims.aal).toBe('aal2')
+})
+
+test('the people of a test can be deleted, admins too', async () => {
+  const made = [await makePerson(), await makeAdmin()]
+  await deletePeople()
+  for (const { id } of made) {
+    expect((await asServer().auth.admin.getUserById(id)).error?.code).toBe('user_not_found')
+  }
 })
 
 test('the mail catcher hands over the newest email of a kind', async () => {
@@ -85,7 +105,7 @@ test('the mail catcher hands over the newest email of a kind', async () => {
 
 test.describe('the stand-in for Microsoft', () => {
   /** Sends the browser through the service and the stand-in, and returns where it lands on our site. */
-  async function returnFrom(page: import('@playwright/test').Page, visitor = asServer()) {
+  async function returnFrom(page: Page, visitor = asServer()) {
     const { data, error } = await visitor.auth.signInWithOAuth({
       provider: 'azure',
       options: { redirectTo: `${SITE_URL}/auth/callback`, skipBrowserRedirect: true },
@@ -100,10 +120,10 @@ test.describe('the stand-in for Microsoft', () => {
     await nextAtMicrosoft({ email, edov: true })
     const landed = await returnFrom(page)
     expect(`${landed.origin}${landed.pathname}`).toBe(`${SITE_URL}/auth/callback`)
-    const { data } = await asServer().auth.admin.listUsers({ perPage: 1000 })
-    const id = data.users.find((one) => one.email === email)?.id ?? ''
-    // The list leaves the identities out.
-    const { user } = (await asServer().auth.admin.getUserById(id)).data
+    const token = new URLSearchParams(landed.hash.slice(1)).get('access_token') ?? ''
+    const { user } = (await asServer().auth.getUser(token)).data
+    if (user) deleteLater(user.id)
+    expect(user?.email).toBe(email)
     expect(user?.email_confirmed_at).toBeTruthy()
     expect(user?.app_metadata.provider).toBe('azure')
     expect(user?.identities?.[0]?.identity_data?.custom_claims).toEqual({ xms_edov: true })

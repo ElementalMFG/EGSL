@@ -14,7 +14,7 @@ const url = z.url({ protocol: /^https?$/, ...message('must be an http(s) URL') }
 const email = z.email(message('must be an email address'))
 const prefixed = (pattern: RegExp, rule: string) => z.string().regex(pattern, rule)
 
-const secret = text.min(32, { error: 'must have at least 32 characters' })
+const secret = text.trim().min(32, { error: 'must have at least 32 characters' })
 
 const PROVIDERS = ['google', 'azure', 'apple'] as const
 
@@ -73,7 +73,7 @@ const serverSchema = clientSchema.extend({
     .string()
     .transform((list, context) => {
       const names = z.array(z.enum(PROVIDERS)).safeParse(list.split(',').map((name) => name.trim()))
-      if (names.success) return names.data
+      if (names.success) return [...new Set(names.data)]
       context.addIssue(`must be a comma-separated list of ${PROVIDERS.join(', ')}`)
       return z.NEVER
     })
@@ -86,25 +86,43 @@ const serverSchema = clientSchema.extend({
 export type ClientEnv = z.infer<typeof clientSchema>
 export type ServerEnv = z.infer<typeof serverSchema>
 
+/** Cloudflare's published test keys, which accept or refuse everybody. */
+const isRobotTestKey = (value: string) => /^[123]x0{20,}[A-F]{2}$/i.test(value.trim())
+/** The secrets committed for tests and builds: a short text, repeated. */
+const isPlaceholder = (value: string) => /^(.+?)\1+$/.test(value.trim())
+
 /**
  * Rules between keys, as [key, rule]. They read the raw values, because Zod skips checks of a whole object
  * once one key is bad, and every bad key has to be named.
  */
 function betweenKeys(set: EnvSource): [string, string][] {
   const broken: [string, string][] = []
+  const refuse = (key: string, isBad: (value: string) => boolean, rule: string) => {
+    const value = set[key]
+    if (value !== undefined && isBad(value)) broken.push([key, rule])
+  }
   const need = (key: string, when: string) => {
     if (set[key] === undefined) broken.push([key, `is required ${when}`])
   }
 
-  if (/^https:/i.test(set.NEXT_PUBLIC_SITE_URL ?? '')) {
+  // `URL` reads an address as Zod does, spaces around it included.
+  if (URL.parse(set.NEXT_PUBLIC_SITE_URL ?? '')?.protocol === 'https:') {
     const live = 'when NEXT_PUBLIC_SITE_URL is https'
     need('RESEND_API_KEY', live)
     need('EMAIL_FROM', live)
-    if (set.MAILPIT_URL !== undefined) broken.push(['MAILPIT_URL', `must be unset ${live}`])
+    refuse('MAILPIT_URL', () => true, `must be unset ${live}`)
+    refuse('AUTH_HASH_KEY', isPlaceholder, `must not be a placeholder ${live}`)
+    refuse('JOBS_SECRET', isPlaceholder, `must not be a placeholder ${live}`)
+    const sameSecret = (value: string) => value.trim() === set.AUTH_HASH_KEY?.trim()
+    refuse('JOBS_SECRET', sameSecret, `must differ from AUTH_HASH_KEY ${live}`)
+    refuse('NEXT_PUBLIC_TURNSTILE_SITE_KEY', isRobotTestKey, `must not be a test key ${live}`)
+    refuse('TURNSTILE_SECRET_KEY', isRobotTestKey, `must not be a test key ${live}`)
   }
   if (set.AUTH_PROVIDERS?.split(',').some((name) => name.trim() === 'apple')) {
     need('NEXT_PUBLIC_APPLE_CLIENT_ID', 'when AUTH_PROVIDERS has apple')
   }
+  // Vercel says who is asking in a header of its own; anybody can send the other one (specs/006 research R6).
+  if (set.VERCEL === '1') refuse('TRUST_PROXY_HEADER', () => true, 'must be unset on Vercel')
   const robotKeys = ['NEXT_PUBLIC_TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'] as const
   for (const [key, other] of [robotKeys, robotKeys.toReversed()] as [string, string][]) {
     if (set[other] !== undefined) need(key, `with ${other}`)

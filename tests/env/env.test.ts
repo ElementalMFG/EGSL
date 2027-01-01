@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { inspect } from 'node:util'
@@ -205,12 +206,16 @@ describe('the settings of sign-in', () => {
     const { parseEnv } = await load()
     return thrownBy(() => parseEnv(source)).message
   }
-  /** The live site: `https`, real emails, no mail catcher. */
+  /** Looks like a real secret; made here, so the commit's secret scan stays quiet. */
+  const random = (seed: string) => createHash('sha256').update(seed).digest('hex')
+  /** The live site: `https`, real emails, secrets of its own, no mail catcher. */
   const live: EnvSource = {
     ...required,
     NEXT_PUBLIC_SITE_URL: 'https://example.com',
     RESEND_API_KEY: fake('re'),
     EMAIL_FROM: 'bookings@example.com',
+    AUTH_HASH_KEY: random('hash'),
+    JOBS_SECRET: random('jobs'),
   }
 
   it.each(['AUTH_HASH_KEY', 'JOBS_SECRET'])('wants at least 32 characters in %s', async (key) => {
@@ -219,6 +224,56 @@ describe('the settings of sign-in', () => {
       `Invalid configuration: ${key}: must have at least 32 characters`,
     )
     expect(parseEnv({ ...required, [key]: 'x'.repeat(32) })).toMatchObject({ [key]: 'x'.repeat(32) })
+  })
+
+  it.each(['AUTH_HASH_KEY', 'JOBS_SECRET'])('does not count spaces around %s', async (key) => {
+    const { parseEnv } = await load()
+    expect(await messageOf({ ...required, [key]: ` ${'x'.repeat(31)} ` })).toMatch(names(key))
+    expect(parseEnv({ ...required, [key]: ` ${'x'.repeat(32)}\n` })).toMatchObject({ [key]: 'x'.repeat(32) })
+  })
+
+  it('refuses one secret for both on a live site', async () => {
+    const both = { AUTH_HASH_KEY: random('same'), JOBS_SECRET: ` ${random('same')}` }
+    expect(await messageOf({ ...live, ...both })).toBe(
+      'Invalid configuration: JOBS_SECRET: must differ from AUTH_HASH_KEY when NEXT_PUBLIC_SITE_URL is https',
+    )
+  })
+
+  // The values committed in playwright.config.ts and playwright.accounts.config.ts.
+  it.each(['placeholder-', 'accounts-hash-', 'accounts-jobs-'])(
+    'refuses the committed secret of %j on a live site only',
+    async (part) => {
+      const { parseEnv } = await load()
+      for (const key of ['AUTH_HASH_KEY', 'JOBS_SECRET']) {
+        const value = { [key]: part.repeat(3) }
+        expect(await messageOf({ ...live, ...value })).toBe(
+          `Invalid configuration: ${key}: must not be a placeholder when NEXT_PUBLIC_SITE_URL is https`,
+        )
+        expect(() => parseEnv({ ...required, ...value })).not.toThrow()
+      }
+    },
+  )
+
+  // Cloudflare's published test keys: https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+  it.each([
+    ['NEXT_PUBLIC_TURNSTILE_SITE_KEY', '1x', 20, 'AA'],
+    ['NEXT_PUBLIC_TURNSTILE_SITE_KEY', '2x', 20, 'AB'],
+    ['NEXT_PUBLIC_TURNSTILE_SITE_KEY', '3x', 20, 'FF'],
+    ['TURNSTILE_SECRET_KEY', '1x', 31, 'AA'],
+    ['TURNSTILE_SECRET_KEY', '2x', 31, 'AA'],
+    ['TURNSTILE_SECRET_KEY', '3x', 31, 'AA'],
+  ])("refuses Cloudflare's test key in %s (%s) on a live site only", async (key, start, zeros, end) => {
+    const { parseEnv } = await load()
+    const keys = {
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: '0x4-site-fake',
+      TURNSTILE_SECRET_KEY: '0x4-robots-fake',
+    }
+    expect(() => parseEnv({ ...live, ...keys })).not.toThrow()
+    const withTestKey = { ...keys, [key]: `${start}${'0'.repeat(zeros)}${end}` }
+    expect(await messageOf({ ...live, ...withTestKey })).toBe(
+      `Invalid configuration: ${key}: must not be a test key when NEXT_PUBLIC_SITE_URL is https`,
+    )
+    expect(() => parseEnv({ ...required, ...withTestKey })).not.toThrow()
   })
 
   it('accepts a live site', async () => {
@@ -238,6 +293,12 @@ describe('the settings of sign-in', () => {
     expect(await messageOf({ ...live, [key]: '' })).toBe(rule)
   })
 
+  it.each([' https://example.com', '\thttps://example.com\n'])('knows a live site at %j', async (address) => {
+    const catcher = { MAILPIT_URL: 'http://127.0.0.1:54324' }
+    const message = await messageOf({ ...required, ...catcher, NEXT_PUBLIC_SITE_URL: address })
+    for (const key of ['MAILPIT_URL', 'RESEND_API_KEY', 'EMAIL_FROM']) expect(message).toMatch(names(key))
+  })
+
   it('knows a live site however its address is written', async () => {
     expect(await messageOf({ ...live, NEXT_PUBLIC_SITE_URL: 'HTTPS://example.com', EMAIL_FROM: '' })).toMatch(
       names('EMAIL_FROM'),
@@ -250,6 +311,7 @@ describe('the settings of sign-in', () => {
     ['google', ['google']],
     ['google,azure', ['google', 'azure']],
     ['google, azure', ['google', 'azure']],
+    ['google,azure,google', ['google', 'azure']],
   ])('reads AUTH_PROVIDERS %j as %j', async (value, expected) => {
     const { parseEnv } = await load()
     expect(parseEnv({ ...required, AUTH_PROVIDERS: value }).AUTH_PROVIDERS).toEqual(expected)
@@ -283,6 +345,15 @@ describe('the settings of sign-in', () => {
     expect(await messageOf({ ...required, TRUST_PROXY_HEADER: value })).toBe(
       'Invalid configuration: TRUST_PROXY_HEADER: must be 1 or unset',
     )
+  })
+
+  it('refuses TRUST_PROXY_HEADER on Vercel, which has a header of its own', async () => {
+    const { parseEnv } = await load()
+    const trusting = { ...required, TRUST_PROXY_HEADER: '1' }
+    expect(await messageOf({ ...trusting, VERCEL: '1' })).toBe(
+      'Invalid configuration: TRUST_PROXY_HEADER: must be unset on Vercel',
+    )
+    expect(() => parseEnv({ ...required, VERCEL: '1' })).not.toThrow()
   })
 
   it('names a broken rule between two keys beside a broken key', async () => {

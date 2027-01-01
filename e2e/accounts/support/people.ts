@@ -20,6 +20,19 @@ export const asServer = () => client(localStack().SECRET_KEY)
 /** With the public key, as anybody who calls the service directly. */
 export const asStranger = () => client(localStack().PUBLISHABLE_KEY)
 
+const made = new Set<string>()
+/** For a person the service made itself, by signing in or registering. */
+export const deleteLater = (id: string) => void made.add(id)
+/** Deletes everybody the running test made. support/test.ts calls it after each test. */
+export async function deletePeople(): Promise<void> {
+  for (const id of made) {
+    const { error } = await asServer().auth.admin.deleteUser(id)
+    // A test may have deleted the person itself.
+    if (error && error.code !== 'user_not_found') throw error
+    made.delete(id)
+  }
+}
+
 export async function makePerson({
   confirmed = true,
   password = `Pw-${randomUUID()}`,
@@ -31,6 +44,7 @@ export async function makePerson({
     email_confirm: confirmed,
   })
   if (error) throw error
+  deleteLater(data.user.id)
   return { id: data.user.id, email, password }
 }
 
