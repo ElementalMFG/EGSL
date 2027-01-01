@@ -1,0 +1,61 @@
+# Contract: pages and forms
+
+Frames and parts come from 002. Forms are HTML forms with a Server Action (`useActionState`), so they work without scripts. Words below are the texts of the page.
+
+| Address            | Who               | Purpose                                                                                  |
+| ------------------ | ----------------- | ---------------------------------------------------------------------------------------- |
+| `/login`           | public            | all ways in                                                                              |
+| `/login/code`      | public            | after an email was asked for: code, "Send again", "Use another address"                  |
+| `/signup`          | public            | address and providers; then the same page with code, name, password, options             |
+| `/reset-password`  | public            | address; then code; then the new password                                                |
+| `/auth/confirm`    | public            | the link's page: one button; only the press (POST) uses the link up                      |
+| `/auth/callback`   | public route      | return from Google and Microsoft                                                         |
+| `/login/admin`     | signed in, member | password if needed, set-up code, the two apps, or the app code: always the one next step |
+| `/customer`        | signed in         | account page                                                                             |
+| `/admin`           | admin             | start page                                                                               |
+| `/admin/team`      | admin             | admins, apps, pauses and new devices                                                     |
+| `/admin/customers` | admin             | find by address; send reset; change address                                              |
+| `/api/jobs/tick`   | secret            | R10                                                                                      |
+
+Also: `/auth/signed-out-everywhere` is the page behind the new-device email: one press ends all sessions, then "Set a new password".
+
+## Rules for every form
+
+- One `<h1>` by `<AuthFrame>`; the "EG" tile above the card is hidden below 640 pixels.
+- Fields: `autocomplete` `email`, `current-password`, `new-password`, `one-time-code`, `name`, `tel`, `organization`. Codes: `inputmode="numeric"`, paste with spaces works, never `type="number"`.
+- Errors beside the field with `aria-describedby`; focus goes to the first; typed text stays, except passwords and codes.
+- Buttons show that they work and cannot be pressed twice.
+- The address travels between the steps in a short-lived `HttpOnly` cookie, sealed with `AUTH_HASH_KEY`, never in the page address.
+- `next` travels as a hidden field and is checked again on the server.
+
+## Fixed sentences
+
+| Case                            | Text                                                                                                                                     |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| email asked for                 | "An email is on its way to {address}. It has a code and a link, valid for one hour. If no new email comes, use the newest one you have." |
+| wrong password, unknown address | "Email or password is not right."                                                                                                        |
+| paused                          | "Too many tries. Wait 15 minutes, or sign in with an email."                                                                             |
+| wrong or old code               | "That code is not right or too old."                                                                                                     |
+| old link                        | "This link no longer works."                                                                                                             |
+| email used up                   | "We cannot send email just now. Please use another way to sign in."                                                                      |
+| service down                    | "Signing in does not work just now. Please try again in a few minutes." with the contact details                                         |
+| registered already              | "You already had an account, so you are signed in to it. The name and password you just typed were not used."                            |
+| cookies off                     | "Your browser blocks cookies, which signing in needs."                                                                                   |
+
+## Header and footer
+
+Signed out: "Sign In" and "Get Started" (to `/signup`). Signed in: a menu with "My account", "Admin" for admins, "Sign out". It stands in its own `<Suspense>`; its stand-in has the same width, so nothing jumps. The footer has a plain link "My account".
+
+## Server module
+
+```ts
+// lib/auth/access.ts
+requireUser(): Promise<{ id: string; email: string }>        // else redirect to /login
+requireAdmin(): Promise<{ id: string; sessionId: string }>   // else redirect or notFound()
+safeNext(value: unknown): string                             // '/customer' when refused
+// lib/auth/service.ts: the only user of the secret key for sign-in
+// lib/email/send.ts
+sendEmail(kind, to, props, { key }): Promise<'sent' | 'failed'>
+// lib/jobs/run.ts
+runDueJobs(limit): Promise<{ done: number; failed: number; waiting: number }>
+```
