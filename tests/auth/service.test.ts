@@ -49,7 +49,11 @@ const LINK = 'hashed-token-of-the-link'
 let service: ReturnType<typeof fakeService>
 let cookies: ReturnType<typeof cookieStore>
 let logged: unknown[][]
-const load = () => import('@/lib/auth/service')
+const load = async () => ({
+  ...(await import('@/lib/auth/service')),
+  ...(await import('@/lib/auth/admin-apps')),
+  ...(await import('@/lib/auth/providers')),
+})
 const signedIn = (claims: Record<string, unknown> = {}) => {
   const { name, value } = sessionCookie(session(claims))
   cookies.brought.set(name, value)

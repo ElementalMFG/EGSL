@@ -26,7 +26,11 @@ const SECRET_KEY = {
     'lib/jobs/database.ts',
     'lib/storage/private-files.ts',
   ],
-  'lib/auth/service-client': ['lib/auth/service.ts', 'lib/auth/session.ts'],
+  'lib/auth/service-client': ['lib/auth/service.ts', 'lib/auth/session.ts', 'lib/auth/visit.ts'],
+  'lib/auth/visit': ['lib/auth/admin-apps.ts', 'lib/auth/providers.ts', 'lib/auth/service.ts'],
+  // The actions of the sign-in pages are added here as they are built.
+  'lib/auth/admin-apps': ['lib/auth/service.ts'],
+  'lib/auth/providers': [],
   'lib/jobs/database': ['lib/email/send.ts', 'lib/jobs/kinds.ts', 'lib/jobs/run.ts'],
 }
 /** `folder`: where the importing file lies, which can name its neighbours as `./x`. */

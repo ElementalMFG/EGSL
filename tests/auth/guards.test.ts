@@ -51,12 +51,16 @@ const SECRET_KEY: Record<string, string[]> = {
     'lib/storage/private-files.ts',
   ],
   // session.ts: a renewal must name the visitor, which the service believes only with the secret key.
-  'lib/auth/service-client': ['lib/auth/service.ts', 'lib/auth/session.ts'],
+  'lib/auth/service-client': ['lib/auth/service.ts', 'lib/auth/session.ts', 'lib/auth/visit.ts'],
+  // visit.ts hands out a client with the key; the other two can sign people in and add admins' apps.
+  'lib/auth/visit': ['lib/auth/admin-apps.ts', 'lib/auth/providers.ts', 'lib/auth/service.ts'],
+  'lib/auth/admin-apps': ['lib/auth/service.ts'],
+  'lib/auth/providers': [],
   'lib/jobs/database': ['lib/email/send.ts', 'lib/jobs/kinds.ts', 'lib/jobs/run.ts'],
 }
 const READS_THE_KEY = ['lib/env/schema.ts', 'lib/supabase/admin.ts', 'lib/auth/service-client.ts']
 /** These only fetch the token of the session, which the database then checks. */
-const FETCHES_THE_TOKEN = ['lib/auth/service.ts', 'lib/auth/session.ts']
+const FETCHES_THE_TOKEN = ['lib/auth/session.ts', 'lib/auth/visit.ts']
 
 type Source = { path: string; text: string }
 
