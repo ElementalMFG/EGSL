@@ -23,8 +23,10 @@ const { signInWithCode } = vi.hoisted(() => ({
   signInWithCode: vi.fn(async () => ({ ok: false, reason: 'wrong' })),
 }))
 vi.mock('@/lib/auth/service', () => ({ signInWithCode }))
-for (const module of ['admin-apps', 'access', 'added-apps', 'robots'])
-  vi.doMock(`@/lib/auth/${module}`, () => ({}))
+vi.mock('@/lib/auth/admin-apps', () => ({}))
+vi.mock('@/lib/auth/access', () => ({}))
+vi.mock('@/lib/auth/added-apps', () => ({}))
+vi.mock('@/lib/auth/robots', () => ({}))
 vi.mock('@/lib/supabase/server', () => ({}))
 
 const { askedAddress, forgetAddress, keepAddress, waitOf } = await import('@/lib/auth/asked-address')

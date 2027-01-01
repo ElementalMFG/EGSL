@@ -3,12 +3,6 @@ import { expect, it, vi } from 'vitest'
 // 006 T033: the page for addresses that do not exist is the same for everybody (R5), and asks here whose header it has.
 
 const brought = vi.hoisted(() => ({ byLink: false }))
-vi.mock('@/lib/env/client', () => ({
-  clientEnv: {
-    NEXT_PUBLIC_SITE_URL: 'http://localhost:3000',
-    NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321',
-  },
-}))
 vi.mock('next/headers', () => ({ cookies: async () => ({ has: () => brought.byLink }) }))
 const { readAccess } = vi.hoisted(() => ({ readAccess: vi.fn() }))
 vi.mock('@/lib/auth/access', () => ({ readAccess }))

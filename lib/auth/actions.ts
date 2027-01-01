@@ -14,6 +14,7 @@ import {
   verifyAppCode,
 } from '@/lib/auth/admin-apps'
 import { askedAddress, forgetAddress, keepAddress } from '@/lib/auth/asked-address'
+import { BY_LINK_COOKIE, BY_LINK_SECONDS } from '@/lib/auth/by-link'
 import { openedLink } from '@/lib/auth/email-link'
 import {
   type AddAppState,
@@ -39,7 +40,7 @@ import {
   signInWithPassword,
   signOut,
 } from '@/lib/auth/service'
-import { BY_LINK_COOKIE, BY_LINK_SECONDS, privateCookie } from '@/lib/auth/session-cookies'
+import { privateCookie } from '@/lib/auth/session-cookies'
 import { pageAfter, returnPath, signInAddress } from '@/lib/auth/sign-in-pages'
 import type { Reason, SignedIn } from '@/lib/auth/types'
 import { clientEnv } from '@/lib/env/client'
