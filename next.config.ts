@@ -14,7 +14,7 @@ const accounts = process.env.ACCOUNTS_BUILD === '1'
 const nextConfig: NextConfig = {
   distDir: accounts ? '.next-accounts' : '.next',
   typescript: { tsconfigPath: accounts ? 'tsconfig.accounts.json' : 'tsconfig.json' },
-  // `next dev` would print what every form sends and keeps: passwords, the keys of code apps, set-up codes.
+  // `next dev` would print the last state of every form that is sent: keys of code apps and set-up codes.
   logging: { serverFunctions: false },
   cacheComponents: true,
   partialPrefetching: true,

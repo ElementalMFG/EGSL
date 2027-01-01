@@ -529,7 +529,7 @@ describe('next.config.ts', () => {
     await expect(import('../../next.config')).resolves.toHaveProperty('default')
   })
 
-  it('keeps what forms send out of the development log: passwords, app keys and set-up codes', async () => {
+  it('keeps the state of forms out of the development log: app keys and set-up codes', async () => {
     stubEnv(required)
     const { default: config } = await import('../../next.config')
     expect(config.logging).toEqual({ serverFunctions: false })
