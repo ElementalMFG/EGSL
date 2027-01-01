@@ -2,6 +2,7 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { after } from 'next/server'
 import { appsOf, tryAppCode } from '@/lib/auth/admin-apps'
+import { atLeast } from '@/lib/auth/at-least'
 import { checkPassword } from '@/lib/auth/common-passwords'
 import { normalEmail } from '@/lib/auth/normal-email'
 import type { PasswordFault } from '@/lib/auth/password'
@@ -49,13 +50,12 @@ async function accountOf({ server }: Visit, email: string): Promise<string | nul
 }
 
 /** `access` is the next step: an admin is not in before verifyAppCode(). */
-export async function signInWithPassword(input: {
+export function signInWithPassword(input: {
   email: string
   password: string
   stay: boolean
 }): Promise<Result<{ access: SignedIn }, 'wrong' | 'paused' | 'down'>> {
-  const earliest = new Promise((resolve) => setTimeout(resolve, PASSWORD_ANSWER_MS))
-  const result = await orDown('signing in with a password', async () => {
+  const signIn = async () => {
     const visit = await openVisit()
     const email = normalEmail(input.email)
     const userId = await accountOf(visit, email)
@@ -65,9 +65,8 @@ export async function signInWithPassword(input: {
         ? refusedBy('password', error, WRONG_PASSWORD, 'wrong')
         : { result: 'ok', userId: data.user.id, value: null }
     })
-  })
-  await earliest
-  return result
+  }
+  return atLeast(PASSWORD_ANSWER_MS, () => orDown('signing in with a password', signIn))
 }
 // The page must not say that an address waits for its confirmation or is banned: that would tell about it.
 const WRONG_PASSWORD = ['invalid_credentials', 'email_not_confirmed', 'user_banned', 'validation_failed']
