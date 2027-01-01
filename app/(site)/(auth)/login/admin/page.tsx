@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import type { Metadata } from 'next'
-import { redirect } from 'next/navigation'
 import { AddAppForm } from '@/components/auth/add-app-form'
 import { AdminPasswordForm, AppCodeForm, SetupCodeForm } from '@/components/auth/admin-steps'
 import { SignInHelp } from '@/components/auth/help'
+import { LeadOn } from '@/components/auth/lead-on'
 import { NewEachVisit } from '@/components/auth/new-each-visit'
 import { Notice } from '@/components/blocks/notice'
 import { StepIndicator } from '@/components/blocks/step-indicator'
@@ -29,8 +29,8 @@ export default async function AdminLoginPage({ searchParams }: PageProps<'/login
   const { access, person } = await readAccess()
   const site = clientEnv.NEXT_PUBLIC_SITE_URL
   // That page also says when the service is down.
-  if (!person) redirect(signInAddress('/login', next ?? null, site))
-  if (access === 'customer' || access === 'admin') redirect(pageAfter(access, next, site))
+  if (!person) return <LeadOn to={signInAddress('/login', next ?? null, site)} />
+  if (access === 'customer' || access === 'admin') return <LeadOn to={pageAfter(access, next, site)} />
 
   const step = { next, help: <SignInHelp /> }
   const show = (title: string, description: ReactNode, children: ReactNode, setup?: number) => (

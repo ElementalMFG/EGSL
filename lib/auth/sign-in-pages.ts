@@ -32,9 +32,9 @@ export function returnPath(value: unknown, siteOrigin: string): string {
   return isSignInPage(pathname) || isBelow(pathname, '/api') ? ACCOUNT : path
 }
 
-/** The sign-in page, or the next step of an admin, that leads back to `page` afterwards. */
+/** The sign-in page, or another step of signing in, that leads back to `page` afterwards. */
 export function signInAddress(
-  step: '/login' | '/login/admin',
+  step: '/login' | '/login/admin' | '/reset-password',
   page: string | null,
   siteOrigin: string,
 ): string {

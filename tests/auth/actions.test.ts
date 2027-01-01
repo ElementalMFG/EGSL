@@ -4,9 +4,31 @@ import { SAYS } from '@/lib/auth/form-state'
 // 006 T026, T027, T029: what the forms of signing in and the Team page do with an answer. The functions behind
 // them have tests of their own (service.test.ts), so they are replaced here.
 
-vi.mock('@/lib/env/client', () => ({ clientEnv: { NEXT_PUBLIC_SITE_URL: 'http://localhost:3000' } }))
-const service = vi.hoisted(() => ({ signInWithPassword: vi.fn(), signOut: vi.fn() }))
+vi.mock('@/lib/env/client', () => ({
+  clientEnv: {
+    NEXT_PUBLIC_SITE_URL: 'http://localhost:3000',
+    NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321',
+  },
+}))
+const service = vi.hoisted(() => ({
+  requestCode: vi.fn(),
+  sendNewLink: vi.fn(),
+  signInWithCode: vi.fn(),
+  signInWithLink: vi.fn(),
+  signInWithPassword: vi.fn(),
+  signOut: vi.fn(),
+}))
 vi.mock('@/lib/auth/service', () => service)
+const steps = vi.hoisted(() => ({ askedAddress: vi.fn(), keepAddress: vi.fn(), forgetAddress: vi.fn() }))
+vi.mock('@/lib/auth/asked-address', () => steps)
+const { openedLink } = vi.hoisted(() => ({ openedLink: vi.fn() }))
+vi.mock('@/lib/auth/email-link', () => ({ openedLink }))
+/** The cookies that the browser sends. */
+const brought = vi.hoisted(() => ({ cookies: [{ name: 'eg-browser', value: 'x' }] as object[] }))
+const { setCookie } = vi.hoisted(() => ({ setCookie: vi.fn() }))
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ getAll: () => brought.cookies, set: setCookie }),
+}))
 const apps = vi.hoisted(() => ({
   verifyAppCode: vi.fn(),
   giveSetupCode: vi.fn(),
@@ -72,6 +94,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   answers.clear()
   asked.length = 0
+  brought.cookies = [{ name: 'eg-browser', value: 'x' }]
   access.requireAdmin.mockResolvedValue({ id: ME, sessionId: ME })
   access.readAccess.mockResolvedValue({ access: 'admin_password', person: { id: ME, email: EMAIL } })
   apps.verifyAppCode.mockResolvedValue(yes('admin'))
@@ -93,6 +116,14 @@ describe('signing in with a password', () => {
   it.each([
     ['wrong', { faults: { password: 'Email or password is not right.' } }],
     ['paused', { faults: { password: 'Too many tries. Wait 15 minutes, or sign in with an email.' } }],
+    [
+      'paused_visitor',
+      {
+        faults: {
+          password: 'Too many tries from this connection. Sign in with an email, or try again in an hour.',
+        },
+      },
+    ],
     ['down', { problem: 'Signing in does not work just now. Please try again in a few minutes.' }],
   ])('says "%s" in words, and keeps what was typed but not the password', async (reason, said) => {
     service.signInWithPassword.mockResolvedValue(no(reason))
@@ -124,6 +155,173 @@ describe('signing in with a password', () => {
     await expect(send({ email: EMAIL, password: 'typed', ...(next ? { next } : {}) })).rejects.toThrow(
       new Error(`to ${to}`),
     )
+  })
+})
+
+describe('a browser that brings no cookie', () => {
+  beforeEach(() => {
+    brought.cookies = []
+  })
+
+  // Nobody can tell a first visit from a browser that blocks them, before one was sent and came back or not.
+  it.each([
+    [{}, '/auth/cookies?next='],
+    [{ next: '/contact' }, '/auth/cookies?next=%2Fcontact'],
+  ])('is looked at after the right password, with %o', async (fields, to) => {
+    service.signInWithPassword.mockResolvedValue(yes('customer'))
+    await expect(actions.signIn({}, form({ email: EMAIL, password: 'typed', ...fields }))).rejects.toThrow(
+      new Error(`to ${to}`),
+    )
+  })
+
+  it('and on the way to the code', async () => {
+    service.requestCode.mockResolvedValue({ ok: true })
+    await expect(actions.signIn({}, form({ email: EMAIL, way: 'email' }))).rejects.toThrow(
+      new Error('to /auth/cookies?step=code'),
+    )
+  })
+})
+
+describe('asking for an email', () => {
+  const send = (fields: Record<string, string>) => actions.signIn({}, form({ way: 'email', ...fields }))
+
+  it('needs the address only, and leads to the code with what the next step has to know', async () => {
+    service.requestCode.mockResolvedValue({ ok: true })
+    await expect(
+      send({ email: ` ${EMAIL} `, password: 'typed', stay: 'on', next: '/contact' }),
+    ).rejects.toThrow(new Error('to /login/code'))
+    expect(service.requestCode).toHaveBeenCalledWith('sign_in', {
+      email: EMAIL,
+      next: '/contact',
+      checkedForRobots: false,
+    })
+    expect(steps.keepAddress).toHaveBeenCalledWith('sign_in', { email: EMAIL, next: '/contact', stay: true })
+    expect(service.signInWithPassword).not.toHaveBeenCalled()
+  })
+
+  it('refuses a wrong address beside its field, and asks nobody', async () => {
+    expect(await send({ email: 'not an address', password: '' })).toEqual({
+      email: 'not an address',
+      stay: false,
+      faults: { email: SAYS.emailMissing },
+    })
+    expect(service.requestCode).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['used_up', 'We cannot send email just now. Please use another way to sign in.'],
+    ['down', 'Signing in does not work just now. Please try again in a few minutes.'],
+  ])('says "%s" in words and keeps the address', async (reason, problem) => {
+    service.requestCode.mockResolvedValue(no(reason))
+    expect(await send({ email: EMAIL })).toEqual({ email: EMAIL, stay: false, problem })
+    expect(steps.keepAddress).not.toHaveBeenCalled()
+  })
+})
+
+describe('the code from an email', () => {
+  const ASKED = { email: EMAIL, next: '/contact', stay: false, at: 1 }
+  beforeEach(() => steps.askedAddress.mockResolvedValue(ASKED))
+
+  it('signs in the address that was asked for, whatever the form says, and returns', async () => {
+    service.signInWithCode.mockResolvedValue({ ...yes('customer'), hadAccount: true })
+    const given = form({ code: '1234 5678', stay: 'on', email: 'other@example.test', next: '/' })
+    await expect(actions.giveEmailCode({}, given)).rejects.toThrow(new Error('to /contact'))
+    expect(service.signInWithCode).toHaveBeenCalledWith({ email: EMAIL, code: '1234 5678', stay: true })
+    expect(steps.forgetAddress).toHaveBeenCalled()
+  })
+
+  it.each([
+    ['wrong', { faults: { code: 'That code is not right or too old.' } }],
+    ['paused', { faults: { code: 'Too many tries. Wait 15 minutes, then try again.' } }],
+    ['down', { problem: SAYS.down }],
+  ])('says "%s" in words and keeps the address and the choice', async (reason, said) => {
+    service.signInWithCode.mockResolvedValue(no(reason))
+    expect(await actions.giveEmailCode({}, form({ code: '1', stay: 'on' }))).toEqual({ stay: true, ...said })
+    expect(steps.forgetAddress).not.toHaveBeenCalled()
+  })
+
+  it('counts no try for an empty field, and begins again without an address', async () => {
+    expect(await actions.giveEmailCode({}, form({ code: ' ' }))).toEqual({
+      stay: false,
+      faults: { code: SAYS.emailCodeMissing },
+    })
+    steps.askedAddress.mockResolvedValue(null)
+    await expect(actions.giveEmailCode({}, form({ code: '1' }))).rejects.toThrow(new Error('to /login'))
+    await expect(actions.sendCodeAgain()).rejects.toThrow(new Error('to /login'))
+    expect(service.signInWithCode).not.toHaveBeenCalled()
+    expect(service.requestCode).not.toHaveBeenCalled()
+  })
+
+  it('is sent again to the same address, and the wait begins anew', async () => {
+    service.requestCode.mockResolvedValue({ ok: true })
+    expect(await actions.sendCodeAgain()).toEqual({ sent: true })
+    expect(service.requestCode).toHaveBeenCalledWith('sign_in', {
+      email: EMAIL,
+      next: '/contact',
+      checkedForRobots: false,
+    })
+    expect(steps.keepAddress).toHaveBeenCalledWith('sign_in', { email: EMAIL, next: '/contact', stay: false })
+    service.requestCode.mockResolvedValue(no('used_up'))
+    expect(await actions.sendCodeAgain()).toEqual({ problem: SAYS.usedUp })
+  })
+})
+
+describe('the link from an email', () => {
+  beforeEach(() => openedLink.mockResolvedValue({ kind: 'sign_in', next: '/contact', canSendAgain: true }))
+
+  it.each([
+    ['sign_in', 'customer', '/contact'],
+    ['sign_up', 'customer', '/contact'],
+    ['sign_in', 'admin_password', '/login/admin?next=%2Fcontact'],
+    ['reset', 'customer', '/reset-password?next=%2Fcontact'],
+  ])('of kind %s leads %s to %s', async (kind, stage, to) => {
+    openedLink.mockResolvedValue({ kind, next: '/contact', canSendAgain: true })
+    service.signInWithLink.mockResolvedValue(yes(stage))
+    await expect(actions.confirmLink({}, form({ stay: 'on', link: 'shown' }))).rejects.toThrow(
+      new Error(`to ${to}`),
+    )
+    expect(service.signInWithLink).toHaveBeenCalledWith({ stay: true, link: 'shown' })
+    // So that the next page says whose account it is.
+    expect(setCookie).toHaveBeenCalledWith(
+      'eg-by-link',
+      '1',
+      expect.objectContaining({ httpOnly: true, maxAge: 60 }),
+    )
+  })
+
+  it.each([
+    ['old_link', { old: true }],
+    ['other_link', { problem: SAYS.otherLink }],
+    ['paused', { problem: 'Too many tries. Wait 15 minutes, then try again.' }],
+    ['down', { problem: SAYS.down }],
+  ])('says what "%s" means', async (reason, said) => {
+    service.signInWithLink.mockResolvedValue(no(reason))
+    expect(await actions.confirmLink({}, form({}))).toEqual({ stay: false, ...said })
+  })
+
+  it('sends a new one and goes on to its code', async () => {
+    service.sendNewLink.mockResolvedValue({ ok: true, kind: 'sign_up', email: EMAIL, next: '/contact' })
+    await expect(actions.sendLinkAgain({}, form({ link: 'shown' }))).rejects.toThrow(
+      new Error('to /login/code'),
+    )
+    expect(service.sendNewLink).toHaveBeenCalledWith({ checkedForRobots: false, link: 'shown' })
+    expect(steps.keepAddress).toHaveBeenCalledWith('sign_in', { email: EMAIL, next: '/contact', stay: false })
+  })
+
+  it('or leads to the sign-in page when it does not know for whom, or to a new reset', async () => {
+    service.sendNewLink.mockResolvedValue(no('start_again'))
+    await expect(actions.sendLinkAgain({}, form({ link: 'shown' }))).rejects.toThrow(new Error('to /login'))
+    service.sendNewLink.mockResolvedValue(no('other_link'))
+    expect(await actions.sendLinkAgain({}, form({}))).toEqual({
+      problem: 'Another link was opened in this browser. Open the link from your email again.',
+    })
+    service.sendNewLink.mockResolvedValue(no('used_up'))
+    expect(await actions.sendLinkAgain({}, form({ link: 'shown' }))).toEqual({ problem: SAYS.usedUp })
+    service.sendNewLink.mockResolvedValue({ ok: true, kind: 'reset', email: EMAIL, next: '/customer' })
+    await expect(actions.sendLinkAgain({}, form({ link: 'shown' }))).rejects.toThrow(
+      new Error('to /reset-password'),
+    )
+    expect(steps.keepAddress).toHaveBeenCalledWith('reset', { email: EMAIL, next: '/customer', stay: false })
   })
 })
 

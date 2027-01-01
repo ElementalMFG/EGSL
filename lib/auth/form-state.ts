@@ -5,14 +5,20 @@
 export const SAYS = {
   wrongPassword: 'Email or password is not right.',
   pausedPassword: 'Too many tries. Wait 15 minutes, or sign in with an email.',
+  pausedVisitor: 'Too many tries from this connection. Sign in with an email, or try again in an hour.',
   pausedCode: 'Too many tries. Wait 15 minutes, then try again.',
   usedCode: 'This code was used already. Please wait for the next one.',
   wrongCode: 'That code is not right or too old.',
   down: 'Signing in does not work just now. Please try again in a few minutes.',
+  usedUp: 'We cannot send email just now. Please use another way to sign in.',
+  otherLink: 'Another link was opened in this browser. Open the link from your email again.',
+  oldLink: 'This link no longer works.',
+  noCookies: 'Your browser blocks cookies, which signing in needs.',
 
   emailMissing: 'Please enter an email address, like name@example.com.',
   passwordMissing: 'Please enter your password.',
   appCodeMissing: 'Please enter the six digits from your code app.',
+  emailCodeMissing: 'Please enter the eight digits from the email.',
   setupCodeMissing: 'Please enter the set-up code.',
   nameMissing: 'Please give the device a name.',
   nameLong: 'Please use a shorter name, with at most 40 characters.',
@@ -31,6 +37,10 @@ export const SAYS = {
   changeFailed: 'That did not work just now. Look at the list, then try again in a few minutes.',
 }
 
+/** The screen after asking for an email, the same for every address. */
+export const emailAsked = (address: string): string =>
+  `An email is on its way to ${address}. It has a code and a link, valid for one hour. If no new email comes, use the newest one you have.`
+
 export type FormState<Field extends string = string> = {
   /** A sentence for each field that is not right. */
   faults?: Partial<Record<Field, string>>
@@ -39,6 +49,9 @@ export type FormState<Field extends string = string> = {
 }
 
 export type SignInState = FormState<'email' | 'password'> & { email?: string; stay?: boolean }
+export type EmailCodeState = FormState<'code'> & { stay?: boolean }
+export type SendAgainState = FormState & { sent?: boolean }
+export type LinkState = FormState & { stay?: boolean; /** Used, damaged or too old. */ old?: boolean }
 export type PasswordState = FormState<'password'>
 export type CodeState = FormState<'code'>
 

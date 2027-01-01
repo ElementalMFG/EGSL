@@ -5,6 +5,8 @@ export const PAGES: readonly { path: string; reference: boolean }[] = [
   { path: '/contact', reference: false },
   // With nobody signed in. What an admin sees needs the real service: e2e/accounts/ checks it.
   { path: '/login', reference: false },
+  // Without a link it says that the link is old. /login/code needs somebody who asked for an email.
+  { path: '/auth/confirm', reference: false },
   { path: '/design', reference: true },
   { path: '/design/frame', reference: true },
   { path: '/design/frame/filled', reference: true },

@@ -1,6 +1,7 @@
 'use server'
 
 import { refresh } from 'next/cache'
+import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { readAccess, requireAdmin } from '@/lib/auth/access'
@@ -12,19 +13,34 @@ import {
   startApp,
   verifyAppCode,
 } from '@/lib/auth/admin-apps'
+import { askedAddress, forgetAddress, keepAddress } from '@/lib/auth/asked-address'
+import { BY_LINK_COOKIE, BY_LINK_SECONDS } from '@/lib/auth/by-link'
+import { openedLink } from '@/lib/auth/email-link'
 import {
   type AddAppState,
   type AdminState,
   type CodeState,
+  type EmailCodeState,
+  type FormState,
+  type LinkState,
   type NewApp,
   type PasswordState,
   type RemoveAppState,
   SAYS,
+  type SendAgainState,
   type SignInState,
 } from '@/lib/auth/form-state'
 import { normalEmail } from '@/lib/auth/normal-email'
 import { smallQrCode } from '@/lib/auth/qr-picture'
-import { signInWithPassword, signOut } from '@/lib/auth/service'
+import {
+  requestCode,
+  sendNewLink,
+  signInWithCode,
+  signInWithLink,
+  signInWithPassword,
+  signOut,
+} from '@/lib/auth/service'
+import { privateCookie } from '@/lib/auth/session-cookies'
 import { pageAfter, signInAddress } from '@/lib/auth/sign-in-pages'
 import type { Reason, SignedIn } from '@/lib/auth/types'
 import { clientEnv } from '@/lib/env/client'
@@ -80,19 +96,110 @@ const aboutCode = (reason: Reason) =>
 
 // Signing in ----------------------------------------------------------------------------------------
 
-const aboutPassword = (reason: 'wrong' | 'paused' | 'down') =>
-  reason === 'down'
-    ? { problem: SAYS.down }
-    : { faults: { password: reason === 'wrong' ? SAYS.wrongPassword : SAYS.pausedPassword } }
+/** Whether the visitor passed the check against robots. No form shows it yet, so the stricter limits count (T039). */
+const checkedForRobots = false
 
+/**
+ * Nothing tells a first visit from a browser that blocks cookies, until one was sent and did or did not come back. So
+ * after the step that sends the first ones, /auth/cookies looks and leads on.
+ */
+const sendsNoCookies = async () => (await cookies()).getAll().length === 0
+
+const BESIDE_PASSWORD = {
+  wrong: SAYS.wrongPassword,
+  paused: SAYS.pausedPassword,
+  paused_visitor: SAYS.pausedVisitor,
+}
+const aboutPassword = (reason: keyof typeof BESIDE_PASSWORD | 'down') =>
+  reason === 'down' ? { problem: SAYS.down } : { faults: { password: BESIDE_PASSWORD[reason] } }
+const aboutEmail = (reason: 'used_up' | 'down') => ({
+  problem: reason === 'down' ? SAYS.down : SAYS.usedUp,
+})
+
+/** The form of `/login`, with a button for each way in: the password, or an email with a code (`way=email`). */
 export async function signIn(_: SignInState, form: FormData): Promise<SignInState> {
   const fields = fieldsOf(form)
   const kept = { email: textOf(fields.email), stay: fields.stay !== undefined }
+  const isFirst = await sendsNoCookies()
+
+  if (fields.way === 'email') {
+    const given = z.object({ email }).safeParse(fields)
+    if (!given.success) return { ...kept, faults: faultsOf(given.error) }
+    const next = typeof fields.next === 'string' ? fields.next : null
+    const asked = await requestCode('sign_in', { ...given.data, next, checkedForRobots })
+    if (!asked.ok) return { ...kept, ...aboutEmail(asked.reason) }
+    await keepAddress('sign_in', { ...given.data, next, stay: kept.stay })
+    redirect(isFirst ? '/auth/cookies?step=code' : '/login/code')
+  }
+
   const given = z.object({ email, password }).safeParse(fields)
   if (!given.success) return { ...kept, faults: faultsOf(given.error) }
-  // The form does not show the check against robots yet, so the stricter limit counts.
-  const result = await signInWithPassword({ ...given.data, stay: kept.stay, checkedForRobots: false })
-  return result.ok ? goOn(result.access, fields.next) : { ...kept, ...aboutPassword(result.reason) }
+  const result = await signInWithPassword({ ...given.data, stay: kept.stay, checkedForRobots })
+  if (!result.ok) return { ...kept, ...aboutPassword(result.reason) }
+  if (isFirst) {
+    redirect(`/auth/cookies?${new URLSearchParams({ next: textOf(fields.next) })}`)
+  }
+  return goOn(result.access, fields.next)
+}
+
+/** The code from the email, for the address that this browser asked with. */
+export async function giveEmailCode(_: EmailCodeState, form: FormData): Promise<EmailCodeState> {
+  const fields = fieldsOf(form)
+  const stay = fields.stay !== undefined
+  const asked = await askedAddress('sign_in')
+  if (!asked) redirect('/login')
+  const given = z.object({ code: typed(SAYS.emailCodeMissing) }).safeParse(fields)
+  if (!given.success) return { stay, faults: faultsOf(given.error) }
+  const result = await signInWithCode({ email: asked.email, code: given.data.code, stay })
+  if (result.ok) {
+    await forgetAddress()
+    return goOn(result.access, asked.next)
+  }
+  const code = aboutCode(result.reason)
+  return { stay, ...(code ? { faults: { code } } : { problem: SAYS.down }) }
+}
+
+export async function sendCodeAgain(): Promise<SendAgainState> {
+  const asked = await askedAddress('sign_in')
+  if (!asked) redirect('/login')
+  const { email: address, next, stay } = asked
+  const result = await requestCode('sign_in', { email: address, next, checkedForRobots })
+  if (!result.ok) return aboutEmail(result.reason)
+  await keepAddress('sign_in', { email: address, next, stay })
+  return { sent: true }
+}
+
+/** The press on the page of the link, which uses it up. */
+export async function confirmLink(_: LinkState, form: FormData): Promise<LinkState> {
+  const fields = fieldsOf(form)
+  const stay = fields.stay !== undefined
+  // Before the press: a link that worked is gone afterwards.
+  const opened = await openedLink()
+  const result = await signInWithLink({ stay, link: textOf(fields.link) })
+  if (result.ok) {
+    ;(await cookies()).set(BY_LINK_COOKIE, '1', privateCookie(BY_LINK_SECONDS))
+    if (opened?.kind === 'reset') redirect(signInAddress('/reset-password', opened.next, SITE))
+    return goOn(result.access, opened?.next)
+  }
+  if (result.reason === 'old_link') return { stay, old: true }
+  if (result.reason === 'other_link') return { stay, problem: SAYS.otherLink }
+  return { stay, problem: aboutCode(result.reason) ?? SAYS.down }
+}
+
+/** Another email like the one whose link is old. */
+export async function sendLinkAgain(_: FormState, form: FormData): Promise<FormState> {
+  const link = textOf(fieldsOf(form).link)
+  const result = await sendNewLink({ checkedForRobots, link })
+  if (!result.ok) {
+    if (result.reason === 'start_again') redirect('/login')
+    if (result.reason === 'other_link') return { problem: SAYS.otherLink }
+    return aboutEmail(result.reason)
+  }
+  const { kind, email: address, next } = result
+  const isReset = kind === 'reset'
+  // To finish a registration, its code is enough: nothing was typed yet that could be lost.
+  await keepAddress(isReset ? 'reset' : 'sign_in', { email: address, next, stay: false })
+  redirect(isReset ? '/reset-password' : '/login/code')
 }
 
 /** For an admin who is signed in without a password, or whose time is over. */
@@ -107,7 +214,7 @@ export async function giveAdminPassword(_: PasswordState, form: FormData): Promi
     email: person.email,
     ...given.data,
     stay: false,
-    checkedForRobots: false,
+    checkedForRobots,
   })
   return result.ok ? goOn(result.access, fields.next) : aboutPassword(result.reason)
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, type ReactNode } from 'react'
+import { useActionState, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { ActionForm, SubmitButton } from '@/components/auth/action-form'
 import { CheckField } from '@/components/auth/check-field'
@@ -11,7 +11,7 @@ import type { SignInState } from '@/lib/auth/form-state'
 
 const LINK = 'text-brand hover:text-foreground inline-flex min-h-11 items-center underline underline-offset-4'
 
-/** Email and password, the part of `/login` that admins and customers share. */
+/** The two ways in with an address: a password, or a code by email. One field for the address serves both. */
 export function PasswordForm({
   next,
   initial = {},
@@ -23,6 +23,7 @@ export function PasswordForm({
   help: ReactNode
 }) {
   const [state, action, pending] = useActionState(signIn, initial)
+  const [way, setWay] = useState<'password' | 'email'>('password')
   const query = next ? `?${new URLSearchParams({ next })}` : ''
 
   return (
@@ -46,8 +47,26 @@ export function PasswordForm({
             Forgot password?
           </Link>
         </div>
-        <SubmitButton pending={pending} busy="Signing in">
+        {/* First, so that the Enter key presses it. */}
+        <SubmitButton
+          pending={pending}
+          busy={way === 'password' ? 'Signing in' : undefined}
+          onClick={() => setWay('password')}
+        >
           Sign In
+        </SubmitButton>
+        <p className="text-muted-foreground before:bg-border after:bg-border -my-2 flex items-center gap-4 before:h-px before:flex-1 after:h-px after:flex-1">
+          or
+        </p>
+        <SubmitButton
+          name="way"
+          value="email"
+          variant="outline"
+          pending={pending}
+          busy={way === 'email' ? 'Sending' : undefined}
+          onClick={() => setWay('email')}
+        >
+          Email me a code
         </SubmitButton>
       </ActionForm>
       <p className="text-muted-foreground flex flex-wrap items-center justify-center gap-x-2">

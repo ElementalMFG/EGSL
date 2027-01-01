@@ -24,11 +24,22 @@ const PUBLIC: Record<string, string> = {
   'app/(site)/(auth)/login/page.tsx': 'the way in; who is signed in already goes straight on',
   'app/(site)/(auth)/login/admin/page.tsx':
     'shows an admin their own next step by readAccess() and leads everybody else on',
+  'app/(site)/(auth)/login/code/page.tsx':
+    'the way in, after an email: shows the address of the sealed cookie only',
+  'app/(site)/(auth)/auth/confirm/page.tsx':
+    'the way in, by a link: shows nothing about it and uses nothing up',
   'lib/auth/actions.ts signIn': 'the way in',
+  'lib/auth/actions.ts giveEmailCode': 'the way in: a code, for the address of the sealed cookie',
+  'lib/auth/actions.ts sendCodeAgain':
+    'the way in: an email to the address of the sealed cookie, within limits',
+  'lib/auth/actions.ts confirmLink': 'the way in: the press that uses the link of an email up',
+  'lib/auth/actions.ts sendLinkAgain': 'the way in: an email to the address sealed in a link, within limits',
   'lib/auth/actions.ts giveAdminPassword': 'a way in: checks a password, for the person of the session only',
   'lib/auth/actions.ts giveSetupCode': 'before an admin is in: admin-apps.ts checks the session and its step',
   'lib/auth/actions.ts giveAppCode': 'before an admin is in: admin-apps.ts checks the session and its step',
   'lib/auth/actions.ts addSetupApp': 'before an admin is in: admin-apps.ts checks the session and its step',
+  'app/auth/account/route.ts GET': 'tells by readAccess() who is asking, and nobody else',
+  'app/auth/cookies/route.ts GET': 'whether cookies come back; leads on by readAccess(), and tells nothing',
   'app/auth/sign-out/route.ts POST': 'signs this browser out, and nothing else',
   'app/api/jobs/tick/route.ts POST': 'the clock, which brings a secret (tests/jobs/tick.test.ts)',
   // Samples, only built with ENABLE_REFERENCE_PAGE.
