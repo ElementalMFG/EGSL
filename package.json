@@ -28,6 +28,7 @@
     "inventory:review": "node scripts/inventory/build-review.ts",
     "inventory:seed": "node scripts/inventory/build-seed.ts",
     "admin:grant": "node --env-file-if-exists=.env.local scripts/admin-grant.ts",
+    "admin:reset": "node --env-file-if-exists=.env.local scripts/admin-reset.ts",
     "jobs:tick": "node --env-file-if-exists=.env.local scripts/jobs-tick.ts"
   },
   "dependencies": {
