@@ -211,7 +211,7 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "claim_jobs":
-{ Args: { "p_limit": number }; Returns: {
+{ Args: { "p_id"?: number,"p_limit": number }; Returns: {
               "address_removed": boolean,
 "created_at": string,
 "done_at": string | null,
@@ -235,7 +235,7 @@ isOneToOne: false
 { Args: { "p_at"?: string,"p_key": string,"p_kind": string,"p_payload": Json }; Returns: number
                            },
 "finish_job":
-{ Args: { "p_error": string,"p_id": number }; Returns: string
+{ Args: { "p_error": string,"p_id": number,"p_try": number }; Returns: string
                            },
 "grant_admin":
 { Args: { "user_email": string }; Returns: string

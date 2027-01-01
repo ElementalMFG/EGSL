@@ -2,7 +2,7 @@
 -- now() stands still inside this transaction, so times are compared exactly and moved by hand.
 begin;
 \ir support/sign_in.psql
-select plan(90);
+select plan(106);
 
 -- Objects and rights -------------------------------------------------------------------------------
 
@@ -41,15 +41,15 @@ select results_eq(
             has_function_privilege('authenticated', f.name, 'execute'),
             has_function_privilege('service_role', f.name, 'execute')
        from unnest(array[
-              'public.business_timezone()', 'public.claim_jobs(int)',
-              'public.enqueue_job(text, text, jsonb, timestamptz)', 'public.finish_job(bigint, text)',
+              'public.business_timezone()', 'public.claim_jobs(int, bigint)',
+              'public.enqueue_job(text, text, jsonb, timestamptz)', 'public.finish_job(bigint, int, text)',
               'public.job_pause(int)', 'public.log_email(text, uuid, text, text)',
               'public.retry_job(bigint)']) with ordinality as f(name, position)
       order by f.position $$,
   $$ values ('public.business_timezone()', false, false, false),
-            ('public.claim_jobs(int)', false, false, true),
+            ('public.claim_jobs(int, bigint)', false, false, true),
             ('public.enqueue_job(text, text, jsonb, timestamptz)', false, false, true),
-            ('public.finish_job(bigint, text)', false, false, true),
+            ('public.finish_job(bigint, int, text)', false, false, true),
             ('public.job_pause(int)', false, false, false),
             ('public.log_email(text, uuid, text, text)', false, false, true),
             ('public.retry_job(bigint)', false, true, false) $$,
@@ -78,22 +78,24 @@ insert into auth.users (id, email) values
 insert into public.admin_users (user_id) values ('00000000-0000-4000-8000-00000000a001');
 
 -- Every test of the runner acts as our server and reads as the owner.
-create function pg_temp.claim(n int default 10) returns setof public.jobs language plpgsql as $$
+create function pg_temp.claim(n int default 10, job_id bigint default null) returns setof public.jobs language plpgsql as $$
 begin
   perform tests.as_server();
-  return query select * from public.claim_jobs(n);
+  return query select * from public.claim_jobs(n, job_id);
   reset role;
 end;
 $$;
-create function pg_temp.finish(job text, error text default null) returns text language plpgsql as $$
+-- Ends the try that is running, or the one that is named.
+create function pg_temp.finish(job text, error text default null, try_no int default null) returns text
+language plpgsql as $$
 declare
   job_id bigint;
   state text;
 begin
   reset role;
-  select id into job_id from public.jobs where key = job;
+  select id, coalesce(try_no, tries) into job_id, try_no from public.jobs where key = job;
   perform tests.as_server();
-  state := public.finish_job(job_id, error);
+  state := public.finish_job(job_id, try_no, error);
   reset role;
   return state;
 end;
@@ -146,6 +148,8 @@ select throws_ok($$ select public.enqueue_job('Not a kind', 'x', '{}') $$, '2351
   'a kind is one lower-case word');
 select throws_ok($$ select public.enqueue_job('reminder', '', '{}') $$, '23514', null,
   'an empty key is refused');
+select throws_ok($$ select public.enqueue_job('reminder', 'welcome:ann@example.test', '{}') $$, '23514', null,
+  'a key cannot hold an email address');
 reset role;
 
 -- Functions of later features run with their owner's rights, whoever calls them.
@@ -193,6 +197,28 @@ select results_eq($$ select key from pg_temp.claim(2) $$, $$ values ('third') $$
 select throws_ok(format('select * from pg_temp.claim(%s)', v.n), '22023', null,
   format('a limit of %s is refused', v.n))
   from (values ('0'), ('-1'), ('null')) as v(n);
+
+-- One job by its id, for work that somebody waits for.
+delete from public.jobs;
+select public.enqueue_job('reminder', 'backlog', '{}', now() - interval '1 hour');
+select public.enqueue_job('welcome', 'wanted', '{}');
+select public.enqueue_job('welcome', 'not-yet', '{}', now() + interval '1 second');
+select public.enqueue_job('welcome', 'given-up', '{}');
+update public.jobs set state = 'running', tries = 6, locked_until = now() where key = 'given-up';
+select results_eq($$ select key, tries from pg_temp.claim(1, pg_temp.id_of('wanted')) $$,
+  $$ values ('wanted', 1) $$, 'a job named by its id is taken before older ones');
+select is_empty($$ select * from pg_temp.claim(10, pg_temp.id_of('wanted')) $$,
+  'not while it is running');
+select is_empty($$ select * from pg_temp.claim(10, pg_temp.id_of('not-yet')) $$,
+  'not before it is due');
+select is_empty($$ select * from pg_temp.claim(10, -1) $$, 'an id that does not exist takes nothing');
+select results_eq(
+  $$ select key, state from public.jobs where key <> 'wanted' order by key $$,
+  $$ values ('backlog', 'waiting'), ('given-up', 'running'), ('not-yet', 'waiting') $$,
+  'and all other jobs are left alone');
+select is_empty($$ select * from pg_temp.claim(10, pg_temp.id_of('given-up')) $$,
+  'a job that lost its last try is not taken by its id either');
+select is((select state from public.jobs where key = 'given-up'), 'failed', 'it has failed');
 
 -- Pauses -------------------------------------------------------------------------------------------
 
@@ -268,6 +294,15 @@ select results_eq(
   'after its lock a stuck job is taken again, and the lost try counts'
 );
 
+-- The first runner was only slow, and reports while the second one works.
+create temp table second_try as select * from public.jobs;
+select is(pg_temp.finish('stuck', 'late error', 1), 'running', 'the error of an old try is not taken');
+select is(pg_temp.finish('stuck', null, 1), 'running', 'nor its success');
+select is(pg_temp.finish('stuck', null, 3), 'running', 'nor a try that has not been');
+select is(public.finish_job(pg_temp.id_of('stuck'), null, null), 'running', 'nor one without a number');
+select results_eq('select * from public.jobs', 'select * from second_try',
+  'the try that is running is untouched by all of them');
+
 create temp table lost (round int, taken int);
 do $$
 begin
@@ -283,6 +318,14 @@ select results_eq(
   $$ values ('failed', 6, null::timestamptz, true, '{}'::jsonb, true) $$,
   'then the job has failed, says why and has no address'
 );
+
+-- A new runner's own report still counts.
+select public.enqueue_job('welcome', 'taken-over', '{}');
+select count(*) from pg_temp.claim();
+update public.jobs set locked_until = now() where key = 'taken-over';
+select count(*) from pg_temp.claim();
+select pg_temp.finish('taken-over', 'late error', 1);
+select is(pg_temp.finish('taken-over', null, 2), 'done', 'the success of the new try counts');
 
 -- A lost last try must not use up the place of a job that can run.
 select public.enqueue_job('welcome', 'healthy', '{}');
@@ -358,10 +401,11 @@ select is(pg_temp.log('sent', 'id-1'), 1, 'the number includes the email just wr
 select is(pg_temp.log('failed'), 1, 'a failed one does not count');
 select is(pg_temp.log('sent', 'id-2'), 2, 'the next one does');
 select results_eq(
-  $$ select at, kind, user_id, result, provider_id from public.email_log order by id $$,
-  $$ values (now(), 'sign_in', '00000000-0000-4000-8000-00000000a002'::uuid, 'sent', 'id-1'),
-            (now(), 'sign_in', '00000000-0000-4000-8000-00000000a002', 'failed', null),
-            (now(), 'sign_in', '00000000-0000-4000-8000-00000000a002', 'sent', 'id-2') $$,
+  $$ select at between now() and clock_timestamp(), kind, user_id, result, provider_id
+       from public.email_log order by id $$,
+  $$ values (true, 'sign_in', '00000000-0000-4000-8000-00000000a002'::uuid, 'sent', 'id-1'),
+            (true, 'sign_in', '00000000-0000-4000-8000-00000000a002', 'failed', null),
+            (true, 'sign_in', '00000000-0000-4000-8000-00000000a002', 'sent', 'id-2') $$,
   'each attempt is a row'
 );
 select throws_ok($$ select pg_temp.log('open') $$, '23514', null, 'another result is refused');
@@ -387,6 +431,20 @@ select is(pg_temp.log('sent'), 2, 'a time zone that does not exist counts as UTC
 select pg_temp.set_timezone('5');
 select pg_temp.around_midnight('UTC');
 select is(pg_temp.log('sent'), 2, 'so does a value that is no text');
+
+-- Midnight passes between the start of the transaction and the email. The time zone is made so that its
+-- midnight is the next full second after now().
+create temp table midnight as select date_trunc('second', now()) + interval '1 second' as at;
+select pg_temp.set_timezone(to_jsonb('ABC' || to_char(at at time zone 'UTC', 'HH24:MI:SS'))) from midnight;
+delete from public.email_log;
+insert into public.email_log (kind, result, at)
+select 'sign_in', 'sent', at - interval '1 microsecond' from midnight;
+select pg_sleep_until(at) from midnight;
+select is(pg_temp.log('sent'), 1, 'a call that waited over midnight counts the new day');
+select is((select count(*) from public.email_log e, midnight m where e.at >= m.at), 1::bigint,
+  'and its row stands in the new day');
+select pg_temp.set_timezone(null);
+insert into public.email_log (kind, result) values ('sign_in', 'sent');
 
 -- Who reads and who writes -------------------------------------------------------------------------
 
@@ -430,6 +488,8 @@ reset role;
 select public.enqueue_job('reminder', 'many-' || n, '{}', now() + n * interval '1 minute')
   from generate_series(1, 5) as n;
 set local enable_seqscan = off;
+-- EXPLAIN does not look inside a function, so the first query is a copy of the one in claim_jobs(): when
+-- that one changes, change it here too.
 create function pg_temp.plan_of(query text) returns text language plpgsql as $$
 declare
   line text;
