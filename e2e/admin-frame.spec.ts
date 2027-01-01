@@ -405,8 +405,8 @@ test.describe('on paper', () => {
   }
 })
 
-test.describe('scenario 3: no admin page can be reached', () => {
-  test('the frame is only on the reference pages, and /admin is not found', async ({ page }) => {
+test.describe('scenario 3: no admin page can be reached without signing in', () => {
+  test('the frame is only on the reference pages, and /admin leads to signing in', async ({ page }) => {
     await visit(page, '/design')
     const link = contentOf(page).locator(`a[href="${SAMPLE}"]`)
     await expect(link).toBeVisible()
@@ -414,7 +414,9 @@ test.describe('scenario 3: no admin page can be reached', () => {
     await expect(page).toHaveURL(SAMPLE)
     await expect(titleOf(page)).toHaveText('Sample admin page')
     for (const path of ['/admin', '/admin/orders']) {
-      expect((await page.request.get(path)).status(), path).toBe(404)
+      const answer = await page.request.get(path, { maxRedirects: 0 })
+      expect(answer.status(), path).toBe(307)
+      expect(new URL(answer.headers().location!, page.url()).pathname, path).toBe('/login')
     }
   })
 })

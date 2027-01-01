@@ -30,9 +30,9 @@ export function CodeApps({
       {state.removed && !apps.some(({ id }) => id === asked) && (
         <Notice kind="success" title="The code app is removed." />
       )}
-      <ul aria-labelledby={titleId} className="divide-border border-border flex flex-col divide-y border-y">
+      <ul aria-labelledby={titleId} className="flex flex-col">
         {apps.map(({ id, name, added }) => (
-          <li key={id} className="flex flex-col gap-4 py-3">
+          <li key={id} className="border-border flex flex-col gap-4 border-b py-3 first:border-t">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <SmartphoneIcon aria-hidden="true" className="text-brand size-6 shrink-0" />
               <div className="min-w-0 flex-1 basis-32">
