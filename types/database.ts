@@ -390,6 +390,11 @@ isOneToOne: false
 "enqueue_job":
 { Args: { "p_at"?: string,"p_key": string,"p_kind": string,"p_payload": Json }; Returns: number
                            },
+"find_customers":
+{ Args: { "p_text": string }; Returns: {
+              "company": string,"email": string,"id": string,"name": string,"phone": string
+            }[]
+                           },
 "finish_job":
 { Args: { "p_error": string,"p_id": number,"p_try": number }; Returns: string
                            },
@@ -475,6 +480,9 @@ isOneToOne: false
                            },
 "sign_in_setting":
 { Args: { "p_key": string }; Returns: number
+                           },
+"sign_out_everywhere":
+{ Args: { "p_user": string }; Returns: undefined
                            },
 "start_admin_setup":
 { Args: { "p_user": string }; Returns: string

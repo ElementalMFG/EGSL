@@ -17,6 +17,7 @@ insert into allowed_functions values
   ('authenticated', 'retry_job(bigint)'),
   ('authenticated', 'revoke_admin(uuid, uuid)'),
   ('authenticated', 'session_is_live()'),
+  ('authenticated', 'find_customers(text)'),
   ('authenticated', 'touch_admin_session()'),
   ('service_role', 'accept_setup_code(uuid, uuid, text)'),
   ('service_role', 'add_admin_app(uuid, uuid, uuid, text)'),
@@ -37,6 +38,7 @@ insert into allowed_functions values
   ('service_role', 'revoke_admin(uuid, uuid)'),
   ('service_role', 'sign_in_gate(text, bytea, uuid, inet, bytea, boolean)'),
   ('service_role', 'sign_in_result(bigint, text, uuid, text, bytea)'),
+  ('service_role', 'sign_out_everywhere(uuid)'),
   ('service_role', 'use_app_code(uuid, bytea)');
 
 -- Privileges reached through PUBLIC count too. Functions that belong to an extension are ignored.
