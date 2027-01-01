@@ -206,6 +206,8 @@ for (const scripts of [true, false]) {
       const other = await newVisitor({ javaScriptEnabled: scripts })
       await other.goto('/login')
       await askForEmail(other, email)
+      // The page with the code must be there first, or its loading ends the opening of the link.
+      await expectSent(other, email)
       await expect.poll(() => mailCount(email, 'sign_in')).toBe(2)
       await other.goto(linkIn(await lastMail(email, 'sign_in')))
       await expect(stay(other)).not.toBeChecked()
