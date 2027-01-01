@@ -12,6 +12,7 @@ import {
   SAMPLES,
 } from './support/header'
 import { expectNoSidewaysScroll, expectOneRow } from './support/layout'
+import { coloursAt } from './support/pixels'
 import { settled, visit } from './support/visit'
 
 // The public frame and the contact page: User Story 1 (T014, T045). The home page itself is in home.spec.ts.
@@ -425,6 +426,48 @@ test.describe('scenario 2: the header while scrolling', () => {
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
     await expect.poll(() => solidity(headerOf(page))).toBe(0)
   })
+
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`has its green line and blurs what is behind it after scrolling, and not at the top: ${reducedMotion}`, async ({
+      page,
+      browserName,
+    }) => {
+      await page.emulateMedia({ reducedMotion })
+      await visit(page, '/design/frame', WIDE)
+      await makeLong(page)
+      // Sharp stripes behind an empty part of the header.
+      await page.evaluate(() => {
+        const stripes = document.createElement('div')
+        stripes.style.cssText = `position: absolute; left: 0; top: 0; width: 60px; height: 3000px;
+          background: repeating-linear-gradient(90deg, #fff 0 4px, #000 4px 8px)`
+        document.querySelector('main')!.append(stripes)
+      })
+      const { height } = (await headerOf(page).boundingBox())!
+      const look = async () => {
+        const picture = await page.screenshot({ scale: 'css', clip: { x: 0, y: 0, width: 60, height } })
+        const row = (y: number) => Array.from({ length: 16 }, (_, x): [number, number] => [x + 22, y])
+        const behind = (await coloursAt(page, picture, row(height / 2))).map(([, green]) => green)
+        const line = await coloursAt(page, picture, row(height - 1))
+        return {
+          stripes: Math.max(...behind) - Math.min(...behind),
+          brightest: Math.max(...behind),
+          green: Math.min(...line.map(([red, green]) => green - red)),
+        }
+      }
+      await expect.poll(async () => (await look()).stripes, 'of 255, at the top').toBeGreaterThan(200)
+      expect((await look()).green, 'the line at the top').toBeLessThan(5)
+
+      await page.evaluate(() => window.scrollTo({ top: 800, behavior: 'instant' }))
+      await expect.poll(() => solidity(headerOf(page))).toBeGreaterThanOrEqual(0.8)
+      const down = await look()
+      expect.soft(down.brightest, 'the surface is dark').toBeLessThan(70)
+      // Playwright's Firefox and WebKit paint no backdrop-filter at all.
+      if (browserName === 'chromium') {
+        expect.soft(down.stripes, 'the stripes are blurred').toBeLessThan(15)
+      }
+      expect.soft(down.green, 'the line is green').toBeGreaterThan(30)
+    })
+  }
 })
 
 test.describe('scenario 3: the header and menu on a phone', () => {

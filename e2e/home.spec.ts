@@ -995,6 +995,149 @@ test.describe('the headings and cards of the home page', () => {
   }
 })
 
+/** What a pointer may change on a tile of the hero, and what it must leave alone. */
+const tileState = (tile: Locator) =>
+  tile.evaluate((element) => {
+    const paper = new OffscreenCanvas(1, 1).getContext('2d')!
+    paper.fillStyle = getComputedStyle(element).borderTopColor
+    paper.fillRect(0, 0, 1, 1)
+    const [r = 0, g = 0, b = 0, alpha = 0] = paper.getImageData(0, 0, 1, 1).data
+    const pieces: { left: number; top: number; width: number }[] = []
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    while (texts.nextNode()) {
+      const range = document.createRange()
+      range.selectNodeContents(texts.currentNode)
+      const { left, top, width } = range.getBoundingClientRect()
+      pieces.push({ left: left + window.scrollX, top: top + window.scrollY, width })
+    }
+    const { scrollWidth, scrollHeight } = document.documentElement
+    const places = [...element.closest('section')!.querySelectorAll('li, a, h1')].map((one) => {
+      const { left, top, width, height } = one.getBoundingClientRect()
+      return [left + window.scrollX, top + window.scrollY, width, height].map(Math.round).join()
+    })
+    return {
+      edge: [r, g, b] as const,
+      strength: alpha / 255,
+      first: pieces[0]!,
+      last: pieces.at(-1)!,
+      around: [...places, `page ${scrollWidth} x ${scrollHeight}`],
+    }
+  })
+
+// As in the old site. These tiles lead nowhere, so they do not grow or glow as links do.
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  const still = reducedMotion === 'reduce'
+  test.describe(`pointed at${still ? ' under reduced motion' : ''}`, () => {
+    test.beforeEach(async ({ page, isMobile }) => {
+      test.skip(isMobile, 'a phone has no hover')
+      await page.emulateMedia({ reducedMotion })
+      await visit(page, '/', DESKTOP)
+    })
+
+    for (const { what, from, grows } of [
+      { what: 'fact', from: 0, grows: false },
+      { what: 'number', from: 4, grows: !still },
+    ]) {
+      test(`the edge of a ${what} tile brightens to 60%${what === 'number' ? `, and its number ${grows ? 'grows by 5%' : 'stays as it is'}` : ''}`, async ({
+        page,
+      }) => {
+        const tiles = heroOf(page).getByRole('listitem')
+        await expect(tiles).toHaveCount(8)
+        for (let i = from; i < from + 4; i++) {
+          const tile = tiles.nth(i)
+          const name = (await tile.textContent())!
+          await tile.scrollIntoViewIfNeeded()
+          await page.mouse.move(0, 0)
+          await settled(page)
+          const before = await tileState(tile)
+          expect(before.strength, `the edge of "${name}" at rest`).toBeCloseTo(0.3, 1)
+          await tile.hover()
+          await settled(page)
+          const after = await tileState(tile)
+          for (const [channel, value] of token('neon-green').entries()) {
+            expect
+              .soft(Math.abs(after.edge[channel]! - value), `the edge of "${name}" is green`)
+              .toBeLessThan(4)
+          }
+          expect.soft(after.strength, `the edge of "${name}"`).toBeCloseTo(0.6, 2)
+          expect
+            .soft(after.first.width / before.first.width, `the size of the first words of "${name}"`)
+            .toBeCloseTo(grows ? 1.05 : 1, 2)
+          if (what === 'number')
+            expect.soft(after.last, `the words below it in "${name}"`).toEqual(before.last)
+          expect.soft(after.around, `what stands around "${name}"`).toEqual(before.around)
+        }
+      })
+    }
+
+    test('the title of a service turns purple', async ({ page }) => {
+      for (const name of SERVICES) {
+        const title = service(page, name)
+        const card = await surface(title)
+        await card.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+        await page.mouse.move(0, 0)
+        await settled(page)
+        await expect(title).toHaveCSS('color', `rgb(${token('foreground').join(', ')})`)
+        // Anywhere on the card, not only on the title.
+        const box = (await card.boundingBox())!
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height - 12)
+        await settled(page)
+        await expect.soft(title).toHaveCSS('color', `rgb(${token('neon-purple-text').join(', ')})`)
+      }
+    })
+  })
+}
+
+// Next.js keeps the page that was left, hidden, and shows it again. Back returns to the lists, which Firefox
+// first reports below the screen; the logo opens the page from its top.
+for (const way of ['Back', 'the logo']) {
+  test(`lists that have been seen do not rise again after a return by ${way}`, async ({ page, isMobile }) => {
+    test.skip(isMobile, 'the size is set here')
+    await visit(page, '/', DESKTOP)
+    const lists = mainOf(page).locator('.reveal')
+    await expect(lists).toHaveCount(2)
+    for (const list of await lists.all()) await expect(list).toHaveAttribute('data-reveal', 'waiting')
+    for (const list of await lists.all()) {
+      await list.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      await expect(list).toHaveAttribute('data-reveal', 'shown')
+    }
+    await settled(page)
+    // In each picture from now on: what is see-through or out of its place, and what rises.
+    await page.evaluate(() => {
+      const found = new Set<string>()
+      const look = () => {
+        for (const item of document.querySelectorAll('.reveal > *')) {
+          if (item.getClientRects().length === 0) continue
+          const { opacity, transform } = getComputedStyle(item)
+          if (opacity !== '1') found.add('see-through')
+          if (transform !== 'none') found.add('out of its place')
+          const names = item
+            .getAnimations()
+            .map((one) => (one instanceof CSSAnimation ? one.animationName : ''))
+          if (names.includes('reveal')) found.add('rises')
+        }
+        document.body.dataset.again = [...found].join(', ')
+        requestAnimationFrame(look)
+      }
+      look()
+    })
+    await expect(page.locator('body')).toHaveAttribute('data-again', '')
+    // Not `click()`: it would first scroll the page, as if the link in the header were out of view.
+    const press = (name: string | RegExp) =>
+      page.getByRole('banner').getByRole('link', { name }).dispatchEvent('click')
+    await press('Contact us')
+    await expect(page).toHaveURL('/contact')
+    await expect(page.getByRole('heading', { level: 1, name: 'Contact us' })).toBeVisible()
+    if (way === 'Back') await page.goBack()
+    else await press(/home$/)
+    await expect(page).toHaveURL('/')
+    await expect(way === 'Back' ? service(page, 'Event Production') : titleOf(page)).toBeInViewport()
+    // Long enough for the browser to report again which lists are on screen.
+    for (let round = 0; round < 10; round++) await settled(page)
+    expect(await page.locator('body').getAttribute('data-again'), 'what the items of the lists did').toBe('')
+  })
+}
+
 test.describe("what is left of the framework's starter", () => {
   test('each page has its own title', async ({ page }) => {
     const name = await setting(page, 'business.name')

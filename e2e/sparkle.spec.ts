@@ -521,6 +521,29 @@ for (const { where, into, count } of [
   })
 }
 
+// The open menu hides the page from screen readers, but the page still shows through the veil.
+test('no dot is at the words behind the open phone menu', async ({ page }) => {
+  await probe(page)
+  await keepPictures(page)
+  await visit(page, PAGE, { width: 390, height: 844 })
+  await page.evaluate(() => {
+    const words = document.createElement('p')
+    words.id = 'planted'
+    words.textContent = 'words '.repeat(2000)
+    words.style.cssText = `position: absolute; inset: 0 0 auto; height: 90svh; overflow: hidden; margin: 0;
+      font-size: 24px; line-height: 40px`
+    document.querySelector('main section')!.append(words)
+  })
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible()
+  const brightest: number[] = []
+  for (let picture = 0; picture < 6; picture++) {
+    await expectDrawing(page)
+    brightest.push(await brightestAt(page, '#planted'))
+  }
+  expect(Math.max(...brightest), `the brightest pixel in each picture: ${brightest}`).toBeLessThan(16)
+})
+
 test('the copies behind the title take none of the places for words', async ({ page }) => {
   await probe(page)
   await page.addInitScript(() => {
@@ -918,6 +941,31 @@ test('a lost drawing context shows the still dots, and the sparkle comes back', 
   await context.evaluate((extension) => extension.restoreContext())
   await expectDrawing(page)
   await expectStillDots(page, false)
+})
+
+// A browser has room for about sixteen of them, and then takes the oldest one away.
+test('leaving while the drawing script still loads gives the drawing context back', async ({ page }) => {
+  const { promise: released, resolve: release } = Promise.withResolvers<void>()
+  let asked = false
+  await page.route('**/*.js*', async (route) => {
+    const response = await route.fetch()
+    if (/\bdraw(Arrays|Elements)/.test(await response.text())) {
+      asked = true
+      await released
+    }
+    await route.fulfill({ response })
+  })
+  await probe(page)
+  await visit(page, PAGE, { width: 1440, height: 900 })
+  await expect.poll(() => asked, 'the script is on its way').toBe(true)
+  expect(await page.evaluate(() => window.sparkle.gl!.isContextLost())).toBe(false)
+  await page.getByRole('banner').getByRole('link', { name: 'Contact us' }).click()
+  await expect(page).toHaveURL('/contact')
+  release()
+  await expect
+    .poll(() => page.evaluate(() => window.sparkle.gl!.isContextLost()), 'the context is given back')
+    .toBe(true)
+  expect(await pictures(page)).toBe(0)
 })
 
 test('a drawing context lost while paused comes back without starting to move', async ({ page }) => {
