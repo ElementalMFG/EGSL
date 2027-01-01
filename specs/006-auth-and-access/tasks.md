@@ -45,13 +45,13 @@
 **Goal**: 007 can build admin pages behind a door that holds.
 **Independent test**: `npm run test:accounts -- admin`.
 
-- [ ] T024 [P] [US1] Write failing flows in `e2e/accounts/admin.spec.ts` for US1 scenarios 1 to 7: also by direct calls to the service, for a customer, a stranger, an admin without the code, a removed admin and one past the time limit, on every address under `/admin` (SC-002, SC-009); and in `e2e/accounts/direct-calls.spec.ts` the trial of research R1, kept as a test (FR-029)
-- [ ] T025 [P] [US5] Write failing flows in `e2e/accounts/admin-recovery.spec.ts` for US5 scenarios 1, 2 and 4, and a Vitest test for scenario 3 in `tests/admin/admin-reset.test.ts`
-- [ ] T026 [US1] Build the password form, the code field and the password field in `components/auth/`, and `/login` with its password part, "Stay signed in", "Forgot password?" and "Create an account" in `app/(site)/(auth)/login/page.tsx` (FR-004, FR-005, FR-006)
-- [ ] T027 [US1] Build `/login/admin` with its one next step (set-up code, two apps with QR code and key as text, app code) in `app/(site)/(auth)/login/admin/page.tsx`
-- [ ] T028 [US1] Build `app/admin/layout.tsx`, `error.tsx`, `loading.tsx` and the start page `page.tsx` with the admin frame of 002; the menu shows the entry of a page opened directly (FR-022)
-- [ ] T029 [US5] Build the Team page in `app/admin/team/page.tsx`: admins, apps, add, remove, reset, pauses and new devices (FR-016, FR-019)
-- [ ] T030 [US5] Extend `scripts/admin-grant.ts` with the set-up code, write `scripts/admin-reset.ts` and `docs/runbooks/admin-lockout.md`
+- [x] T024 [P] [US1] Write failing flows in `e2e/accounts/admin.spec.ts` for US1 scenarios 1 to 7: also by direct calls to the service, for a customer, a stranger, an admin without the code, a removed admin and one past the time limit, on every address under `/admin` (SC-002, SC-009); and in `e2e/accounts/direct-calls.spec.ts` the trial of research R1, kept as a test (FR-029)
+- [x] T025 [P] [US5] Write failing flows in `e2e/accounts/admin-recovery.spec.ts` for US5 scenarios 1, 2 and 4, and a Vitest test for scenario 3 in `tests/admin/admin-reset.test.ts`
+- [x] T026 [US1] Build the password form, the code field and the password field in `components/auth/`, and `/login` with its password part, "Stay signed in", "Forgot password?" and "Create an account" in `app/(site)/(auth)/login/page.tsx` (FR-004, FR-005, FR-006)
+- [x] T027 [US1] Build `/login/admin` with its one next step (set-up code, two apps with QR code and key as text, app code) in `app/(site)/(auth)/login/admin/page.tsx`
+- [x] T028 [US1] Build `app/admin/layout.tsx`, `error.tsx`, `loading.tsx` and the start page `page.tsx` with the admin frame of 002; the menu shows the entry of a page opened directly (FR-022)
+- [x] T029 [US5] Build the Team page in `app/admin/team/page.tsx`: admins, apps, add, remove, reset, pauses and new devices (FR-016, FR-019)
+- [x] T030 [US5] Extend `scripts/admin-grant.ts` with the set-up code, write `scripts/admin-reset.ts` and `docs/runbooks/admin-lockout.md`
 
 ## Phase 4: User Story 2 - A customer signs in with an email (P1)
 
