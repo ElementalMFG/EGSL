@@ -80,12 +80,18 @@ From 002 (design system and shell). The full rules are in `specs/002-design-syst
   on hover. The four number tiles show `TODO(owner)` until the owner supplies the numbers.
 - **003:** make one shared part for a title with a breathing glow before inner pages use it, and give `SectionHeading`
   a size setting. A page where anything moves without end has exactly one `<PauseEffects />`.
+- **003:** found in the old site and not built yet: the grey line under each section title and the closing call
+  (`SectionHeading` has `description`), a lead line and trust points in `ContactBand`, and Privacy and Terms links in
+  the footer's bottom line. The wording needs the owner's yes.
 - **003, 004:** when a page itself calls `notFound()`, the "not found" page has no title, heading or header until its
   scripts run. Decide what a missing project or item shows.
 - **003, 004:** badges, buttons, tabs and toggles keep their text on one line, so a long name can make a phone page too
   wide. Decide how they show long names.
 - **004:** decide which category belongs to which equipment type (`lib/design/equipment-type.ts`). DJ and power
   equipment get the green style. Always show the name of the type, because types share colours.
+- **004:** choose one set of icons for the equipment types: `app/(site)/page.tsx` and
+  `components/blocks/equipment-type-badge.tsx` differ. Add the audio and lighting versions of the button
+  (`design-guide.md`).
 - **005:** add the inquiry form to `/contact`, and the address and opening hours once the owner supplies them.
 - **005, 006, 007:** `<AdminFrame nav>` stands once, in the layout of the admin area, and each page puts its content in
   `<AdminPage title actions?>`. No admin page exists before the sign-in of 006 protects it. The start page is the
@@ -95,8 +101,12 @@ From 002 (design system and shell). The full rules are in `specs/002-design-syst
 - **006:** a check in the admin layout alone protects nothing. Check who is calling in `proxy.ts`, in every page or where
   it reads its data, and in every action, and also in the layout. The admin area needs its own `error.tsx` and
   `loading.tsx`.
+- **006:** fill `accountSlot` in `app/(site)/layout.tsx` and in `app/not-found.tsx`. It is drawn twice, so it has no fixed
+  ids, and reading the session stands in its own `<Suspense>`. In a long admin menu, a page low in the list that is
+  opened directly must show its own entry.
 - **006, 011:** without scripts the phone menu does not open, so the footer needs a plain link to the account page and
   to the basket. The contract says what moves into the phone menu when the header row is full.
+- **014:** the old home page greets a signed-in customer ("Welcome Back!", "Go to Dashboard"). Decide what ours shows.
 - **007:** on phones `ResponsiveTable` may read the name of a column twice to a screen reader. Check this with a real
   screen reader before the shared admin table builds on it.
 - **011:** fill the header's `basketSlot`. `StepIndicator` holds up to eight steps on the narrowest phones (320 pixels).
@@ -104,6 +114,7 @@ From 002 (design system and shell). The full rules are in `specs/002-design-syst
   Decide on a waiting sign (`useLinkStatus` of Next.js).
 - **017:** structured data, sharing previews, page descriptions, the sitemap and the rules for search engines. 002 gives
   each page only its own title.
+- **017:** the business name in tab titles comes from `CONFIRMED_NAME`, not from the settings.
 - **018:** leave `ENABLE_REFERENCE_PAGE` unset in production, so that `/design` is "not found". Security headers are
   still to be set.
 - **018:** send faults to the error-monitoring service; 002 only shows the visitor a reference code. When a whole page
@@ -113,6 +124,8 @@ From 002 (design system and shell). The full rules are in `specs/002-design-syst
 - **018:** measure what the sparkle really costs, on a computer with a graphics chip and on a real phone: long pauses,
   pictures a second, battery, and the start of its drawing context. The speed test judges its script with painting
   switched off.
+- **018:** the sparkle looks at all text of the page for each picture (`components/effects/sparkles.ts`). Measure it again
+  when the home page has grown. Check whether `tw-animate-css` is still used.
 - **018:** the owner saves the phone number and email address as public settings in production. Until then the site
   shows `TODO(owner)`.
 
