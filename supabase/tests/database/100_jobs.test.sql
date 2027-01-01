@@ -417,25 +417,32 @@ select lives_ok(
   'so is one whose account is gone: the email went out, and the log must not fail');
 reset role;
 
-select pg_temp.around_midnight('UTC');
-select is(pg_temp.log('sent'), 2, 'without a time zone in the settings the day starts at midnight UTC');
-select pg_temp.set_timezone('"Pacific/Kiritimati"');
-select pg_temp.around_midnight('Pacific/Kiritimati');
-select is(pg_temp.log('sent'), 2, 'with one it starts at midnight there, east of UTC');
-select pg_temp.set_timezone('"Pacific/Honolulu"');
-select pg_temp.around_midnight('Pacific/Honolulu');
-select is(pg_temp.log('sent'), 2, 'and west of it');
-select pg_temp.set_timezone('"Nowhere/Town"');
-select pg_temp.around_midnight('UTC');
-select is(pg_temp.log('sent'), 2, 'a time zone that does not exist counts as UTC and does not fail');
-select pg_temp.set_timezone('5');
-select pg_temp.around_midnight('UTC');
-select is(pg_temp.log('sent'), 2, 'so does a value that is no text');
+-- The allowance goes by the UTC day, whatever the time zone of the business is.
+create function pg_temp.sent_since_midnight(zone jsonb) returns int language plpgsql as $$
+begin
+  perform pg_temp.set_timezone(zone);
+  perform pg_temp.around_midnight('UTC');
+  return pg_temp.log('sent');
+end;
+$$;
+select is(pg_temp.sent_since_midnight(z.zone), 2,
+    'the count begins at midnight UTC, with the time zone ' || coalesce(z.zone::text, 'missing'))
+  from (values (null::jsonb), ('"Pacific/Kiritimati"'), ('"Pacific/Honolulu"'), ('"Nowhere/Town"'), ('5')) as z(zone);
+select pg_temp.set_timezone(null);
 
--- Midnight passes between the start of the transaction and the email. The time zone is made so that its
--- midnight is the next full second after now().
+-- Midnight passes between the start of the transaction and the email. From here to the rollback, the day of the
+-- emails begins at the next full second after now().
 create temp table midnight as select date_trunc('second', now()) + interval '1 second' as at;
-select pg_temp.set_timezone(to_jsonb('ABC' || to_char(at at time zone 'UTC', 'HH24:MI:SS'))) from midnight;
+do $do$
+begin
+  execute format($sql$
+    create or replace function public.email_day(p_at timestamptz, out day date, out starts_at timestamptz)
+    language sql stable set search_path = '' as $$
+      select case when p_at >= %1$L then date '2001-01-02' else date '2001-01-01' end,
+             case when p_at >= %1$L then %1$L::timestamptz else %1$L::timestamptz - interval '1 day' end
+    $$ $sql$, (select at from midnight));
+end;
+$do$;
 delete from public.email_log;
 insert into public.email_log (kind, result, at)
 select 'sign_in', 'sent', at - interval '1 microsecond' from midnight;
@@ -443,7 +450,6 @@ select pg_sleep_until(at) from midnight;
 select is(pg_temp.log('sent'), 1, 'a call that waited over midnight counts the new day');
 select is((select count(*) from public.email_log e, midnight m where e.at >= m.at), 1::bigint,
   'and its row stands in the new day');
-select pg_temp.set_timezone(null);
 insert into public.email_log (kind, result) values ('sign_in', 'sent');
 
 -- Who reads and who writes -------------------------------------------------------------------------

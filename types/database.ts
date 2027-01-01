@@ -372,6 +372,9 @@ isOneToOne: false
 "clean_up_sign_in":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"email_day":
+{ Args: { "p_at": string }; Returns: Record<string, unknown>
+                           },
 "email_gate":
 { Args: { "p_address_hash": string,"p_ip": unknown,"p_kind": string,"p_strict": boolean }; Returns: string
                            },

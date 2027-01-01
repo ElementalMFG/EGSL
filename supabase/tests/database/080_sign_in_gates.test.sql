@@ -2,7 +2,7 @@
 -- the limits and pauses, the alerts and the clean-up. Tries at the same moment: tests/db (T013).
 begin;
 \ir support/sign_in.psql
-select plan(247);
+select plan(267);
 
 -- Objects and rights -------------------------------------------------------------------------------
 
@@ -35,7 +35,8 @@ select results_eq(
               'public.sign_in_is_paused(public.sign_in_events, timestamptz)',
               'public.tell_about_pause(public.sign_in_events, timestamptz)',
               'public.business_day(timestamptz)', 'public.emails_sent_today(timestamptz)',
-              'public.email_passes_gate(text)', 'public.email_requests_today()'
+              'public.email_passes_gate(text)', 'public.email_requests_today()',
+              'public.email_day(timestamptz)'
             ]) with ordinality as f(name, position)
       order by f.position $$,
   $$ values ('public.sign_in_gate(text, bytea, uuid, inet, bytea)', false, false, true, false),
@@ -49,7 +50,8 @@ select results_eq(
             ('public.business_day(timestamptz)', false, false, false, false),
             ('public.emails_sent_today(timestamptz)', false, false, false, false),
             ('public.email_passes_gate(text)', false, false, false, false),
-            ('public.email_requests_today()', false, false, true, false) $$,
+            ('public.email_requests_today()', false, false, true, false),
+            ('public.email_day(timestamptz)', false, false, false, false) $$,
   'the server calls the gates, the sign-in service only its hook, and nobody the parts');
 
 -- The send-email hook ------------------------------------------------------------------------------
@@ -611,10 +613,10 @@ select pg_temp.start_over();
 insert into public.email_log (kind, result) select 'welcome', 'sent' from generate_series(1, 81);
 insert into public.email_log (kind, result) select 'welcome', 'failed' from generate_series(1, 50);
 insert into public.email_log (kind, result, at)
-  select 'welcome', 'sent', (public.business_day(now())).starts_at - interval '1 second' from generate_series(1, 50);
+  select 'welcome', 'sent', date_trunc('day', now(), 'UTC') - interval '1 second' from generate_series(1, 50);
 insert into public.sign_in_events (kind, result, email_kind, address_hash, ip, at)
   select 'email_request', 'ok', 'sign_in', pg_temp.hash('yesterday'), '10.0.2.1',
-         (public.business_day(now())).starts_at - interval '1 second' from generate_series(1, 95);
+         date_trunc('day', now(), 'UTC') - interval '1 second' from generate_series(1, 95);
 select is(pg_temp.ask('ann', 1, n => 4), 'ok ok ok quiet', '81 emails sent and three let through');
 select tests.as_server();
 select is(public.email_requests_today(), 84,
@@ -699,13 +701,142 @@ select is(pg_temp.sent(), 80, 'the 80th');
 select results_eq(
   'select kind, key, payload from public.jobs order by key',
   $$ select 'email_allowance',
-            'email_allowance:' || to_char(now() at time zone public.business_timezone(), 'YYYY-MM-DD')
+            'email_allowance:' || pg_temp.today()
               || ':' || a.user_id,
             jsonb_build_object('user_id', a.user_id)
        from public.admin_users a order by 2 $$,
   'tells every admin, by a job for each');
 select count(pg_temp.sent());
 select is((select count(*) from public.jobs), (select count(*) from public.admin_users), 'and only once a day');
+
+-- The day of the email service ---------------------------------------------------------------------
+
+-- Its quota goes by the UTC day, wherever the business is. Limits for visitors go by the day of the business.
+
+-- At fixed moments, with a session in another zone as well: 23:59 and 00:00 UTC, then 23:59 and 00:00 in Denver.
+set local timezone = 'Pacific/Honolulu';
+select results_eq(
+  $$ select d.day, d.starts_at from unnest(array['2026-07-01 23:59:59.999999+00', '2026-07-02 00:00+00',
+       '2026-07-02 06:00+00']::timestamptz[]) with ordinality m(at, position), public.email_day(m.at) d
+      order by m.position $$,
+  $$ values ('2026-07-01'::date, '2026-07-01 00:00+00'::timestamptz), ('2026-07-02', '2026-07-02 00:00+00'),
+            ('2026-07-02', '2026-07-02 00:00+00') $$,
+  'the day of the emails is the UTC day');
+set local timezone = 'UTC';
+select pg_temp.setting('business.timezone', '"America/Denver"');
+delete from public.email_log;
+create function pg_temp.count_at(n int, moment timestamptz) returns int language plpgsql as $$
+begin
+  insert into public.email_log (kind, result, at) select 'welcome', 'sent', moment from generate_series(1, n);
+  return public.emails_sent_today(moment);
+end;
+$$;
+select is(pg_temp.count_at(1, '2026-07-01 23:59:59.999999+00'), 1, 'one email just before midnight UTC');
+select is(pg_temp.count_at(2, '2026-07-02 00:00+00'), 2, 'at midnight UTC the count begins at zero');
+select is(pg_temp.count_at(4, '2026-07-02 05:59:59.999999+00'), 6, 'it goes on until midnight in Denver');
+select is(pg_temp.count_at(8, '2026-07-02 06:00+00'), 14, 'and after it');
+
+-- The others read the clock. At every hour the two midnights below are hours apart, and the one of the business
+-- is more than an hour ago, so that the limits of an hour play no part.
+select pg_temp.setting('business.timezone', to_jsonb(
+  case when extract(hour from now() at time zone 'America/Denver') = 0 then 'America/New_York'
+       else 'America/Denver' end));
+create temp table midnights as
+  select date_trunc('day', now(), 'UTC') as utc, date_trunc('day', now(), public.business_timezone()) as local;
+create function pg_temp.emails(n int, moment timestamptz) returns void language sql as $$
+  insert into public.email_log (kind, result, at) select 'welcome', 'sent', moment from generate_series(1, n);
+$$;
+create function pg_temp.requests(n int, moment timestamptz, visitor int default 99) returns void language sql as $$
+  insert into public.sign_in_events (kind, result, email_kind, address_hash, ip, at)
+  select 'email_request', 'ok', 'sign_in', pg_temp.hash('earlier' || i), ('10.0.1.' || visitor)::inet, moment
+    from generate_series(1, n) i;
+$$;
+
+-- Numbers that show by their sum which ones were counted.
+select pg_temp.start_over();
+delete from public.email_log;
+select count(pg_temp.emails(1, utc - interval '1 microsecond')), count(pg_temp.emails(2, utc)),
+       count(pg_temp.emails(4, local - interval '1 microsecond')), count(pg_temp.emails(8, local)),
+       count(pg_temp.requests(16, utc - interval '1 microsecond')), count(pg_temp.requests(32, utc)),
+       count(pg_temp.requests(64, local - interval '1 microsecond')), count(pg_temp.requests(128, local))
+  from midnights;
+select is(public.email_requests_today(), (select 34 + case when local > utc then 204 else 0 end from midnights),
+  'the number for the check against robots goes by the UTC day');
+
+select pg_temp.start_over();
+delete from public.email_log;
+select pg_temp.requests(85, utc - interval '1 microsecond') from midnights;
+select is(pg_temp.ask('ann', 1), 'ok', 'what was used up before midnight UTC is free again');
+select pg_temp.start_over();
+select pg_temp.requests(85, utc) from midnights;
+select is(pg_temp.ask('ann', 1), 'used_up', 'and what was used since then is used up');
+
+select pg_temp.start_over();
+select pg_temp.requests(30, local - interval '1 microsecond', 9) from midnights;
+select is(pg_temp.ask('ann', 9), 'ok', 'the thirty a day of a visitor begin again at midnight of the business');
+select pg_temp.start_over();
+select pg_temp.requests(30, local, 9) from midnights;
+select is(pg_temp.ask('ann', 9), 'quiet', 'and not at midnight UTC');
+
+-- The alarm.
+select pg_temp.start_over();
+select pg_temp.emails(79, utc - interval '1 microsecond') from midnights;
+select is(pg_temp.sent(), 1, 'an email after midnight UTC is the first of the day');
+select is((select count(*) from public.jobs), 0::bigint, 'and no alarm');
+delete from public.email_log;
+select pg_temp.emails(79, utc) from midnights;
+select is(pg_temp.sent(), 80, 'the 80th since midnight UTC');
+select is((select count(*) from public.jobs), (select count(*) from public.admin_users), 'is one');
+-- In a zone that has another date than UTC at this hour.
+select pg_temp.setting('business.timezone', to_jsonb(
+  case when extract(hour from now() at time zone 'UTC') >= 10 then 'Pacific/Kiritimati'
+       else 'Pacific/Pago_Pago' end));
+select isnt((public.business_day(now())).day::text, pg_temp.today(), 'where it is another day');
+delete from public.jobs;
+select count(pg_temp.sent());
+select results_eq('select distinct split_part(key, '':'', 2) from public.jobs', 'select pg_temp.today()',
+  'the alarm has the UTC day in its key, so there is one for each day of the allowance');
+
+-- Notices about pauses: one a day for a person and three for a visitor by the day of the business, but ten in
+-- all by the UTC day, as ten emails of its allowance are kept for them.
+select pg_temp.setting('business.timezone', to_jsonb(
+  case when extract(hour from now() at time zone 'America/Denver') = 0 then 'America/New_York'
+       else 'America/Denver' end));
+create function pg_temp.notices(n int, moment timestamptz, visitor int default null) returns void
+language plpgsql as $$
+declare
+  event bigint;
+begin
+  for i in 1..n loop
+    insert into public.sign_in_events (kind, result, address_hash, ip, at)
+    values ('password', 'paused', pg_temp.hash('told' || i), ('10.0.0.' || coalesce(visitor, 100 + i))::inet, moment)
+    returning id into event;
+    insert into public.jobs (kind, key, payload, created_at)
+    values ('pause_notice', 'pause_notice:password:earlier' || i, jsonb_build_object('event_id', event), moment);
+  end loop;
+end;
+$$;
+-- Whether a pause of ann's password, caused by this visitor, is told to her.
+create function pg_temp.ann_is_told(visitor int) returns boolean language plpgsql as $$
+begin
+  perform pg_temp.tries(6, 'ann', visitor);
+  return exists (select 1 from public.jobs where payload ->> 'user_id' = pg_temp.person('ann')::text);
+end;
+$$;
+select pg_temp.start_over();
+select pg_temp.notices(10, utc - interval '1 microsecond') from midnights;
+select ok(pg_temp.ann_is_told(1), 'ten notices before midnight UTC leave room for the next');
+select pg_temp.start_over();
+select pg_temp.notices(10, utc) from midnights;
+select ok(not pg_temp.ann_is_told(1), 'ten since then do not');
+select pg_temp.start_over();
+select pg_temp.notices(3, local - interval '1 microsecond', 1) from midnights;
+select ok(pg_temp.ann_is_told(1), 'three by one visitor before midnight of the business leave room');
+select pg_temp.start_over();
+select pg_temp.notices(3, local, 1) from midnights;
+select ok(not pg_temp.ann_is_told(1), 'three since then do not');
+update public.business_settings set value = '"TODO(owner)"', status = 'todo_owner'
+ where key = 'business.timezone';
 
 -- Who reads what -----------------------------------------------------------------------------------
 
