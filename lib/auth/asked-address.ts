@@ -3,15 +3,14 @@ import { cookies } from 'next/headers'
 import { z } from 'zod'
 import type { CodeKind } from '@/lib/auth/email-link'
 import { seal, type SealPurpose, unseal } from '@/lib/auth/seal'
-import { privateCookie } from '@/lib/auth/session-cookies'
+import { ADDRESS_COOKIE, privateCookie } from '@/lib/auth/session-cookies'
 import { serverEnv } from '@/lib/env/server'
 
 // Between asking for an email and typing its code: whom the email went to. In a sealed cookie, because the page
 // address must not hold it (specs/006 contracts/pages.md).
 
-const COOKIE = 'eg-address'
-/** Much longer than a code is good for, so that the page can say that it is too old and still knows the address. */
-const SECONDS = 86_400
+/** As long as the code is good for. */
+const SECONDS = 3600
 const WAIT_MS = 60_000
 
 const PURPOSE: Record<CodeKind, SealPurpose> = {
@@ -32,17 +31,17 @@ export type Asked = z.infer<typeof askedSchema>
 export async function keepAddress(kind: CodeKind, asked: Omit<Asked, 'at'>): Promise<void> {
   const value: Asked = { ...asked, at: Date.now() }
   const sealed = seal(value, { purpose: PURPOSE[kind], ttlSeconds: SECONDS }, serverEnv.AUTH_HASH_KEY)
-  ;(await cookies()).set(COOKIE, sealed, privateCookie(SECONDS))
+  ;(await cookies()).set(ADDRESS_COOKIE, sealed, privateCookie(SECONDS))
 }
 
 /** Null when nobody asked in this browser, or for another step. */
 export async function askedAddress(kind: CodeKind): Promise<Asked | null> {
-  const sealed = (await cookies()).get(COOKIE)?.value ?? ''
+  const sealed = (await cookies()).get(ADDRESS_COOKIE)?.value ?? ''
   return unseal(sealed, { purpose: PURPOSE[kind], schema: askedSchema }, serverEnv.AUTH_HASH_KEY)
 }
 
 export async function forgetAddress(): Promise<void> {
-  ;(await cookies()).set(COOKIE, '', privateCookie(0))
+  ;(await cookies()).set(ADDRESS_COOKIE, '', privateCookie(0))
 }
 
 /** How many seconds are left until the page offers to send the email again. */

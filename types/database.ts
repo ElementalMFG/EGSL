@@ -392,7 +392,7 @@ isOneToOne: false
                            },
 "find_customers":
 { Args: { "p_text": string }; Returns: {
-              "company": string,"email": string,"id": string,"name": string,"phone": string
+              "email": string,"id": string,"name": string
             }[]
                            },
 "finish_job":

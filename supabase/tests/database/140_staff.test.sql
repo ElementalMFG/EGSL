@@ -1,7 +1,7 @@
 -- What staff do for a customer, and signing out everywhere (sign-in and accounts, 006, FR-021, US6 scenario 3).
 begin;
 \ir support/sign_in.psql
-select plan(20);
+select plan(21);
 
 create function pg_temp.person(n int) returns uuid language sql immutable as $$
   select ('00000000-0000-4000-8000-0000000014' || lpad(n::text, 2, '0'))::uuid $$;
@@ -28,6 +28,8 @@ $$;
 
 select is(pg_temp.found('find1-140@example.test'), '01', 'by the whole address');
 select is(pg_temp.found('  FIND1-14 '), '01', 'by a part of it, in any letter case, with spaces around');
+select is((select pg_get_function_result('public.find_customers(text)'::regprocedure)),
+  'TABLE(id uuid, email text, name text)', 'it gives no more than the page shows');
 select is(pg_temp.found('o''hara'), '01', 'by a part of the name, with a quote');
 select is(pg_temp.found('140%_*,"\X'), '02', 'every character stands for itself');
 select is(pg_temp.found('140%'), '02', 'a percent sign');

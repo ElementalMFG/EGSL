@@ -1,7 +1,7 @@
 import 'server-only'
 import { cookies } from 'next/headers'
 import { readAccess } from '@/lib/auth/access'
-import { BY_LINK_COOKIE } from '@/lib/auth/by-link'
+import { BY_LINK_COOKIE } from '@/lib/auth/session-cookies'
 
 /** What the header says about the person who is asking. */
 export type ShownAccount = {

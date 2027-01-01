@@ -199,6 +199,16 @@ describe('asking for an email', () => {
     expect(service.signInWithPassword).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['https://elsewhere.invalid/', null],
+    ['/login', null],
+    ['/customer', '/customer'],
+  ])('keeps next=%s as %s', async (next, kept) => {
+    service.requestCode.mockResolvedValue({ ok: true })
+    await expect(send({ email: EMAIL, next })).rejects.toThrow(new Error('to /login/code'))
+    expect(steps.keepAddress).toHaveBeenCalledWith('sign_in', { email: EMAIL, next: kept, stay: false })
+  })
+
   it('refuses a wrong address beside its field, and asks nobody', async () => {
     expect(await send({ email: 'not an address', password: '' })).toEqual({
       email: 'not an address',
@@ -281,6 +291,8 @@ describe('the link from an email', () => {
       new Error(`to ${to}`),
     )
     expect(service.signInWithLink).toHaveBeenCalledWith({ stay: true, link: 'shown' })
+    // The next person at this computer must not read it.
+    expect(steps.forgetAddress).toHaveBeenCalled()
     // So that the next page says whose account it is.
     expect(setCookie).toHaveBeenCalledWith(
       'eg-by-link',

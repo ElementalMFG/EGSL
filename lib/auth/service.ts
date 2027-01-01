@@ -18,7 +18,7 @@ import { normalEmail } from '@/lib/auth/normal-email'
 import type { PasswordFault } from '@/lib/auth/password'
 import { addressHash } from '@/lib/auth/seal'
 import { asServer, serviceAnswers } from '@/lib/auth/service-client'
-import { STAY_COOKIE } from '@/lib/auth/session-cookies'
+import { ADDRESS_COOKIE, STAY_COOKIE } from '@/lib/auth/session-cookies'
 import { returnPath } from '@/lib/auth/sign-in-pages'
 import type { Reason, Result, SignedIn } from '@/lib/auth/types'
 import {
@@ -333,6 +333,7 @@ export async function signOut(scope: 'this' | 'others' | 'all'): Promise<Result<
       await dropSession(visit)
       visit.forgetSession()
       visit.drop(STAY_COOKIE)
+      visit.drop(ADDRESS_COOKIE)
       visit.save()
       return { ok: true }
     })
@@ -441,14 +442,19 @@ export function confirmNewAddress(input: {
     const change = link && newAddressOf(link.token)
     if (!change || (await customerAddress(visit, change.userId)) !== change.oldEmail) return no('old_link')
     const { userId, actorId, oldEmail, newEmail } = change
+    const staff = await answerOf(
+      'admin_users',
+      server.from('admin_users').select('user_id').eq('user_id', actorId).not('setup_done_at', 'is', null),
+    )
+    if (!staff?.length) return no('old_link')
 
     const setTo = (email: string) => server.auth.admin.updateUserById(userId, { email, email_confirm: true })
     const { error } = await setTo(newEmail)
     if (error) {
       logFault('setting an address', error)
-      // A taken address looks like any other fault. Only this question also finds an account that is not confirmed.
-      const { data } = await server.auth.admin.generateLink({ type: 'recovery', email: newEmail })
-      if (data.user && data.user.id !== userId) return no('taken')
+      // A taken address looks like any other fault.
+      const holder = await accountOf(visit, newEmail)
+      if (holder && holder !== userId) return no('taken')
       // Perhaps only the answer was lost: the next step refuses an address that is not set.
     }
     const finished = await server.rpc('change_customer_email', {

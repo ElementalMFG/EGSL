@@ -28,7 +28,6 @@ const CUSTOMER = '00000000-0000-4000-8000-0000000000c1'
 const OLD = 'old@example.test'
 const NEW = 'new@example.test'
 const SET = 'PUT auth/admin/users/:id'
-const LINK = 'POST auth/admin/generate_link'
 const FINISH = 'POST rpc/change_customer_email'
 
 let service: ReturnType<typeof fakeService>
@@ -201,18 +200,29 @@ describe('a new address', () => {
 
   it('is taken when another account got it meanwhile', async () => {
     await ask()
+    addresses[PERSON] = NEW
     // So the service answers, and not with email_exists (tried, 2027-01-01).
     service.on(SET, () => refusal(500, 'unexpected_failure'))
-    service.on(LINK, { ...user({ id: PERSON, email: NEW }), hashed_token: 'x' })
     expect(await press()).toEqual({ ok: false, reason: 'taken' })
     expect(wrote()).toEqual([SET])
+    // That would end an open link of the other account.
+    expect(service.whats()).not.toContain('POST auth/admin/generate_link')
   })
 
   it('is finished when only the answer of the service was lost', async () => {
     await ask()
-    service.on(SET, () => refusal(500, 'unexpected_failure'))
-    service.on(LINK, { ...user({ id: CUSTOMER, email: NEW }), hashed_token: 'x' })
+    service.on(SET, ({ body }) => {
+      addresses[CUSTOMER] = String(body.email)
+      return refusal(500, 'unexpected_failure')
+    })
     expect(await press()).toEqual({ ok: true, email: NEW })
+  })
+
+  it('is not set for staff who are no admin any more', async () => {
+    await ask()
+    admins = []
+    expect(await press()).toEqual({ ok: false, reason: 'old_link' })
+    expect(wrote()).toEqual([])
   })
 
   it('is taken back when the change cannot be finished, so that the link works again', async () => {

@@ -47,6 +47,14 @@ describe('the address between the steps', () => {
     expect(await askedAddress('reset')).toMatchObject({ email: EMAIL })
   })
 
+  it('lasts no longer than the code', async () => {
+    await keepAddress('sign_in', { email: EMAIL, next: null, stay: false })
+    expect([...store.values()][0]?.options.maxAge).toBe(3600)
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 3_600_000 })
+    expect(await askedAddress('sign_in')).toBeNull()
+    vi.useRealTimers()
+  })
+
   it('is gone when it was used, and nobody has one who never asked', async () => {
     expect(await askedAddress('sign_in')).toBeNull()
     await keepAddress('sign_in', { email: EMAIL, next: null, stay: false })

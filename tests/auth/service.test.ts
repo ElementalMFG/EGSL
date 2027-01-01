@@ -1065,6 +1065,8 @@ describe('signOut', () => {
   it('ends this session only, also when the service is down', async () => {
     const { signOut } = await load()
     expect(await signOut('this')).toEqual({ ok: true })
+    // Whom the last email went to is not for the next person at this computer.
+    expect(cookies.written.get('eg-address')?.options.maxAge).toBe(0)
     expect(service.calls.find(({ what }) => what === 'POST auth/logout')?.url.searchParams.get('scope')).toBe(
       'local',
     )

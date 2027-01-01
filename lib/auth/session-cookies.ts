@@ -14,6 +14,12 @@ export type CookieStore = {
 /** Says that the person chose "Stay signed in". Without it the session ends with the browser. */
 export const STAY_COOKIE = 'eg-stay'
 
+/** Set for a moment after a link signed somebody in: the next page then says whose account it is (research R14). */
+export const BY_LINK_COOKIE = 'eg-by-link'
+export const BY_LINK_SECONDS = 60
+/** Whom an email went to (asked-address.ts). Signing out drops it: others may use the computer too. */
+export const ADDRESS_COOKIE = 'eg-address'
+
 // The database ends a session much sooner (auth.customer_idle_days); this only has to be longer.
 const STAY_SECONDS = 180 * 86_400
 const TIME_LIMIT_MS = 5000

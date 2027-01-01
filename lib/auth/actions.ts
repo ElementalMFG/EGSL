@@ -14,7 +14,6 @@ import {
   verifyAppCode,
 } from '@/lib/auth/admin-apps'
 import { askedAddress, forgetAddress, keepAddress } from '@/lib/auth/asked-address'
-import { BY_LINK_COOKIE, BY_LINK_SECONDS } from '@/lib/auth/by-link'
 import { openedLink } from '@/lib/auth/email-link'
 import {
   type AddAppState,
@@ -40,8 +39,8 @@ import {
   signInWithPassword,
   signOut,
 } from '@/lib/auth/service'
-import { privateCookie } from '@/lib/auth/session-cookies'
-import { pageAfter, signInAddress } from '@/lib/auth/sign-in-pages'
+import { BY_LINK_COOKIE, BY_LINK_SECONDS, privateCookie } from '@/lib/auth/session-cookies'
+import { pageAfter, returnPath, signInAddress } from '@/lib/auth/sign-in-pages'
 import type { Reason, SignedIn } from '@/lib/auth/types'
 import { clientEnv } from '@/lib/env/client'
 import { createServerSupabase } from '@/lib/supabase/server'
@@ -78,6 +77,12 @@ const SITE = clientEnv.NEXT_PUBLIC_SITE_URL
 const TEAM = '/admin/team'
 const signInPage = (step: '/login' | '/login/admin', next: unknown) =>
   signInAddress(step, typeof next === 'string' ? next : null, SITE)
+/** The page to return to, before it is kept or sent. Null when there is none, or it is not for that. */
+function nextIn({ next }: Record<string, unknown>): string | null {
+  const path = returnPath(next, SITE)
+  // What is refused becomes the account page.
+  return path === '/customer' && next !== path ? null : path
+}
 const goOn = (access: SignedIn, next: unknown): never => redirect(pageAfter(access, next, SITE))
 
 /** When the session does not fit the form any more, its page knows the right step. */
@@ -125,7 +130,7 @@ export async function signIn(_: SignInState, form: FormData): Promise<SignInStat
   if (fields.way === 'email') {
     const given = z.object({ email }).safeParse(fields)
     if (!given.success) return { ...kept, faults: faultsOf(given.error) }
-    const next = typeof fields.next === 'string' ? fields.next : null
+    const next = nextIn(fields)
     const asked = await requestCode('sign_in', { ...given.data, next, checkedForRobots })
     if (!asked.ok) return { ...kept, ...aboutEmail(asked.reason) }
     await keepAddress('sign_in', { ...given.data, next, stay: kept.stay })
@@ -177,6 +182,7 @@ export async function confirmLink(_: LinkState, form: FormData): Promise<LinkSta
   const opened = await openedLink()
   const result = await signInWithLink({ stay, link: textOf(fields.link) })
   if (result.ok) {
+    await forgetAddress()
     ;(await cookies()).set(BY_LINK_COOKIE, '1', privateCookie(BY_LINK_SECONDS))
     if (opened?.kind === 'reset') redirect(signInAddress('/reset-password', opened.next, SITE))
     return goOn(result.access, opened?.next)
