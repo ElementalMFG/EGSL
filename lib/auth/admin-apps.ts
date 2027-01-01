@@ -2,7 +2,7 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { appCodeHash, seal, unseal } from '@/lib/auth/seal'
-import { privateCookie } from '@/lib/auth/session-cookies'
+import { privateCookie, STAY_COOKIE } from '@/lib/auth/session-cookies'
 import type { Result, SignedIn } from '@/lib/auth/types'
 import {
   accessOf,
@@ -10,6 +10,7 @@ import {
   attempt,
   bytes,
   digits,
+  dropSession,
   inSession,
   logFault,
   no,
@@ -90,6 +91,13 @@ const registers = async ({ server }: Visit, person: Person, factorId: string): P
     }),
   )) === true
 
+/** Notes the fresh code: it allows one change, within two minutes. */
+const allowsChange = async ({ server }: Visit, person: Person, factorId: string): Promise<boolean> =>
+  (await answerOf(
+    'record_fresh_code',
+    server.rpc('record_fresh_code', { p_session: person.sessionId, p_factor: factorId }),
+  )) === true
+
 /**
  * `sign_in`: the second step after the password. `change`: a fresh code for one change to an admin, which must
  * follow within two minutes. `used`: the code was right, but it works only once.
@@ -112,12 +120,7 @@ export function verifyAppCode(input: {
     if (!tried.ok) return tried
     // Only now that the try is closed: otherwise `down` could leave an open admin session behind.
     const { factorId } = tried.value
-    const done = signsIn
-      ? await registers(visit, person, factorId)
-      : (await answerOf(
-          'record_fresh_code',
-          visit.server.rpc('record_fresh_code', { p_session: person.sessionId, p_factor: factorId }),
-        )) === true
+    const done = await (signsIn ? registers : allowsChange)(visit, person, factorId)
     return done ? { ok: true, access: await signedInAccess(visit) } : no('password_first')
   })
 }
@@ -261,3 +264,54 @@ export function confirmApp(
     return { ok: true, access: await signedInAccess(visit) }
   })
 }
+
+/**
+ * Removes one of the person's own apps; `appCode` may be from any of them, also from this one. The database ends
+ * the sessions that lean on the app. `signedOut`: this one was among them, and the browser has forgotten it.
+ */
+export function removeApp(input: {
+  factorId: string
+  appCode: string
+}): Promise<
+  Result<
+    { signedOut: boolean },
+    'wrong' | 'used' | 'paused' | 'signed_out' | 'not_allowed' | 'password_first' | 'last_app' | 'down'
+  >
+> {
+  return inSession('removing a code app', async (visit, person) => {
+    const fault = outOfPlace(await accessOf(visit), ['admin'])
+    if (fault) return no(fault)
+    // Before the code, which works only once. The database checks both again.
+    const factorId = z.uuid().safeParse(input.factorId).data
+    const apps = await appsOf(visit, person)
+    if (!factorId || !apps.some(({ factor_id: own }) => own === factorId)) return no('not_allowed')
+    if (apps.length < 2) return no('last_app')
+
+    const tried = await tryAppCode(visit, person, input.appCode)
+    if (!tried.ok) return tried
+    if (!(await allowsChange(visit, person, tried.value.factorId))) return no('password_first')
+    const { error } = await visit.server.rpc('remove_admin_app', {
+      p_user: person.id,
+      p_session: person.sessionId,
+      p_factor: factorId,
+    })
+    if (error) {
+      const reason = REMOVAL_REFUSED.get(error.code)
+      return reason ? no(reason) : unanswered('remove_admin_app', error)
+    }
+
+    // It is removed, whatever happens now.
+    const access = await accessOf(visit).catch(() => null)
+    if (access !== 'none') return { ok: true, signedOut: false }
+    await dropSession(visit)
+    visit.forgetSession()
+    visit.drop(STAY_COOKIE)
+    return { ok: true, signedOut: true }
+  })
+}
+// Another window was faster, or the session ended meanwhile.
+const REMOVAL_REFUSED = new Map<string, 'not_allowed' | 'last_app' | 'password_first'>([
+  ['P0002', 'not_allowed'],
+  ['55000', 'last_app'],
+  ['42501', 'password_first'],
+])

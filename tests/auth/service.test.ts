@@ -999,6 +999,119 @@ describe('a session that has run out', () => {
   })
 })
 
+describe('removing an own app', () => {
+  const input = { factorId: PHONE, appCode: APP_CODE }
+  let gone: boolean
+  beforeEach(() => {
+    signedIn()
+    gone = false
+    service.on('POST rpc/my_access', () => Response.json(gone ? 'none' : 'admin'))
+    service.on('GET admin_apps', [{ factor_id: PHONE }, { factor_id: TABLET }])
+    service.on('POST auth/factors/:id/challenge', { id: 'challenge', type: 'totp', expires_at: 1 })
+    service.on('POST auth/factors/:id/verify', session({ aal: 'aal2' }))
+    service.on('POST rpc/use_app_code', true)
+    service.on('POST rpc/record_fresh_code', true)
+    service.on('POST rpc/remove_admin_app', () => new Response(null, { status: 204 }))
+  })
+
+  it('takes one fresh code for one change, and only then removes it', async () => {
+    const { removeApp } = await load()
+    expect(await removeApp(input)).toEqual({ ok: true, signedOut: false })
+    const order = service.whats().filter((what) => /gate|use_app|result|fresh|remove/.test(what))
+    expect(order).toEqual([
+      'POST rpc/sign_in_gate',
+      'POST rpc/use_app_code',
+      'POST rpc/sign_in_result',
+      'POST rpc/record_fresh_code',
+      'POST rpc/remove_admin_app',
+    ])
+    expect(service.bodies('POST rpc/remove_admin_app')).toEqual([
+      { p_user: PERSON, p_session: SESSION, p_factor: PHONE },
+    ])
+    expect(savedSession()).toBeDefined()
+  })
+
+  it('forgets the session in this browser when it ended with the app', async () => {
+    service.on('POST rpc/remove_admin_app', () => {
+      gone = true
+      return new Response(null, { status: 204 })
+    })
+    const { removeApp } = await load()
+    expect(await removeApp(input)).toEqual({ ok: true, signedOut: true })
+    expect(cookies.brought.has(SESSION_COOKIE)).toBe(false)
+  })
+
+  it('says that it is removed, also when nobody answers afterwards', async () => {
+    service.on('POST rpc/remove_admin_app', () => {
+      service.on('POST rpc/my_access', unreachable)
+      return new Response(null, { status: 204 })
+    })
+    const { removeApp } = await load()
+    expect(await removeApp(input)).toEqual({ ok: true, signedOut: false })
+  })
+
+  it.each([
+    [
+      'an app of somebody else or of nobody',
+      { factorId: '00000000-0000-4000-8000-0000000000e1' },
+      'not_allowed',
+    ],
+    ['what is no id', { factorId: "x' or true" }, 'not_allowed'],
+  ])('refuses %s before it looks at the code', async (_, fields, reason) => {
+    const { removeApp } = await load()
+    expect(await removeApp({ ...input, ...fields })).toEqual({ ok: false, reason })
+    expect(service.whats()).not.toContain('POST rpc/sign_in_gate')
+    expect(service.whats()).not.toContain('POST rpc/remove_admin_app')
+  })
+
+  it('keeps the last app, without using up a code', async () => {
+    service.on('GET admin_apps', [{ factor_id: PHONE }])
+    const { removeApp } = await load()
+    expect(await removeApp(input)).toEqual({ ok: false, reason: 'last_app' })
+    expect(service.whats()).not.toContain('POST rpc/sign_in_gate')
+  })
+
+  it.each([
+    ['customer', 'not_allowed'],
+    ['admin_apps', 'password_first'],
+    ['admin_code', 'password_first'],
+    ['none', 'signed_out'],
+  ])('is not for somebody who stands at %s', async (access, reason) => {
+    service.on('POST rpc/my_access', access)
+    const { removeApp } = await load()
+    expect(await removeApp(input)).toEqual({ ok: false, reason })
+    expect(service.whats()).not.toContain('POST rpc/remove_admin_app')
+  })
+
+  it.each([
+    [
+      'wrong',
+      () => service.on('POST auth/factors/:id/verify', () => refusal(422, 'mfa_verification_failed')),
+    ],
+    ['used', () => service.on('POST rpc/use_app_code', false)],
+    ['paused', () => service.on('POST rpc/sign_in_gate', [{ decision: 'paused', event_id: 41 }])],
+    ['down', () => service.on('POST rpc/sign_in_result', () => refusal(500, 'XX000'))],
+    ['password_first', () => service.on('POST rpc/record_fresh_code', false)],
+  ])('removes nothing when the code is %s', async (reason, prepare) => {
+    prepare()
+    const { removeApp } = await load()
+    expect(await removeApp(input)).toEqual({ ok: false, reason })
+    expect(service.whats()).not.toContain('POST rpc/remove_admin_app')
+  })
+
+  // Another window can have been faster.
+  it.each([
+    ['P0002', 'not_allowed'],
+    ['55000', 'last_app'],
+    ['42501', 'password_first'],
+    ['XX000', 'down'],
+  ])('turns the refusal %s of the database into %s', async (code, reason) => {
+    service.on('POST rpc/remove_admin_app', () => Response.json({ code, message: EMAIL }, { status: 400 }))
+    const { removeApp } = await load()
+    expect(await removeApp(input)).toEqual({ ok: false, reason })
+  })
+})
+
 describe('a service that hangs', () => {
   const down = { ok: false, reason: 'down' }
   const tries = (what: string) => service.whats().filter((name) => name === what).length

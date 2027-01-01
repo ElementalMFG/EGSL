@@ -31,6 +31,7 @@ export type Reason =
   | 'app_code_needed' // an admin's new password needs `appCode`
   | 'current_needed' // a new password needs `current`
   | 'code_needed' // a first password needs a code by email just before
+  | 'last_app' // an admin keeps at least one
   | 'short'
   | 'long'
   | 'common'
