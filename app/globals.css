@@ -438,6 +438,26 @@
   }
 }
 
+/*
+ * On <main>. A short page is stretched so that the footer ends at the foot of the window, and would jump with each
+ * part of the footer that arrives. So until its last line is here, main gets the height it will end with, from about
+ * the height of the footer: its blocks stand in 1, 2 or 4 columns. The finished page does not use this.
+ */
+@utility footer-stays {
+  body:not(:has(#footer-end)) > & {
+    --footer-height: calc(17.5rem * var(--footer-blocks) - 11.4rem);
+    flex: none;
+    min-height: calc(100svh - var(--header-height) - var(--footer-height));
+
+    @media (width >= 48rem) {
+      --footer-height: calc(17.25rem * round(up, var(--footer-blocks) / 2, 1) - 2.1rem);
+    }
+    @media (width >= 64rem) {
+      --footer-height: calc(18.5rem * round(up, var(--footer-blocks) / 4, 1) + 6.1rem);
+    }
+  }
+}
+
 /* The halo. Only its opacity changes: an animated filter would repaint the letters in every frame. */
 @utility title-breath {
   filter: drop-shadow(0 0 20px color-mix(in srgb, var(--neon-green) 70%, transparent));

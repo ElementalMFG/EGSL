@@ -140,7 +140,11 @@ export function SiteFooter({
         )}
       </div>
       <div className="border-t">
-        <p className="text-muted-foreground mx-auto max-w-[87.5rem] px-4 py-5 text-sm max-md:text-center md:px-8">
+        {/* With its last line the footer is complete: see footer-stays. */}
+        <p
+          id="footer-end"
+          className="text-muted-foreground mx-auto max-w-[87.5rem] px-4 py-5 text-sm max-md:text-center md:px-8"
+        >
           &copy; <Year /> {name}. All rights reserved.
         </p>
       </div>

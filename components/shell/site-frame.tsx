@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { SiteFooter } from '@/components/shell/site-footer'
 import { SiteHeader } from '@/components/shell/site-header'
 import { SkipLink } from '@/components/shell/skip-link'
@@ -20,12 +20,20 @@ export function SiteFrame({
   basketSlot?: ReactNode
   children: ReactNode
 }) {
+  // Every section of the menu is a block of the footer, beside the name, the single pages and the profiles.
+  const blocks = nav.filter((entry) => entry.children).length + 3
+
   return (
     <>
       <SkipLink />
       <div aria-hidden="true" className="haze pointer-events-none absolute inset-0 -z-10" />
       <SiteHeader nav={nav} settings={settings} accountSlot={accountSlot} basketSlot={basketSlot} />
-      <main id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
+      <main
+        id="main"
+        tabIndex={-1}
+        className="footer-stays flex flex-1 flex-col outline-none"
+        style={{ '--footer-blocks': blocks } as CSSProperties}
+      >
         {children}
       </main>
       <SiteFooter nav={nav} settings={settings} />
