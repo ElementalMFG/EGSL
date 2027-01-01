@@ -4,14 +4,14 @@ Broad evidence, with sources: `.specify/assessments/006-auth-and-access/research
 
 ## R1: The trial of FR-029: passed
 
-| Question                                                          | Result                                                                                        |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Direct calls with the public key, right passwords, real addresses | 24 of 24 refused with `captcha_failed`: password, sign-up, reset, code, link, resend (4 each) |
-| The same through our server with the secret key                   | password, link and reset work; no robot token needed                                          |
-| Direct guessing of an emailed code                                | the 31st try in 5 minutes from one address gets 429. Eight digits, one hour: no real chance   |
-| Direct guessing of an app code                                    | the same per address, but **no limit across many addresses**. Closed by R3                    |
-| Direct change of address by a signed-in person                    | accepted by the service, but it sends nothing (R2), and it stays unconfirmed                  |
-| Visitor addresses through `sb-forwarded-for` with the secret key  | visitor A is stopped at try 32, visitor B has a count of their own                            |
+| Question                                                          | Result                                                                                                                                                                                                                |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Direct calls with the public key, right passwords, real addresses | 24 of 24 refused with `captcha_failed`: password, sign-up, reset, code, link, resend (4 each)                                                                                                                         |
+| The same through our server with the secret key                   | password, link and reset work; no robot token needed                                                                                                                                                                  |
+| Direct guessing of an emailed code                                | the 31st try in 5 minutes from one address gets 429. Eight digits, one hour. Someone with about 2,800 addresses would have 1% an hour on one account; to be measured with IPv6 (T046) and told to the owner           |
+| Direct guessing of an app code                                    | the same per address, but **no limit across many addresses**. Closed by R3                                                                                                                                            |
+| Direct change of address by a signed-in person                    | accepted by the service, stays unconfirmed, and nothing is sent (R2). The answer `email_exists` tells a signed-in customer that an address has an account. The service offers no way to close this; told to the owner |
+| Visitor addresses through `sb-forwarded-for` with the secret key  | visitor A is stopped at try 32, visitor B has a count of their own                                                                                                                                                    |
 
 **Open until production exists:** the same trial on the hosted service, where forwarding and the robot check are switched on by hand. 018 repeats it. The Supabase command line cannot switch forwarding on locally, so locally only our own limits count per visitor.
 
@@ -21,41 +21,46 @@ Broad evidence, with sources: `.specify/assessments/006-auth-and-access/research
 - **Trial**: works for a new, a known and an unconfirmed address; 0 emails left the service; a link works once; a newer code ends the older one; five wrong tries do not end the code. For an account prepared with a stranger's password, the code signs in and the password no longer works.
 - **Rationale**: one look, one log, one daily count (FR-025, FR-028), no second set of templates, and direct calls can send nothing. A reset for an unknown address is an error of the service, which we swallow.
 - **Alternatives**: the service's own SMTP with HTML templates (two places for emails, no count); its send-email hook (an answer from our site for each email, and a hook secret).
+- **The hook `auth_sends_nothing` is switched on.** Without a mail service, the hosted Supabase would use its own built-in one for team members' addresses, and changing an address or asking for re-confirmation has no robot check. With the hook the service can send nothing at all.
+- **Before a code is sent** for an address whose account is not confirmed and has an identity other than email, that account is deleted and made again. A stranger can have prepared it with a provider that claims the address (US3.8); the identity would survive the code.
 - **Codes are never stored or logged.** An email with a code is sent at once and not repeated by the job runner; its log row says only kind, time and result. "Send again" is the retry.
 
 ## R3: An admin session counts only when our server has registered it
 
-- **Decision**: table `admin_sessions`. After password and app code were checked **by our server**, it writes the session's id. `is_admin()` is true only when: the token is `aal2`; the person is in `admin_users`; the row exists, is at most 12 hours old, was used in the last 2 hours and belongs to a session that still exists in `auth.sessions`.
+- **Decision**: table `admin_sessions`. After password and app code were checked **by our server**, it writes the session's id, with the app used. Registration checks the facts again in `auth` (data-model.md), so no caller can register an email-link session or an old one. `is_admin()` is true only when: the token is `aal2`; the person is in `admin_users`; the row exists, is at most 12 hours old, was used in the last 2 hours and belongs to a session that still exists in `auth.sessions`.
 - **Rationale**: one rule closes four holes: app codes guessed by direct calls, apps added by direct calls, late sign-out (a token lives an hour), and the time limits, all in the database (FR-002, SC-002, SC-009).
-- **Set-up**: `admin_apps` names the factors added through our page after the set-up code. The sign-in accepts only those.
+- **Three times, not one**: start of the session (12 hours), last use (2 hours), last fresh code (two minutes, used up by one change).
+- **App codes**: a per-person cap of 50 wrong codes an hour over all visitors, with the admin's marked browser exempt; the same code is accepted once.
+- **Passwords of admins**: the service refuses a new password without the app code once an app exists. So a reset asks an admin for the app code first, and the password is always set with the person's own token, never with the secret key (which would end every session and let a mailbox reader change it).
+- **Set-up** belongs to the session that gave the code. `admin_apps` names the factors added through our page after the set-up code. The sign-in accepts only those.
 - **Alternatives**: reading the method list (`amr`) of the token (cannot tell our page from a direct call); the service's hooks (Team plan).
 
 ## R4: One server module talks to the service
 
-- **Decision**: `lib/auth/service.ts` is the only file with the secret key for sign-in. Every form is a Server Action or a plain form post; the browser never calls the service. Session cookies are written by `@supabase/ssr`, `HttpOnly`, `SameSite=Lax`, `Secure` in production. Data is read with the person's own token under RLS.
+- **Decision**: `lib/auth/service.ts` is the only file with the secret key for sign-in. Every form is a Server Action or a plain form post; the browser never calls the service. Session cookies are written by `@supabase/ssr`, `HttpOnly`, `SameSite=Lax`, `Secure` in production. The library's own defaults (400 days, readable by scripts) are overridden in every `setAll`, also in `lib/supabase/server.ts` and `proxy.ts`. "Stay signed in" is a cookie of its own; without it, the session cookies get no end date, at each renewal too. Data is read with the person's own token under RLS.
 - `lib/supabase/client.ts` (browser client) is removed: nothing uses it, and `HttpOnly` cookies rule it out.
 - A lint rule lets only the files named in constitution VII import the secret key client.
 
 ## R5: Who is asking
 
-- **Decision**: `proxy.ts` renews the session, sets the no-store headers and guards `/customer` and `/admin`: signed out goes to `/login?next=…`; signed in without admin membership gets the "not found" page with status 404. Each page, action and route also calls `requireUser()` or `requireAdmin()` from `lib/auth/access.ts`, which use `getClaims()` and `my_access()`. RLS is the last guard.
+- **Decision**: `proxy.ts` renews the session, sets the no-store headers and guards `/customer` and `/admin`: signed out goes to `/login?next=…`; signed in without admin membership is rewritten to a path that does not exist, so the status is a real 404 (`notFound()` after streaming has begun answers 200); tested for page loads and in-app moves. It runs on every page that shows the header, because a Server Component cannot save a renewed token. Each page, action and route also calls `requireUser()` or `requireAdmin()` from `lib/auth/access.ts`, which use `getClaims()` and `my_access()`. RLS is the last guard.
 - `next` is accepted only when it is a path of this site: parsed with the `URL` class against our own origin, no `//`, no backslash, no control characters, same origin afterwards.
 - A test lists every `page.tsx`, `route.ts` and `"use server"` function and fails when one is neither on the public list nor calls a guard.
 
 ## R6: Limits, marks and the pause
 
-- **Decision**: one database function, `sign_in_gate()`, decides in a transaction with an advisory lock per address, so 20 tries at once count as 20. It reads `sign_in_events`. A browser mark is a random value in a cookie for 400 days; the database keeps only its hash with the person.
+- **Decision**: one database function, `sign_in_gate()`, decides in a transaction with an advisory lock per address, so 20 tries at once count as 20. The event is written as `open` before the check and counts as wrong until its result is known. It reads `sign_in_events`. A browser mark is a random value in a cookie for 400 days; the database keeps only its hash with the person.
 - Addresses without an account are kept as a keyed hash. The key is `AUTH_HASH_KEY` in the environment.
-- Visitor: the address that Vercel reports (`x-vercel-forwarded-for`, else `x-forwarded-for` only when `TRUST_PROXY_HEADER=1`, else the connection). IPv6 counts as its /64.
+- Visitor: `x-vercel-forwarded-for` only on Vercel (`VERCEL=1`), `x-forwarded-for` only when `TRUST_PROXY_HEADER=1`. Otherwise everybody shares one count: an action cannot see the connection. IPv6 counts as its /64.
 
 ## R7: The same answer and the same time
 
-- **Decision**: forms that send an email answer at once; the work runs in `after()`. Password answers wait until at least 600 ms have passed, whatever the result.
+- **Decision**: the limits and a health check of the service run first, so "used up" and "down" can be said honestly and do not depend on the address. Then the form answers, and only `generateLink` and the sending run in `after()`. When the limit per address is reached, `generateLink` is not called, because it would end the code the person already has. Password answers wait until at least 600 ms have passed, whatever the result.
 - The measured limit is SC-003, a test of 50 tries each.
 
 ## R8: Robots
 
-- **Decision**: two Turnstile keys. One protects the service; no page shows its public half. The other stands on our forms, and only when a visitor looks suspicious: three failed tries or three email requests in an hour. Without scripts there is no widget; then half of the limits count.
+- **Decision**: two Turnstile keys. One protects the service; no page shows its public half. The other stands on our forms, and only when a visitor looks suspicious: three failed tries or three email requests in an hour, and for everybody once 50 emails were sent that day. Without scripts there is no widget; then half of the limits count.
 - Without keys (development, tests) the widget is off and the stricter limits count. Cloudflare publishes test keys for both outcomes; the tests use them, with a stand-in for its answer.
 
 ## R9: Providers
@@ -86,3 +91,14 @@ Broad evidence, with sources: `.specify/assessments/006-auth-and-access/research
 ## R13: What the audit log keeps
 
 - **Decision**: a second trigger function, `audit_changes()`, writes only the names of changed columns. `customers` uses it. Set-up codes, browser marks, sessions and jobs are not audited.
+
+## R14: Leaving, and what stays behind
+
+- Signing out is a plain form post to a route, followed by a full page load. Next keeps recently visited pages hidden in the browser; a full load drops them. Password and code fields are emptied when a page is hidden.
+- The link in the new-device email is ours, not the service's: a sealed value (person, purpose, 7 days) that can only sign out. The new password then goes through the normal reset.
+- `/auth/confirm` moves the token from the address into a sealed cookie at once and redirects to the clean address, with `Referrer-Policy: no-referrer`. After signing in, the page says whose account it is, because a stranger can send a link to their own.
+- Text typed into a form when the session ends is kept in `sessionStorage` per form, without passwords and codes, and removed after sending. `lib/auth/keep-form.ts` holds it; later features use it.
+
+## R15: Review of this design
+
+Independent review on 2027-01-01, before the database was built: 4 holes and 23 gaps, all worked in above, and two limits that stay and are told to the owner (R1: `email_exists` for signed-in customers, guessing of emailed codes from thousands of addresses).

@@ -56,7 +56,7 @@
 
 **Files:** create `supabase/migrations/*_customers.sql`, `supabase/tests/database/070_customers.test.sql`; modify `types/database.ts`
 
-**Interfaces, produces:** `public.customers`; `public.audit_changes()` (trigger, arguments as `audit_row()`; `old_row` and `new_row` hold `{"changed": [names]}`).
+**Interfaces, produces:** `public.customers`; `public.session_is_live() returns boolean`; `public.audit_changes()` (trigger, arguments as `audit_row()`; `old_row` and `new_row` hold `{"changed": [names]}`).
 
 - [ ] Failing pgTAP test, migration, types, `npm run test:db`, commit.
 
@@ -69,10 +69,11 @@
 
 **Interfaces, produces** (service role only):
 
-- `sign_in_gate(p_kind text, p_address_hash bytea, p_user_id uuid, p_ip inet, p_mark_hash bytea) returns text`: `ok` or `paused`; an `ok` counts as a try until the result is known
-- `sign_in_result(p_kind text, p_result text, p_address_hash bytea, p_user_id uuid, p_ip inet, p_device text, p_mark_hash bytea) returns boolean`: true for a new device
+- `sign_in_gate(p_kind text, p_address_hash bytea, p_user_id uuid, p_ip inet, p_mark_hash bytea) returns table (decision text, event_id bigint)`: `ok` or `paused`; the event is written as `open` and counts as wrong until its result is known
+- `sign_in_result(p_event_id bigint, p_result text, p_user_id uuid, p_device text, p_mark_hash bytea) returns boolean`: true for a new device
 - `email_gate(p_kind text, p_address_hash bytea, p_ip inet, p_strict boolean) returns text`: `ok`, `quiet` (send nothing, same screen) or `used_up`
 - `clean_up_sign_in() returns void`
+- `auth_sends_nothing(event jsonb) returns jsonb`, executable by `supabase_auth_admin` only, and its `auth.hook.send_email` entry in `supabase/config.jsonc`
 
 - [ ] Failing pgTAP test, migration, types, `npm run test:db`, commit.
 
@@ -94,9 +95,9 @@
 
 **Files:** create `supabase/migrations/*_admin_sessions.sql`, `supabase/tests/database/090_admin_sessions.test.sql`, `tests/db/parallel.test.ts`; modify `supabase/tests/database/010_admin_and_roles.test.sql` and others that act as an admin, `package.json`, `types/database.ts`
 
-**Interfaces, consumes:** `enqueue_job()` (Task 4), `sign_in_gate()` (Task 3). **Produces:** `my_access() returns text`; `register_admin_session(p_user uuid, p_session uuid, p_factor uuid) returns boolean`; `touch_admin_session() returns boolean`; `grant_admin(user_email text) returns table (user_id uuid, setup_code text)`; `revoke_admin(p_user uuid)`, `reset_admin_apps(p_user uuid) returns text` (the new set-up code); `accept_setup_code(p_user uuid, p_code text) returns boolean`; `add_admin_app(p_user uuid, p_factor uuid, p_name text)`, `remove_admin_app(p_user uuid, p_factor uuid)`.
+**Interfaces, consumes:** `enqueue_job()` (Task 4), `sign_in_gate()` (Task 3). **Produces:** `my_access() returns text`; `register_admin_session(p_user uuid, p_session uuid, p_factor uuid) returns boolean`; `touch_admin_session() returns boolean`; `use_app_code(p_factor uuid, p_step bigint) returns boolean`; `record_fresh_code(p_session uuid, p_factor uuid) returns boolean`; `change_customer_email(p_user uuid, p_actor uuid) returns void`; `grant_admin(user_email text) returns table (user_id uuid, setup_code text)`; `revoke_admin(p_user uuid)`, `reset_admin_apps(p_user uuid) returns text` (the new set-up code); `accept_setup_code(p_user uuid, p_session uuid, p_code text) returns boolean`; `add_admin_app(p_user uuid, p_session uuid, p_factor uuid, p_name text)`, `remove_admin_app(p_user uuid, p_factor uuid)`.
 
-- [ ] Failing pgTAP tests: one per condition of research R3. A test helper `tests.as_admin()` makes a registered session, and the older tests use it.
+- [ ] Failing pgTAP tests: one per condition of research R3 and per fact that `register_admin_session()` checks (data-model.md). A test helper `tests.as_admin()` makes a registered session, and the older tests use it.
 - [ ] Migration. Set-up codes: 12 characters without look-alikes, from `gen_random_bytes`; only the hash is kept.
 - [ ] `tests/db/parallel.test.ts` with real connections (T013). All of `npm run test:db` passes. Commit.
 

@@ -6,13 +6,14 @@ All tables: RLS on, every right revoked first, `security definer` functions with
 
 ### `customers`
 
-| Field                      | Type                                 | Rule                                                   |
-| -------------------------- | ------------------------------------ | ------------------------------------------------------ |
-| `id`                       | uuid, key                            | → `auth.users`, deleted with it                        |
-| `email`                    | text, not null, unique in lower case | the confirmed address; follows `auth.users` by trigger |
-| `name`, `phone`, `company` | text                                 | 1 to 120, 5 to 40, 1 to 120 characters, or null        |
-| `news_consent_at`          | timestamptz                          | null means no                                          |
-| `created_at`, `updated_at` | timestamptz                          |                                                        |
+| Field                      | Type                                 | Rule                                                                                           |
+| -------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `id`                       | uuid, key                            | → `auth.users`, deleted with it                                                                |
+| `email`                    | text, not null, unique in lower case | the confirmed address; follows `auth.users` by trigger                                         |
+| `name`, `phone`, `company` | text                                 | 1 to 120, 5 to 40, 1 to 120 characters, or null                                                |
+| `news_consent_at`          | timestamptz                          | null means no                                                                                  |
+| `password_set_at`          | timestamptz                          | null: has no password of their own (the service sets a random one); written by our server only |
+| `created_at`, `updated_at` | timestamptz                          |                                                                                                |
 
 Made by a trigger when an address becomes confirmed, so never for an unconfirmed one. The person reads their row and may update `name`, `phone`, `company`, `news_consent_at`; admins read all. Audited with `audit_changes()`.
 
@@ -22,7 +23,7 @@ Made by a trigger when an address becomes confirmed, so never for an unconfirmed
 | -------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`, `at`     | bigint, timestamptz |                                                                                                                                          |
 | `kind`         | text                | `password`, `code`, `link`, `google`, `apple`, `azure`, `app_code`, `setup_code`, `email_request`, `password_set`, `sign_out_everywhere` |
-| `result`       | text                | `ok`, `wrong`, `paused`, `refused`                                                                                                       |
+| `result`       | text                | `open` (counts as wrong until the result is known), `ok`, `wrong`, `paused`, `refused`                                                   |
 | `user_id`      | uuid, null          | known person                                                                                                                             |
 | `address_hash` | bytea               | keyed hash, always set when an address was typed                                                                                         |
 | `ip`           | inet                | IPv6 as /64                                                                                                                              |
@@ -37,21 +38,22 @@ The person reads own rows with `ok`, `wrong` and `paused`; admins read all. Only
 
 ### `admin_users` (exists) and its helpers
 
-- `admin_setup`: `user_id` key, `code_hash`, `expires_at` (one hour), `tries` (0 to 5), `accepted_at`. Server only. No row means the set-up is done.
-- `admin_apps`: `factor_id` key, `user_id`, `name` (1 to 40), `added_at`. Admins read. Two rows are needed to finish the set-up.
-- `admin_sessions`: `session_id` key, `user_id`, `verified_at`, `last_used_at`. Server only.
+- `admin_users` gets `setup_done_at`, null by default: no value means no access, also for rows of 001 and rows added by hand. A `before delete` trigger keeps the last finished admin, because deleting the auth user would go past `revoke_admin()`.
+- `admin_setup`: `user_id` key, `code_hash`, `expires_at` (one hour), `tries` (0 to 5), `accepted_at`, `accepted_session_id`. Server only.
+- `admin_apps`: `factor_id` key, `user_id`, `name` (1 to 40), `added_at`, `last_step` (the time step of the last accepted code). Admins read. Two rows finish the set-up. Audited.
+- `admin_sessions`: `session_id` key, `user_id`, `factor_id`, `started_at` (never changed), `last_used_at`, `fresh_code_at` (null at sign-in). Server only.
 
 ### `jobs`
 
-| Field                                                | Type         | Rule                                                    |
-| ---------------------------------------------------- | ------------ | ------------------------------------------------------- |
-| `id`                                                 | bigint, key  |                                                         |
-| `kind`                                               | text         | known kinds only, checked in the code                   |
-| `key`                                                | text, unique | the same event never makes two jobs                     |
-| `payload`                                            | jsonb        | ids, never an address, code or text typed by a stranger |
-| `state`                                              | text         | `waiting`, `running`, `done`, `failed`                  |
-| `tries`, `next_try_at`, `locked_until`, `last_error` |              | error text without personal data                        |
-| `created_at`, `done_at`                              | timestamptz  | `done` rows are deleted after 90 days                   |
+| Field                                                | Type         | Rule                                                                                                                                                                            |
+| ---------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                                 | bigint, key  |                                                                                                                                                                                 |
+| `kind`                                               | text         | known kinds only, checked in the code                                                                                                                                           |
+| `key`                                                | text, unique | the same event never makes two jobs                                                                                                                                             |
+| `payload`                                            | jsonb        | ids; no code and no text typed by a stranger. One field, `address`, is allowed for an email to an address that is gone afterwards; it is cleared when the job is done or failed |
+| `state`                                              | text         | `waiting`, `running`, `done`, `failed`                                                                                                                                          |
+| `tries`, `next_try_at`, `locked_until`, `last_error` |              | error text without personal data                                                                                                                                                |
+| `created_at`, `done_at`                              | timestamptz  | `done` rows are deleted after 90 days                                                                                                                                           |
 
 Admins read; only functions write.
 
@@ -61,21 +63,28 @@ Admins read; only functions write.
 
 ## Functions
 
-| Function                                                                | For               | Does                                                                                                   |
-| ----------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------ |
-| `is_admin()` (changed)                                                  | all               | R3: `aal2`, member, set-up done, registered session, 12 hours, 2 hours, session still exists           |
-| `my_access()`                                                           | signed in         | `customer`, `admin_password`, `admin_setup_code`, `admin_apps`, `admin_code` or `admin`: the next step |
-| `sign_in_gate(...)`, `sign_in_result(...)`                              | server            | limits, pause, event, alerts as jobs                                                                   |
-| `email_gate(...)`                                                       | server            | three an hour per kind and address, 20 an hour per visitor, daily allowance                            |
-| `register_admin_session(...)`, `touch_admin_session()`                  | server; signed in | the second refuses an old session and writes at most once a minute                                     |
-| `grant_admin(email)` (changed)                                          | server, admins    | also returns a set-up code; only its hash stays                                                        |
-| `revoke_admin(user)`, `reset_admin_apps(user)`                          | admins, server    | locks the table first, so the last admin stays; ends sessions; writes the jobs for the emails          |
-| `accept_setup_code(...)`, `add_admin_app(...)`, `remove_admin_app(...)` | server            |                                                                                                        |
-| `claim_jobs(n)`, `finish_job(...)`, `enqueue_job(...)`                  | server            | R10                                                                                                    |
-| `clean_up_sign_in()`                                                    | server            | the time limits above, and unconfirmed accounts after 7 days                                           |
-| `launch_readiness()` (changed)                                          | admins            | also: fewer than one admin, an admin with fewer than two apps                                          |
+| Function                                                                       | For                 | Does                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `is_admin()` (changed)                                                         | all                 | R3: `aal2`, member, `setup_done_at`, registered session, 12 hours since `started_at`, 2 hours since `last_used_at`, session still in `auth.sessions`                                                                                  |
+| `my_access()`                                                                  | signed in           | `none`, `customer`, `admin_password`, `admin_setup_code`, `admin_apps`, `admin_code` or `admin`: the next step. `none` when the session is gone from `auth.sessions` or a customer's was not renewed for 30 days                      |
+| `session_is_live()`                                                            | RLS                 | the token's session still exists; part of the policies of `customers` and `sign_in_events`                                                                                                                                            |
+| `sign_in_gate(...)`                                                            | server              | returns decision and event id; writes the event as `open` in the same transaction                                                                                                                                                     |
+| `sign_in_result(event, ...)`                                                   | server              | closes exactly that event; alerts as jobs                                                                                                                                                                                             |
+| `email_gate(...)`                                                              | server              | three an hour per kind and address; per visitor 20 an hour and 30 a day; the daily allowance                                                                                                                                          |
+| `register_admin_session(...)`                                                  | server              | checks for itself: `auth.sessions` has this user, `aal2` and this factor; the factor is in `admin_apps`; set-up finished; `auth.mfa_amr_claims` has `password` less than 15 minutes old; the session was never registered before      |
+| `touch_admin_session()`                                                        | signed in           | refuses an old session; writes at most once a minute                                                                                                                                                                                  |
+| `use_app_code(factor, step)`                                                   | server              | refuses a time step that is not newer than `last_step`                                                                                                                                                                                |
+| `record_fresh_code(session, factor)`                                           | server              | sets `fresh_code_at`; the factor must belong to the same admin                                                                                                                                                                        |
+| `grant_admin(email)` (changed), `revoke_admin(user)`, `reset_admin_apps(user)` | admins, server      | need `fresh_code_at` less than two minutes old and clear it in the same transaction: one code, one change. Lock the table first; only admins with `setup_done_at` count for "the last one stays". End sessions; one job per recipient |
+| `accept_setup_code(user, session, code)`                                       | server              | binds the set-up to this session; deletes the person's other sessions and all factors                                                                                                                                                 |
+| `add_admin_app(...)`, `remove_admin_app(...)`                                  | server              | adding during set-up only from `accepted_session_id`; removing deletes the sessions opened with that app                                                                                                                              |
+| `change_customer_email(...)`                                                   | server              | after the new address is confirmed: removes linked identities, ends all sessions, job for the old address                                                                                                                             |
+| `claim_jobs(n)`, `finish_job(...)`, `enqueue_job(...)`                         | server              | R10                                                                                                                                                                                                                                   |
+| `clean_up_sign_in()`                                                           | server              | the time limits above, unconfirmed accounts after 7 days, customer sessions not renewed for 30 days                                                                                                                                   |
+| `auth_sends_nothing(event jsonb)`                                              | the sign-in service | the send-email hook: does nothing, so the service can never send an email itself (R2)                                                                                                                                                 |
+| `launch_readiness()` (changed)                                                 | admins              | also: fewer than one finished admin, an admin with fewer than two apps                                                                                                                                                                |
 
-Admin functions that change admins take a **fresh code**: the server verifies it and passes the session; the function checks that `verified_at` is less than two minutes old.
+Functions called with the secret key take `p_actor`, because `auth.uid()` is empty there; the audit log keeps it.
 
 ## Settings (stored in `business_settings`, not public)
 

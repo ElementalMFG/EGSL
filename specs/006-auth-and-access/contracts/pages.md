@@ -17,7 +17,7 @@ Frames and parts come from 002. Forms are HTML forms with a Server Action (`useA
 | `/admin/customers` | admin             | find by address; send reset; change address                                              |
 | `/api/jobs/tick`   | secret            | R10                                                                                      |
 
-Also: `/auth/signed-out-everywhere` is the page behind the new-device email: one press ends all sessions, then "Set a new password".
+Also: `/auth/signed-out-everywhere` is the page behind the new-device email: one press ends all sessions, then "Set a new password" (research R14).
 
 ## Rules for every form
 
