@@ -8,10 +8,10 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 [P] Write failing Vitest tests in `tests/env/env.test.ts` for every rule of contracts/env.md: length of the two secrets, `MAILPIT_URL` refused and `RESEND_API_KEY` with `EMAIL_FROM` required on an `https` site, known providers only, Apple's id with `apple`, both Turnstile keys or none, none of the secrets in the client schema
-- [ ] T002 Add the settings of contracts/env.md to `lib/env/schema.ts`, `.env.example` and `specs/001-data-foundation/contracts/env.md`, and placeholders where tests and previews build (`playwright.config.ts`, `scripts/setup-dev.sh`)
-- [ ] T003 Set `supabase/config.jsonc`: confirmations on, TOTP on, 12 characters, current password required, codes of eight digits for one hour, the site's address `http://localhost:3000`, the robot check on with Cloudflare's published always-fails test secret, one confirmation for a changed address, the Microsoft provider from the environment for the stand-in of research R12; prove in `tests/repo/auth-config.test.ts` that these values stand there
-- [ ] T004 Set up the account flows (research R12): `playwright.accounts.config.ts`, the script `test:accounts`, and in `e2e/accounts/support/` the helpers `mail.ts` (read the catcher), `people.ts` (make people, admins and sessions), `totp.ts` (RFC 6238, checked against its published values) and `provider.mjs` (the stand-in provider)
+- [X] T001 [P] Write failing Vitest tests in `tests/env/env.test.ts` for every rule of contracts/env.md: length of the two secrets, `MAILPIT_URL` refused and `RESEND_API_KEY` with `EMAIL_FROM` required on an `https` site, known providers only, Apple's id with `apple`, both Turnstile keys or none, none of the secrets in the client schema
+- [X] T002 Add the settings of contracts/env.md to `lib/env/schema.ts`, `.env.example` and `specs/001-data-foundation/contracts/env.md`, and placeholders where tests and previews build (`playwright.config.ts`, `scripts/setup-dev.sh`)
+- [X] T003 Set `supabase/config.jsonc`: confirmations on, TOTP on, 12 characters, current password required, codes of eight digits for one hour, the site's address `http://localhost:3000`, the robot check on with Cloudflare's published always-fails test secret, one confirmation for a changed address, the Microsoft provider from the environment for the stand-in of research R12; prove in `tests/repo/auth-config.test.ts` that these values stand there
+- [X] T004 Set up the account flows (research R12): `playwright.accounts.config.ts`, the script `test:accounts`, and in `e2e/accounts/support/` the helpers `mail.ts` (read the catcher), `people.ts` (make people, admins and sessions), `totp.ts` (RFC 6238, checked against its published values) and `provider.mjs` (the stand-in provider)
 
 ## Phase 2: Foundational (blocks all stories)
 
@@ -29,9 +29,9 @@
 
 ### The server module
 
-- [ ] T014 [P] Write failing Vitest tests in `tests/auth/next.test.ts` with fast-check and a list of known tricks: `safeNext()` returns only paths of this site (SC-008)
-- [ ] T015 [P] Write failing Vitest tests in `tests/auth/visitor.test.ts`, `password.test.ts`, `seal.test.ts` and `device.test.ts`: which header counts when, IPv6 as /64; 12 characters, 72 bytes, common ones and ones from the address refused, advice of the meter; a changed or old sealed value is refused; browser and system in words
-- [ ] T016 Implement `lib/auth/next.ts`, `visitor.ts`, `password.ts` with its list, `seal.ts` and `device.ts`
+- [X] T014 [P] Write failing Vitest tests in `tests/auth/next.test.ts` with fast-check and a list of known tricks: `safeNext()` returns only paths of this site (SC-008)
+- [X] T015 [P] Write failing Vitest tests in `tests/auth/visitor.test.ts`, `password.test.ts`, `seal.test.ts` and `device.test.ts`: which header counts when, IPv6 as /64; 12 characters, 72 bytes, common ones and ones from the address refused, advice of the meter; a changed or old sealed value is refused; browser and system in words
+- [X] T016 Implement `lib/auth/next.ts`, `visitor.ts`, `password.ts` with its list, `seal.ts` and `device.ts`
 - [ ] T017 [P] Write failing Vitest tests in `tests/auth/access.test.ts` and `tests/auth/guards.test.ts`: `requireUser()` and `requireAdmin()` for every value of `my_access()`; every page, route and `"use server"` function is on the public list or calls a guard; the secret key client is imported only in the places of constitution VII (FR-001, FR-003, FR-018)
 - [ ] T018 [P] Write failing Vitest tests in `tests/auth/service.test.ts`: every call carries the visitor's address; session cookies are `HttpOnly` and keep the choice of "Stay signed in" at renewal; an unconfirmed account with a provider's identity is made again before a code goes out; raw errors of the service become the sentences of contracts/pages.md; no address, code or password reaches the log; a service that is down gives its own result (FR-025, FR-027)
 - [ ] T019 Implement `lib/auth/service.ts`, `lib/auth/access.ts` and `proxy.ts` (research R4, R5), the lint rule in `eslint.config.mjs`, and remove `lib/supabase/client.ts` with its test
