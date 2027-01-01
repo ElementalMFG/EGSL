@@ -23,6 +23,20 @@ npm run dev
 
 CI runs all of them, plus a secret scan of the full history, on every pull request.
 
+`e2e/performance.spec.ts` measures speed, so it runs alone, after the other browser tests. To run only it:
+`npm run test:e2e -- --project=speed --no-deps`.
+
+## Reference page
+
+`/design` shows the style guide: colours, text styles, buttons, cards, motion and every other building block. The pages
+below it show the frames, the endless movement and the error messages. They are "not found" unless the switch is on:
+
+```bash
+ENABLE_REFERENCE_PAGE=1 npm run dev     # then open http://localhost:3000/design
+```
+
+The switch is read when the site is built. Leave it unset on a public site.
+
 ## How this project is developed
 
 Claude Code does most of the implementation; the owner approves every spec. Pull requests are merged once CI and review pass; production stays with the owner (constitution XI).

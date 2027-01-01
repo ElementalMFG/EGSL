@@ -69,6 +69,47 @@ From 001 (data foundation):
 - **018:** `launch_readiness()` gives an error to anyone but an admin with MFA. An error means not ready.
   Production deploys need the owner's approval, so a merge to `main` must not deploy by itself.
 
+From 002 (design system and shell). The full rules are in `specs/002-design-system-and-shell/contracts/`.
+
+- **003, 004, 005, 006, 007, 011:** every new page adds its address to `e2e/support/pages.ts`, which the browser
+  checks use. A new main section or sub-page also goes into `lib/navigation/site-nav.ts`, and the menu and the footer
+  then show it. A tile or card becomes a link, and a button appears, only when its page exists.
+- **003:** add what the home page still lacks: the remaining content and the brand logos, which turn and grow slightly
+  on hover. The four number tiles show `TODO(owner)` until the owner supplies the numbers.
+- **003:** make one shared part for a title with a breathing glow before inner pages use it, and give `SectionHeading`
+  a size setting. A page where anything moves without end has exactly one `<PauseEffects />`.
+- **003, 004:** when a page itself calls `notFound()`, the "not found" page has no title, heading or header until its
+  scripts run. Decide what a missing project or item shows.
+- **003, 004:** badges, buttons, tabs and toggles keep their text on one line, so a long name can make a phone page too
+  wide. Decide how they show long names.
+- **004:** decide which category belongs to which equipment type (`lib/design/equipment-type.ts`). DJ and power
+  equipment get the green style. Always show the name of the type, because types share colours.
+- **005:** add the inquiry form to `/contact`, and the address and opening hours once the owner supplies them.
+- **005, 006, 007:** `<AdminFrame nav>` stands once, in the layout of the admin area, and each page puts its content in
+  `<AdminPage title actions?>`. No admin page exists before the sign-in of 006 protects it. The start page is the
+  first entry of the menu, because a page that is in no section marks that entry.
+- **006:** fill the header's `accountSlot` ("Sign In", "Get Started") and use `<AuthFrame>` for the sign-in pages. On
+  phones the "EG" tile shows twice there: once in the header and once in the card. Decide whether one goes.
+- **006:** a check in the admin layout alone protects nothing. Check who is calling in `proxy.ts`, in every page or where
+  it reads its data, and in every action, and also in the layout. The admin area needs its own `error.tsx` and
+  `loading.tsx`.
+- **006, 011:** without scripts the phone menu does not open, so the footer needs a plain link to the account page and
+  to the basket. The contract says what moves into the phone menu when the header row is full.
+- **007:** on phones `ResponsiveTable` may read the name of a column twice to a screen reader. Check this with a real
+  screen reader before the shared admin table builds on it.
+- **011:** fill the header's `basketSlot`. `StepIndicator` holds up to eight steps on the narrowest phones (320 pixels).
+- **011, 018:** when the database is slow, a press on a link to `/contact` can show no change for up to 6 seconds.
+  Decide on a waiting sign (`useLinkStatus` of Next.js).
+- **017:** structured data, sharing previews, page descriptions, the sitemap and the rules for search engines. 002 gives
+  each page only its own title.
+- **018:** leave `ENABLE_REFERENCE_PAGE` unset in production, so that `/design` is "not found". Security headers are
+  still to be set.
+- **018:** send faults to the error-monitoring service; 002 only shows the visitor a reference code. When a whole page
+  fails, a visitor without scripts sees an empty page; this was accepted as rare.
+- **018:** measure the speed for real visitors. `e2e/performance.spec.ts` measures a pretended phone only.
+- **018:** the owner saves the phone number and email address as public settings in production. Until then the site
+  shows `TODO(owner)`.
+
 ## Stage A: Look
 
 | #   | Feature                       | Deps |
