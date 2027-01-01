@@ -288,7 +288,7 @@ describe('requestCode', () => {
         code: CODE,
         link: `http://localhost:3000/auth/confirm?token=${LINK}&kind=sign_in&next=%2Fcontact`,
       },
-      { key: expect.stringMatching(/^sign_in:[0-9a-f-]{36}$/) },
+      { key: expect.stringMatching(/^sign_in:[0-9a-f-]{36}$/), userId: PERSON },
     )
   })
 

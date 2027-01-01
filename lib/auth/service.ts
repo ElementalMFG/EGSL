@@ -444,7 +444,7 @@ async function sendCode(
     emailKind,
     email,
     { code: made.properties.email_otp, link: link.href },
-    { key: `${emailKind}:${randomUUID()}` },
+    { key: `${emailKind}:${randomUUID()}`, userId: made.user.id },
   )
   if (sent === 'failed') logFault('sending a code')
   return { ok: true }

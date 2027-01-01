@@ -23,6 +23,7 @@ const SECRET_KEY_USERS = [
   'lib/auth/service-client.ts',
   'lib/auth/service.ts',
   'lib/auth/session.ts',
+  'lib/jobs/database.ts',
   'lib/storage/private-files.ts',
 ]
 

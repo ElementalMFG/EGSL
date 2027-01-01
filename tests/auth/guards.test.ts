@@ -13,6 +13,7 @@ const SOURCES = sources(ROOT)
 const PUBLIC: Record<string, string> = {
   'app/(site)/page.tsx': 'home',
   'app/(site)/contact/page.tsx': 'contact',
+  'app/api/jobs/tick/route.ts POST': 'the clock, which brings a secret (tests/jobs/tick.test.ts)',
   'app/design/page.tsx': 'reference page, only built with ENABLE_REFERENCE_PAGE',
   'app/design/admin/page.tsx': 'reference page',
   'app/design/admin/[section]/page.tsx': 'reference page',
@@ -27,7 +28,11 @@ const PUBLIC: Record<string, string> = {
 
 /** Who may use the client with the secret key, and who may use the module built on it. */
 const SECRET_KEY: Record<string, string[]> = {
-  'lib/supabase/admin': ['lib/auth/service-client.ts', 'lib/storage/private-files.ts'],
+  'lib/supabase/admin': [
+    'lib/auth/service-client.ts',
+    'lib/jobs/database.ts',
+    'lib/storage/private-files.ts',
+  ],
   'lib/auth/service-client': ['lib/auth/service.ts', 'lib/auth/session.ts'],
 }
 const READS_THE_KEY = ['lib/env/schema.ts', 'lib/supabase/admin.ts', 'lib/auth/service-client.ts']
