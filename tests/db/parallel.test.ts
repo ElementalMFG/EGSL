@@ -25,16 +25,19 @@ function asService(): Connection {
   open.push(connection)
   return connection
 }
-/** Starts a statement and comes back when it waits for a lock. `answer` is its first column or the SQLSTATE. */
-async function startWaiting(connection: Connection, sql: string): Promise<{ answer: Promise<string> }> {
-  const [pid] = await connection.query('select pg_backend_pid()')
-  const answer = connection.query(sql).then(
+/** The first column of the answer, or the SQLSTATE. */
+const answerOf = (connection: Connection, sql: string): Promise<string> =>
+  connection.query(sql).then(
     (rows) => rows[0] ?? '',
     (error: Error) => error.message,
   )
+/** Starts a statement and comes back when it waits for a lock. */
+async function startWaiting(connection: Connection, sql: string): Promise<{ answer: Promise<string> }> {
+  const [pid] = await connection.query('select pg_backend_pid()')
+  const answer = answerOf(connection, sql)
   await expect
     .poll(() => owner.query(`select wait_event_type from pg_stat_activity where pid = ${pid}`), {
-      timeout: 10_000,
+      timeout: 60_000,
     })
     .toEqual(['Lock'])
   return { answer }
@@ -155,7 +158,9 @@ describe('signing in', () => {
     const answer = result
       .query(`select public.sign_in_result(${event}, 'ok', '${id}', 'parallel', sha256('mark'))`)
       .catch((reason: unknown) => (reason as Error).message)
-    await expect.poll(() => owner.query(`select cardinality(pg_blocking_pids(${pid}))`)).toEqual(['1'])
+    await expect
+      .poll(() => owner.query(`select cardinality(pg_blocking_pids(${pid}))`), { timeout: 60_000 })
+      .toEqual(['1'])
 
     await deletion.query(`delete from auth.users where id = '${id}'`)
     await deletion.query('commit')
@@ -387,16 +392,10 @@ describe('a changed password', () => {
     await browser.query(
       `select public.sign_in_result(${event}, 'ok', '${id}', 'parallel', sha256('mark ${id}'))`,
     )
-    const change = service.query(`update users set encrypted_password = 'a' where id = '${id}'`)
     // The change must be waiting before the sign-in is committed.
-    await expect
-      .poll(() =>
-        owner.query(`select count(*) from pg_stat_activity
-          where usename = 'supabase_auth_admin' and wait_event = 'advisory'`),
-      )
-      .toEqual(['1'])
+    const change = await startWaiting(service, `update users set encrypted_password = 'a' where id = '${id}'`)
     await browser.query('commit')
-    await change
+    expect(await change.answer).toBe('')
     expect(await owner.query(`select count(*) from public.browser_marks where user_id = '${id}'`)).toEqual([
       '0',
     ])
@@ -447,7 +446,8 @@ describe('one order of locks', () => {
       const { id, session, app } = await makeAdmin()
       const [other] = await owner.query(`select factor_id from public.admin_apps
         where user_id = '${id}' and factor_id <> '${app}'`)
-      return { id, sql: `select public.remove_admin_app('${id}', '${session}', '${other}')`, answer: '' }
+      const sql = `select public.remove_admin_app('${id}', '${session}', '${other}')`
+      return { id, sql, answer: '', session }
     },
     add_admin_app: async () => {
       const { id, session } = await makeAdmin()
@@ -458,27 +458,66 @@ describe('one order of locks', () => {
       const sql = `select public.add_admin_app('${id}', '${session}', '${app}', 'Third')`
       return { id, sql, answer: '' }
     },
-  }
-
-  it.each(['change_customer_email', 'reset_admin_apps', 'revoke_admin', 'accept_setup_code'])(
-    '%s and a changed password do not stop each other',
-    async (name) => {
-      await makeAdmin()
-      const { id, sql, answer, session } = await cases[name]!()
-      await addTraces(id)
-      const [connection] = connections(1) as [Connection]
-      // As the sign-in service does it: the person and, by our trigger, the marks, then the other sessions.
-      const service = asService()
-      await service.query('begin')
-      await service.query(`update users set encrypted_password = 'a' where id = '${id}'`)
-      const change = await startWaiting(connection, sql)
-      await service.query(
-        `delete from sessions where user_id = '${id}' and id::text <> '${session ?? 'none'}'`,
-      )
-      await service.query('commit')
-      expect(await change.answer).toMatch(answer === '' ? /^$/ : answer)
+    grant_admin: async () => {
+      const id = await makePerson()
+      const sql = `select setup_code from public.grant_admin('${await addressOf(id)}')`
+      return { id, sql, answer: /^[A-Z0-9]{12}$/ }
     },
-  )
+    'a changed password': async () => {
+      const id = await makePerson()
+      return { id, sql: `update auth.users set encrypted_password = 'b' where id = '${id}'`, answer: '' }
+    },
+    'a deleted account': async () => {
+      const { id } = await makeAdmin()
+      return { id, sql: `delete from auth.users where id = '${id}'`, answer: '' }
+    },
+    sign_in_gate: async () => {
+      const id = await makePerson()
+      return { id, sql: gate(id), answer: 'ok' }
+    },
+    sign_in_result: async () => {
+      const id = await makePerson()
+      const [row] = await owner.query(gate(id))
+      const sql = `select public.sign_in_result(${row?.split('|')[1]}, 'ok', '${id}', 'parallel', sha256('${id}'))`
+      return { id, sql, answer: 'f' }
+    },
+    register_admin_session: async () => {
+      const { id, app } = await makeAdmin()
+      const session = randomUUID()
+      await owner.query(`insert into auth.sessions (id, user_id, created_at, updated_at, aal, factor_id)
+        values ('${session}', '${id}', now(), now(), 'aal2', '${app}')`)
+      await owner.query(`insert into auth.mfa_amr_claims
+        (id, session_id, created_at, updated_at, authentication_method)
+        select gen_random_uuid(), '${session}', now(), now(), unnest(array['password', 'totp'])`)
+      return { id, sql: `select public.register_admin_session('${id}', '${session}', '${app}')`, answer: 't' }
+    },
+  }
+  const addressOf = async (id: string) =>
+    (await owner.query(`select email from auth.users where id = '${id}'`))[0]
+  const gate = (id: string) =>
+    `select * from public.sign_in_gate('app_code', null, '${id}', '192.0.2.77', sha256('${id}'))`
+
+  it.each([
+    'change_customer_email',
+    'reset_admin_apps',
+    'revoke_admin',
+    'accept_setup_code',
+    'remove_admin_app',
+    'grant_admin',
+  ])('%s and a changed password do not stop each other', async (name) => {
+    await makeAdmin()
+    const { id, sql, answer, session } = await cases[name]!()
+    await addTraces(id)
+    const [connection] = connections(1) as [Connection]
+    // As the sign-in service does it: the person and, by our trigger, the marks, then the other sessions.
+    const service = asService()
+    await service.query('begin')
+    await service.query(`update users set encrypted_password = 'a' where id = '${id}'`)
+    const change = await startWaiting(connection, sql)
+    await service.query(`delete from sessions where user_id = '${id}' and id::text <> '${session ?? 'none'}'`)
+    await service.query('commit')
+    expect(await change.answer).toMatch(answer === '' ? /^$/ : answer)
+  })
 
   it.each(['reset_admin_apps', 'revoke_admin', 'remove_admin_app', 'add_admin_app'])(
     '%s and the deletion of the same admin do not stop each other',
@@ -498,6 +537,140 @@ describe('one order of locks', () => {
       expect(await owner.query(`select count(*) from auth.users where id = '${id}'`)).toEqual(['0'])
     },
   )
+
+  // A new function that takes these locks must have a case above, or be a part of one.
+  it('has a case for every function that takes the locks', async () => {
+    const parts = [
+      'begin_admin_change',
+      'follow_password',
+      'keep_last_admin',
+      'lock_person',
+      'start_admin_setup',
+    ]
+    const functions = await owner.query(`select proname from pg_proc
+      where pronamespace = 'public'::regnamespace
+        and prosrc ~ '(lock_person|lock_admins|begin_admin_change|start_admin_setup)\\s*\\(|sign_in:marks'
+        -- It only names lock_admins() in a comment.
+        and proname <> 'tell_admins' order by proname collate "C"`)
+    expect(functions).toEqual(
+      [...Object.keys(cases).filter((name) => !name.includes(' ')), ...parts].toSorted(),
+    )
+  })
+
+  /**
+   * Two changes to one person, while a third transaction holds lock_admins() and the marks. The first change
+   * waits with what it has locked already; then comes the second. If the first took its locks in another order,
+   * each now has what the other wants. So every change must be the first one once with every other.
+   */
+  describe('in pairs', () => {
+    const names = Object.keys(cases)
+    let holder: Connection
+    let pool: Connection[] = []
+    let pids: string[] = []
+    // Of its own, as opening so many takes longer than the tests.
+    beforeAll(async () => {
+      holder = connect()
+      pool = Array.from({ length: 2 * names.length }, () => connect())
+      pids = (await Promise.all(pool.map((c) => c.query('select pg_backend_pid()')))).flat()
+    })
+    afterAll(() => Promise.all([holder, ...pool].map((connection) => connection.close())))
+
+    it.each(names)('%s first, then any other', async (first) => {
+      await makeAdmin()
+      const pairs: { name: string; one: Case; other: string }[] = []
+      for (const name of names) {
+        const one = await cases[first]!()
+        pairs.push({ name, one, other: await onPerson(name, one.id) })
+      }
+      const ids = pairs.map(({ one }) => one.id).join()
+      const ended = new Set<number>()
+      const start = (n: number, sql: string) => answerOf(pool[n]!, sql).finally(() => ended.add(n))
+      /** Until each of these waits for a lock or has its answer. */
+      const settle = (numbers: number[]) =>
+        expect
+          .poll(
+            async () => {
+              const waiting = await owner.query(
+                "select pid from pg_stat_activity where wait_event_type = 'Lock'",
+              )
+              return numbers.filter((n) => !ended.has(n) && !waiting.includes(pids[n]!))
+            },
+            { timeout: 60_000 },
+          )
+          .toEqual([])
+
+      await holder.query('begin')
+      const answers: Promise<string>[] = []
+      try {
+        await holder.query(`select public.lock_admins(),
+          (select count(pg_advisory_xact_lock(hashtextextended('sign_in:marks:' || id, 0)))
+             from unnest('{${ids}}'::text[]) id)`)
+        pairs.forEach(({ one }, n) => answers.push(start(n, one.sql)))
+        await settle(pairs.map((_pair, n) => n))
+        pairs.forEach(({ other }, n) => answers.push(start(pairs.length + n, other)))
+        await settle(pairs.map((_pair, n) => pairs.length + n))
+      } finally {
+        await holder.query('commit')
+      }
+
+      const found = await Promise.all(answers)
+      const stopped = pairs.filter((_pair, n) => [found[n], found[pairs.length + n]].includes('40P01'))
+      expect(stopped.map(({ name }) => name)).toEqual([])
+      // The first one succeeds. The second may find that the person has changed.
+      for (const [n, { name, one }] of pairs.entries()) {
+        const answer = found[n]?.split('|')[0]
+        // The gate waits for the marks before it names the person, who is gone by then.
+        if (first === 'sign_in_gate' && name === 'a deleted account' && answer === '23503') continue
+        expect(answer, `${first}, then ${name}`).toMatch(one.answer === '' ? /^$/ : one.answer)
+      }
+    })
+  })
+  /** The same change to a person who may be in no state for it. */
+  async function onPerson(name: string, id: string): Promise<string> {
+    const any = randomUUID()
+    const event = async () => (await owner.query(gate(id)))[0]?.split('|')[1]
+    const statements: Record<string, () => string | Promise<string>> = {
+      change_customer_email: () =>
+        `select public.change_customer_email('${id}', '${id}', 'before@${DOMAIN}')`,
+      reset_admin_apps: () => `select public.reset_admin_apps('${id}')`,
+      revoke_admin: () => `select public.revoke_admin('${id}')`,
+      accept_setup_code: () => `select public.accept_setup_code('${id}', '${any}', 'WRONG')`,
+      remove_admin_app: () => `select public.remove_admin_app('${id}', '${any}', '${any}')`,
+      add_admin_app: () => `select public.add_admin_app('${id}', '${any}', '${any}', 'Any')`,
+      grant_admin: async () => `select setup_code from public.grant_admin('${await addressOf(id)}')`,
+      'a changed password': () => `update auth.users set encrypted_password = 'c' where id = '${id}'`,
+      'a deleted account': () => `delete from auth.users where id = '${id}'`,
+      sign_in_gate: () => gate(id),
+      sign_in_result: async () =>
+        `select public.sign_in_result(${await event()}, 'ok', '${id}', 'parallel', sha256('${id}'))`,
+      register_admin_session: () => `select public.register_admin_session('${id}', '${any}', '${any}')`,
+    }
+    return statements[name]!()
+  }
+
+  it.each([
+    ['belongs to nobody', "email = 'moved-' || email", 'no auth user with that email'],
+    ['belongs to somebody else', "email = 'moved-' || email", 'no auth user with that email'],
+    ['is not confirmed', 'email_confirmed_at = null', 'that email address is not confirmed'],
+  ])('grant_admin looks again when it has the lock: the address %s', async (now, change, message) => {
+    const id = await makePerson()
+    const other = await makePerson()
+    const address = await addressOf(id)
+    const [service, connection] = connections(2) as [Connection, Connection]
+    await connection.query(`create function pg_temp.grant_says(address text) returns text language plpgsql as $$
+      begin perform public.grant_admin(address); return 'granted'; exception when others then return sqlerrm; end $$`)
+    await service.query('begin')
+    await service.query(`update auth.users set ${change} where id = '${id}'`)
+    if (now === 'belongs to somebody else') {
+      await service.query(`update auth.users set email = '${address}' where id = '${other}'`)
+    }
+    const grant = await startWaiting(connection, `select pg_temp.grant_says('${address}')`)
+    await service.query('commit')
+    expect(await grant.answer).toBe(message)
+    expect(
+      await owner.query(`select count(*) from public.admin_users where user_id in ('${id}', '${other}')`),
+    ).toEqual(['0'])
+  })
 
   it.each(['gate', 'result'])('a reset sees an app code whose %s is being written down', async (step) => {
     const { id } = await makeAdmin()
