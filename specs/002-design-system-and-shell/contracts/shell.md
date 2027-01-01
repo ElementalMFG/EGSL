@@ -11,6 +11,8 @@ What later features may rely on. Changed on 2026-12-31 to the original look (dec
 | Sign-in frame | `components/shell/auth-frame.tsx`  | `<AuthFrame title description>`: a centred card, used inside the public frame.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Admin frame   | `components/shell/admin-frame.tsx` | `<AdminFrame nav>` stands in the layout of the admin area, so the menu keeps its place and the focus between pages: plain black, no haze; one side menu, folded behind a button below 1024 px, and a link back to the site. Each page puts its contents in `<AdminPage title actions?>`. The first `nav` entry is the start page.                                                                                                                                                                                                                                                    |
 
+**On paper** there is no header, no admin menu, and no open `Sheet` with its veil: only the contents and the footer (`e2e/print.spec.ts`).
+
 **For 006 and 011, which fill the places:**
 
 - What does not fit the row is drawn in the phone menu instead: the basket below 390 pixels, the account below 1024.

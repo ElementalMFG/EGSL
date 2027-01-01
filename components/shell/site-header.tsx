@@ -33,7 +33,7 @@ export function SiteHeader({
 
   return (
     // Its row is measured by whole words, so words do not break here as they do on the page.
-    <header className="header-surface group/header sticky top-0 z-40 wrap-normal">
+    <header className="header-surface group/header sticky top-0 z-40 wrap-normal print:hidden">
       <RememberEarlyPress />
       <div className="mx-auto flex h-(--header-height) max-w-[87.5rem] items-center justify-between gap-2 px-3 max-[360px]:gap-1 min-[390px]:px-4 md:gap-4 md:px-8 xl:gap-3 xl:max-[90rem]:gap-2 xl:max-[90rem]:px-4">
         {/* When the row is full, the name gives way first: it goes onto two lines. */}
