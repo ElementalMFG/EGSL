@@ -65,6 +65,20 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"customers": {
+                  Row: {
+                    "company": string | null,"created_at": string,"email": string,"id": string,"name": string | null,"news_consent_at": string | null,"password_set_at": string | null,"phone": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company"?: string | null,"created_at"?: string,"email": string,"id": string,"name"?: string | null,"news_consent_at"?: string | null,"password_set_at"?: string | null,"phone"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "company"?: string | null,"created_at"?: string,"email"?: string,"id"?: string,"name"?: string | null,"news_consent_at"?: string | null,"password_set_at"?: string | null,"phone"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"equipment": {
                   Row: {
                     "booking_mode": string,"category_id": string,"created_at": string,"description": string | null,"id": string,"import_key": string,"name": string,"needs_photo": boolean,"pool_quantity": number | null,"price_cents": number | null,"price_period": string | null,"status": string,"tracking": string,"updated_at": string
@@ -180,6 +194,12 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "key": string,"value": Json
             }[]
+                           },
+"session_is_live":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"sync_customer":
+{ Args: { "user_id": string }; Returns: undefined
                            }
           }
           Enums: {

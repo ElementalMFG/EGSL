@@ -5,13 +5,15 @@ select plan(22);
 
 -- Coverage, read from the catalog so that a future table cannot be missed -------------------------
 
--- Enabled, unconditional, AFTER ... FOR EACH ROW audit_row() triggers. tgtype bits: 1 row,
--- 2 before, 4 insert, 8 delete, 16 update, 64 instead of.
+-- Enabled, unconditional, AFTER ... FOR EACH ROW triggers with audit_row(), or with audit_changes() on a
+-- table of personal data. tgtype bits: 1 row, 2 before, 4 insert, 8 delete, 16 update, 64 instead of.
 create temp view audit_triggers as
   select t.tgrelid, t.tgname, t.tgtype, t.tgnargs, t.tgargs
     from pg_trigger t
-   where t.tgfoid = to_regprocedure('public.audit_row()')
-     and not t.tgisinternal;
+   where not t.tgisinternal
+     and (t.tgfoid = to_regprocedure('public.audit_row()')
+          or (t.tgfoid = to_regprocedure('public.audit_changes()')
+              and t.tgrelid = to_regclass('public.customers')));
 
 create temp view public_tables as
   select c.oid, c.relname::text collate "C" as name
@@ -26,7 +28,7 @@ select is_empty(
                        where t.tgrelid = p.oid and t.tgtype::int & 67 = 1
                          and g.tgenabled in ('O', 'A') and g.tgqual is null
                          and cardinality(g.tgattr::int2[]) = 0), 0) <> 28 $$,
-  'every public table except audit_log audits insert, update and delete with audit_row'
+  'every public table except audit_log audits insert, update and delete'
 );
 
 select set_eq(
@@ -50,7 +52,7 @@ select is_empty(
                     and u.position <= i.indnkeyatts) as pk
        ) k
       where k.args is distinct from k.pk $$,
-  'every audit_row trigger is given exactly the primary-key columns, in order'
+  'every audit trigger is given exactly the primary-key columns, in order'
 );
 
 -- Nobody writes audit_log directly ----------------------------------------------------------------

@@ -1,0 +1,33 @@
+-- Acting as a signed-in person. Include it after `begin;`, so that the rollback removes it again:
+--   \ir support/sign_in.psql
+-- Not named .sql, because the runner takes every .sql file for a test.
+-- Both functions may be called in any role; `reset role` goes back to the owner.
+create schema tests;
+grant usage on schema tests to anon, authenticated, service_role;
+
+-- Opens a session for the person, as the sign-in service does, and goes on as that person. Returns the
+-- session's id. With an id of an open session it goes back to that one.
+create function tests.sign_in(person uuid, aal text default 'aal1', session uuid default gen_random_uuid())
+returns uuid
+language plpgsql as $$
+begin
+  perform set_config('role', 'none', true);
+  insert into auth.sessions (id, user_id, created_at, updated_at, aal)
+  values (session, person, now(), now(), aal::auth.aal_level)
+  on conflict (id) do nothing;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', person, 'role', 'authenticated', 'aal', aal, 'session_id', session)::text,
+    true);
+  perform set_config('role', 'authenticated', true);
+  return session;
+end;
+$$;
+
+-- Goes on as our server with the secret key: no person, no session.
+create function tests.as_server() returns void
+language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'service_role', true);
+end;
+$$;
