@@ -160,10 +160,12 @@ const layoutFaults = (root: Locator): Promise<string[]> =>
     compare(texts, (a, b) => (a.box.height + b.box.height) / 4)
     // A button in the wider padding of a field, such as the eye of a password, covers nothing that is typed.
     const typedIn = ({ element, box }: Piece) => {
+      if (!(element instanceof HTMLInputElement)) return box
       const { paddingLeft, paddingRight } = getComputedStyle(element)
-      const kept =
-        element instanceof HTMLInputElement ? parseFloat(paddingRight) - parseFloat(paddingLeft) : 0
-      return new DOMRect(box.left, box.top, box.width - Math.max(0, kept), box.height)
+      const kept = parseFloat(paddingRight)
+      return kept > parseFloat(paddingLeft)
+        ? new DOMRect(box.left, box.top, box.width - kept, box.height)
+        : box
     }
     compare(
       controls.map((control) => ({ ...control, ...place(typedIn(control), control.element.parentElement) })),
@@ -254,6 +256,22 @@ test('the check itself: what is scrolled out of sight lies on nothing, and what 
   expect(await faults({})).toEqual([])
   expect(await faults({ item: 20 }), 'inside the list, out of sight').toEqual(['"Item 2" lies on "Item 3"'])
   expect(await faults({ below: 15 }), 'on the list').toEqual(['"Item 2" lies on "Below"'])
+})
+
+test('the check itself: a button in a field lies on it only where somebody types', async ({ page }) => {
+  await visit(page, '/')
+  const faults = async (padding: number) => {
+    const root = page.locator('main')
+    await root.evaluate((main, padding) => {
+      main.innerHTML = `<div style="position: relative; width: 200px">
+        <input id="field" style="box-sizing: border-box; width: 200px; height: 44px; padding: 0 ${padding}px 0 12px">
+        <button style="position: absolute; right: 0; top: 0; width: 44px; height: 44px">Eye</button></div>`
+    }, padding)
+    return layoutFaults(root)
+  }
+  expect(await faults(48)).toEqual([])
+  expect(await faults(30), 'the last letters are under it').toEqual(['"field" lies on "Eye"'])
+  expect(await faults(12), 'no room was made').toEqual(['"field" lies on "Eye"'])
 })
 
 for (const { path } of PAGES) {
