@@ -574,6 +574,30 @@ test.describe('scenario 4: the open phone menu', () => {
     await expect(menuOf(page)).toBeHidden()
   })
 
+  test('Back and Forward close it, and the page they lead to can be used', async ({ page }) => {
+    await visit(page, '/', PHONE)
+    await openMenu(page)
+    await menuOf(page).getByRole('link', { name: 'Contact', exact: true }).click()
+    await expect(page).toHaveURL('/contact')
+    await expect(menuOf(page)).toBeHidden()
+
+    await openMenu(page)
+    await page.goBack()
+    await expect(page).toHaveURL('/')
+    await expect(menuOf(page)).toBeHidden()
+    await settled(page)
+    await expect(menuButton(page)).toBeFocused()
+    await contactOf(page).click({ trial: true })
+
+    await openMenu(page)
+    await page.goForward()
+    await expect(page).toHaveURL('/contact')
+    await expect(menuOf(page)).toBeHidden()
+    await settled(page)
+    await expect(menuButton(page)).toBeFocused()
+    await expect(page.getByRole('heading', { level: 1, name: 'Contact us' })).toBeVisible()
+  })
+
   test("choosing the current page's own link closes it, and focus returns to the menu button", async ({
     page,
   }) => {

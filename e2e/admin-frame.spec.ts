@@ -312,6 +312,31 @@ test.describe('scenario 2: on a tablet or phone', () => {
     await expect(menuOf(page)).toBeHidden()
   })
 
+  test('Back and Forward close it, and the page they lead to can be used', async ({ page }) => {
+    const other = section(4)
+    await visit(page, SAMPLE, PHONE)
+    await openMenu(page)
+    await itemOf(menuOf(page), other.href).click()
+    await expectSection(page, other)
+    await expect(menuOf(page)).toBeHidden()
+
+    await openMenu(page)
+    await page.goBack()
+    await expect(page).toHaveURL(SAMPLE)
+    await expect(menuOf(page)).toBeHidden()
+    await settled(page)
+    await expect(menuButton(page)).toBeFocused()
+    await expect(titleOf(page)).toHaveText('Sample admin page')
+    await page.getByRole('button', { name: 'Sample action' }).click({ trial: true })
+
+    await openMenu(page)
+    await page.goForward()
+    await expectSection(page, other)
+    await expect(menuOf(page)).toBeHidden()
+    await settled(page)
+    await expect(menuButton(page)).toBeFocused()
+  })
+
   test('widening the window past the fold closes the open menu and leaves one', async ({ page }) => {
     await visit(page, SAMPLE, { width: FOLD - 1, height: 844 })
     await openMenu(page)
@@ -356,6 +381,26 @@ test.describe('scenario 2: on a tablet or phone', () => {
       })
       expect(tooWide).toEqual([])
       await expectNoSidewaysScroll(page)
+    })
+  }
+})
+
+test.describe('on paper', () => {
+  // The second is A4, upright.
+  for (const width of [1280, 794]) {
+    test(`the menu is left out, and the contents have the full width of ${width} pixels`, async ({
+      page,
+    }) => {
+      await visit(page, SAMPLE, { width, height: 900 })
+      await page.emulateMedia({ media: 'print' })
+      await expect(navOf(page)).toHaveCount(0)
+      await expect(wayBack(page)).toBeHidden()
+      await expect(menuButton(page)).toBeHidden()
+      await expect(titleOf(page)).toBeVisible()
+      const content = await boxOf(contentOf(page))
+      // Room for a margin, not for a menu.
+      expect(content.left).toBeLessThanOrEqual(32)
+      expect(content.right).toBeGreaterThanOrEqual(width - 32)
     })
   }
 })
