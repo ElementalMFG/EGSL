@@ -29,6 +29,7 @@ insert into allowed_functions values
   ('service_role', 'finish_job(bigint, integer, text)'),
   ('service_role', 'grant_admin(text, uuid)'),
   ('service_role', 'log_email(text, uuid, text, text)'),
+  ('service_role', 'open_apple_session(uuid, uuid, text, boolean, text)'),
   ('service_role', 'record_fresh_code(uuid, uuid)'),
   ('service_role', 'register_admin_session(uuid, uuid, uuid)'),
   ('service_role', 'remove_admin_app(uuid, uuid, uuid)'),

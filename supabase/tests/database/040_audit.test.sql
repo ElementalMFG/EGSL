@@ -14,7 +14,7 @@ create temp view audit_triggers as
    where not t.tgisinternal
      and (t.tgfoid = to_regprocedure('public.audit_row()')
           or (t.tgfoid = to_regprocedure('public.audit_changes()')
-              and t.tgrelid = to_regclass('public.customers')));
+              and t.tgrelid in (to_regclass('public.customers'), to_regclass('public.apple_accounts'))));
 
 create temp view public_tables as
   select c.oid, c.relname::text collate "C" as name
