@@ -77,6 +77,8 @@ Everything is Inter: `font-sans` and `font-heading` are the same. The root size 
 | Inner page title, `h1`    | `text-6xl`           | `clamp(2rem, 1.5rem + 3.6vw, 4.5rem)`: 38px at 390, 72px from 1333                                                             | 1.1         | 800    |
 | Home section title        | `text-5xl`           | `clamp(1.75rem, 1.375rem + 1.9vw, 3rem)`: 29px at 390, 48px from 1368                                                          | 1.15        | 700    |
 | Inner section title, `h2` | `text-4xl`           | `clamp(1.5rem, 1.15rem + 1.4vw, 2.375rem)`: 24px at 390, 38px from 1400                                                        | 1.2         | 700    |
+| Admin page title, `h1`    | `text-4xl`           | as above; a work screen needs the room                                                                                         | 1.2         | 800    |
+| Admin section title, `h2` | `text-2xl`           | 1.25rem or more                                                                                                                | 1.3         | 700    |
 | Card title, `h3`          | `text-2xl`           | `clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem)`                                                                                      | 1.3         | 700    |
 | Lead                      | `text-lg md:text-xl` | 18px, 20px from 768                                                                                                            | 1.5         | 400    |
 | Body                      | `text-base`          | 1rem                                                                                                                           | 1.5         | 400    |

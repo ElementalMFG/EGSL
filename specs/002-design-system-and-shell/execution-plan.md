@@ -204,7 +204,7 @@
 
 **Interfaces:**
 
-- Produces: `<AdminFrame title nav actions?>`; `nav` is `readonly { label: string; href: string; icon: LucideIcon }[]`.
+- Produces: `<AdminFrame nav>` for the layout and `<AdminPage title actions?>` for each page; `nav` is `readonly { label: string; href: string; icon: LucideIcon }[]`.
 
 - [ ] **Step 1: Failing tests**, committed on their own, as in tasks.md T033.
 - [ ] **Step 2:** implement with `Sheet` for the folded menu and `ResponsiveTable`, `StatTile` and `Tabs` for the samples. Screenshots at 1440, 768 and 390 pixels. `npm run check` passes. Commit.
