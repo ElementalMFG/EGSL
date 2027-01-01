@@ -17,7 +17,7 @@ const SPEC: Record<string, string[]> = {
   'you already have an account': ['account_exists'],
   'password changed': ['password_changed'],
   'way to sign in added': ['provider_added'],
-  'email address changed': ['email_changed'],
+  'email address changed': ['new_address', 'email_changed'],
   'code app added or removed': ['admin_app_changed'],
   'admin added or removed': ['admin_added', 'admin_removed'],
   'code apps reset': ['admin_reset'],

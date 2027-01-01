@@ -1,10 +1,19 @@
 import 'server-only'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { after } from 'next/server'
+import { z } from 'zod'
 import { appsOf, tryAppCode } from '@/lib/auth/admin-apps'
 import { atLeast } from '@/lib/auth/at-least'
 import { checkPassword } from '@/lib/auth/common-passwords'
-import { type CodeKind, emailLink, LINK_COOKIE, pressedLink } from '@/lib/auth/email-link'
+import {
+  type CodeKind,
+  emailLink,
+  LINK_COOKIE,
+  newAddressLink,
+  newAddressOf,
+  pressedLink,
+  signOutPerson,
+} from '@/lib/auth/email-link'
 import { normalEmail } from '@/lib/auth/normal-email'
 import type { PasswordFault } from '@/lib/auth/password'
 import { addressHash } from '@/lib/auth/seal'
@@ -15,6 +24,7 @@ import type { Reason, Result, SignedIn } from '@/lib/auth/types'
 import {
   accountOf,
   answerOf,
+  accessOf,
   attempt,
   bytes,
   digits,
@@ -26,7 +36,9 @@ import {
   openSession,
   openVisit,
   orDown,
+  outOfPlace,
   type Person,
+  type Refusal,
   refusedBy,
   unanswered,
   type Visit,
@@ -114,7 +126,7 @@ export function signInWithLink(input: {
     const visit = await openVisit()
     const link = pressedLink(visit.cookie(LINK_COOKIE), input.link)
     if (link === 'other') return no('other_link')
-    if (!link?.token) return no('old_link')
+    if (!link?.token || link.kind === 'new_address') return no('old_link')
     const { token } = link
     return openSession(visit, 'link', {}, input.stay, async () => {
       const { data, error } = await visit.auth.verifyOtp({ token_hash: token, type: 'email' })
@@ -172,7 +184,7 @@ export function sendNewLink(input: {
   return orDown('sending a new link', async () => {
     const link = pressedLink((await openVisit()).cookie(LINK_COOKIE), input.link)
     if (link === 'other') return no('other_link')
-    if (!link || link.email === null) return no('start_again')
+    if (!link || link.email === null || link.kind === 'new_address') return no('start_again')
     const { kind, email, next } = link
     const asked = await requestCode(kind, { email, next, checkedForRobots: input.checkedForRobots })
     return asked.ok ? { ok: true, kind, email, next } : asked
@@ -237,6 +249,7 @@ export function setPassword(input: {
     | PasswordFault
     | 'same'
     | 'wrong'
+    | 'wrong_app_code'
     | 'used'
     | 'paused'
     | 'current_needed'
@@ -267,7 +280,8 @@ export function setPassword(input: {
     if ((await appsOf(visit, person)).length > 0) {
       if (!input.appCode) return no('app_code_needed')
       const tried = await tryAppCode(visit, person, input.appCode)
-      if (!tried.ok) return tried
+      // `wrong` is the current password.
+      if (!tried.ok) return tried.reason === 'wrong' ? no('wrong_app_code') : tried
     }
 
     const set = await attempt(
@@ -339,5 +353,115 @@ export async function signOut(scope: 'this' | 'others' | 'all'): Promise<Result<
     if (!tried.ok) return tried
     if (all) visit.forgetSession()
     return { ok: true }
+  })
+}
+
+/** The press behind the link of an email (research R14), by anybody who has it. The link works until it ends. */
+export function signOutEverywhere(input: { token: string }): Promise<Result<object, 'old_link' | 'down'>> {
+  return orDown('signing out by a link', async () => {
+    const userId = signOutPerson(input.token)
+    if (!userId) return no('old_link')
+    const { server } = await openVisit()
+    await answerOf('sign_out_everywhere', server.rpc('sign_out_everywhere', { p_user: userId }))
+    return { ok: true }
+  })
+}
+
+// What staff do for a customer (FR-021) ------------------------------------------------------------------------
+
+type NotStaff = 'signed_out' | 'not_allowed' | 'password_first' | 'down'
+
+/** The address of a customer. Null for an admin, whom staff leave alone here, and for nobody. */
+async function customerAddress({ server }: Visit, userId: string): Promise<string | null> {
+  if (!z.uuid().safeParse(userId).success) return null
+  const [customers, admins] = await Promise.all([
+    answerOf('customers', server.from('customers').select('email').eq('id', userId)),
+    answerOf('admin_users', server.from('admin_users').select('user_id').eq('user_id', userId)),
+  ])
+  return admins?.length ? null : (customers?.[0]?.email ?? null)
+}
+
+/** For an admin at work. `work` gets the present address of the customer. */
+const forCustomer = <Answer extends Result>(
+  step: string,
+  userId: string,
+  work: (visit: Visit, staff: Person, email: string) => Promise<Answer>,
+) =>
+  inSession(step, async (visit, staff): Promise<Answer | Refusal<NotStaff>> => {
+    const fault = outOfPlace(await accessOf(visit), ['admin'])
+    if (fault) return no(fault)
+    const email = await customerAddress(visit, userId)
+    return email ? work(visit, staff, email) : no('not_allowed')
+  })
+
+/** The email that the customer could ask for too, within the same limits. */
+export function sendReset(input: {
+  userId: string
+}): Promise<Result<{ email: string }, 'used_up' | NotStaff>> {
+  return forCustomer('sending a reset', input.userId, async (_visit, _staff, email) => {
+    const asked = await requestCode('reset', { email, next: null, checkedForRobots: true })
+    return asked.ok ? { ok: true as const, email } : asked
+  })
+}
+
+/** Sends a link to the new address. Nothing changes before confirmNewAddress(). */
+export function changeAddress(input: {
+  userId: string
+  newEmail: string
+}): Promise<Result<object, 'taken' | 'same' | 'no_address' | NotStaff>> {
+  const { userId } = input
+  return forCustomer(
+    'changing an address',
+    userId,
+    async (visit, staff, oldEmail): Promise<Result<object, 'taken' | 'same' | 'no_address'>> => {
+      const newEmail = normalEmail(input.newEmail)
+      if (!z.email().max(254).safeParse(newEmail).success) return no('no_address')
+      if (newEmail === oldEmail) return no('same')
+      if (await accountOf(visit, newEmail)) return no('taken')
+      const link = newAddressLink({ userId, actorId: staff.id, oldEmail, newEmail })
+      const key = `new_address:${randomUUID()}`
+      const sent = await sendEmail('new_address', newEmail, { link }, { key, userId })
+      return sent === 'failed' ? unanswered('sending a link to a new address') : { ok: true }
+    },
+  )
+}
+
+/**
+ * The press in the new mailbox, tied to the link that the page showed (`link`, as in signInWithLink()). Signs nobody in;
+ * every session of the customer ends. The link is over as soon as the address is no longer the one it began with.
+ */
+export function confirmNewAddress(input: {
+  link: string
+}): Promise<Result<{ email: string }, 'old_link' | 'other_link' | 'taken' | 'down'>> {
+  return orDown('confirming a new address', async () => {
+    const visit = await openVisit()
+    const { server } = visit
+    const link = pressedLink(visit.cookie(LINK_COOKIE), input.link)
+    if (link === 'other') return no('other_link')
+    const change = link && newAddressOf(link.token)
+    if (!change || (await customerAddress(visit, change.userId)) !== change.oldEmail) return no('old_link')
+    const { userId, actorId, oldEmail, newEmail } = change
+
+    const setTo = (email: string) => server.auth.admin.updateUserById(userId, { email, email_confirm: true })
+    const { error } = await setTo(newEmail)
+    if (error) {
+      logFault('setting an address', error)
+      // A taken address looks like any other fault. Only this question also finds an account that is not confirmed.
+      const { data } = await server.auth.admin.generateLink({ type: 'recovery', email: newEmail })
+      if (data.user && data.user.id !== userId) return no('taken')
+      // Perhaps only the answer was lost: the next step refuses an address that is not set.
+    }
+    const finished = await server.rpc('change_customer_email', {
+      p_user: userId,
+      p_actor: actorId,
+      p_old_address: oldEmail,
+    })
+    if (finished.error) {
+      // Or the old ways in would stay, and nobody would be told. The link then works again.
+      const { error: left } = await setTo(oldEmail)
+      if (left) logFault('taking a new address back', left)
+      return unanswered('change_customer_email', finished.error)
+    }
+    return { ok: true, email: newEmail }
   })
 }

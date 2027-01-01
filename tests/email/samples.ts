@@ -21,7 +21,12 @@ export const SAMPLES: { [Kind in EmailKind]: Record<string, EmailProps[Kind]> } 
   sign_up: { '': code },
   account_exists: { '': code },
   reset: { '': code },
-  password_changed: { '': {} },
+  new_address: {
+    '': { link: `https://site.example.test/auth/confirm?token=${'Zz9_-'.repeat(60)}&kind=new_address` },
+  },
+  password_changed: {
+    '': { signOutLink: `https://site.example.test/auth/signed-out-everywhere?token=${'Zz9_-'.repeat(40)}` },
+  },
   provider_added: { '': { provider: 'Google' } },
   email_changed: { '': {} },
   new_device: {

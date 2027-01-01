@@ -101,7 +101,8 @@ Broad evidence, with sources: `.specify/assessments/006-auth-and-access/research
 ## R14: Leaving, and what stays behind
 
 - Signing out is a plain form post to a route, followed by a full page load. Next keeps recently visited pages hidden in the browser; a full load drops them. Password and code fields are emptied when a page is hidden.
-- The link in the new-device email is ours, not the service's: a sealed value (person, purpose, 7 days) that can only sign out. The new password then goes through the normal reset.
+- The link in the new-device email is ours, not the service's: a sealed value (person, purpose, 7 days) that can only sign out. The new password then goes through the normal reset. The email about a changed password has the same link. It can be used again until it ends; nothing remembers used links.
+- A new address by staff (FR-021) also has a link of ours: customer, staff, old and new address, sealed for one hour, and sent only to the new mailbox, so the press proves it. It is over once the address is no longer the old one. The service's own token for this does not fit the link it gives out.
 - `/auth/confirm` moves the token from the address into a sealed cookie at once and redirects to the clean address, with `Referrer-Policy: no-referrer`. After signing in, the page says whose account it is, because a stranger can send a link to their own.
 - Text typed into a form when the session ends is kept in `sessionStorage` per form, without passwords and codes, and removed after sending. `lib/auth/keep-form.ts` holds it; later features use it.
 

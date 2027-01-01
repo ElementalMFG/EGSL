@@ -905,6 +905,18 @@ describe('setPassword', () => {
     expect(service.whats()).not.toContain('POST rpc/register_admin_session')
   })
 
+  it('tells a wrong app code from a wrong password', async () => {
+    service.on('GET admin_apps', [{ factor_id: PHONE }])
+    service.on('POST auth/factors/:id/challenge', { id: 'challenge', type: 'totp', expires_at: 1 })
+    service.on('POST auth/factors/:id/verify', () => refusal(422, 'mfa_verification_failed'))
+    service.on('POST auth/token?password', session())
+    const { setPassword } = await load()
+    const input = { password: PASSWORD, current: 'the one before', appCode: APP_CODE }
+    expect(await setPassword(input)).toEqual({ ok: false, reason: 'wrong_app_code' })
+    service.on('POST auth/token?password', () => refusal(400, 'invalid_credentials'))
+    expect(await setPassword(input)).toEqual({ ok: false, reason: 'wrong' })
+  })
+
   it.each([
     [422, 'same_password', 'same'],
     [422, 'weak_password', 'common'],

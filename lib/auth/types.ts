@@ -20,6 +20,7 @@ export type Reason =
   | 'wrong' // password or code
   | 'paused' // too many tries
   | 'paused_visitor' // too many wrong passwords of this visitor, whatever the addresses; up to an hour
+  | 'wrong_app_code' // where a password can be wrong too
   | 'used' // an app code that was right, but works only once
   | 'used_up' // no email can go out today
   | 'old_link'
@@ -38,7 +39,9 @@ export type Reason =
   | 'long'
   | 'common'
   | 'address'
-  | 'same' // the new password is the old one
+  | 'same' // the new password or address is the old one
+  | 'no_address' // not an email address
+  | 'taken' // another account has the address; only for staff and the mailbox itself
   | 'cancelled'
   | 'unconfirmed' // the provider does not vouch for the address
   | 'not_offered'

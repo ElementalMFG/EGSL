@@ -356,25 +356,22 @@ describe('the kinds', () => {
     expect((await one('new_device', { user_id: ME, event_id: 7 })).email!.text).toContain('8:05 PM UTC')
   })
 
-  it('the link about a new device says whom to sign out, sealed for seven days', async () => {
-    const { unseal } = await import('@/lib/auth/seal')
-    const { signOutSchema } = await import('@/lib/jobs/kinds')
-    const { email } = await one('new_device', { user_id: ME, event_id: 7 })
-    const link = new URL(/http:\S+signed-out-everywhere\S+/.exec(email!.text)![0])
-    const open = () =>
-      unseal(
-        link.searchParams.get('token')!,
-        { purpose: 'sign_out_everywhere', schema: signOutSchema },
-        'hash-fake-'.repeat(4),
-      )
-    expect(open()).toEqual({ userId: ME })
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 7 * 24 * HOUR + 1 })
-    expect(open()).toBeNull()
-  })
+  it.each(['new_device', 'password_changed'])(
+    'the link of %s says whom to sign out, sealed for seven days',
+    async (kind) => {
+      const { signOutPerson } = await import('@/lib/auth/email-link')
+      const { email } = await one(kind, { user_id: ME, event_id: 7 })
+      const link = new URL(/http:\S+signed-out-everywhere\S+/.exec(email!.text)![0])
+      const token = link.searchParams.get('token')!
+      expect(signOutPerson(token)).toBe(ME)
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 7 * 24 * HOUR + 1 })
+      expect(signOutPerson(token)).toBeNull()
+    },
+  )
 
-  it('every email without a code is a job, and none with a code', async () => {
+  it('every email is a job, except those that let in or prove a mailbox', async () => {
     const { JOB_KINDS } = await import('@/lib/jobs/kinds')
-    const withCode = ['sign_in', 'sign_up', 'account_exists', 'reset']
+    const withCode = ['sign_in', 'sign_up', 'account_exists', 'reset', 'new_address']
     expect(Object.keys(JOB_KINDS).toSorted()).toEqual(
       ['clean_up', ...EMAIL_KINDS.filter((kind) => !withCode.includes(kind))].toSorted(),
     )

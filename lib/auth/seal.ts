@@ -18,6 +18,7 @@ export type SealPurpose =
   | 'reset_address'
   | 'link_token'
   | 'link_address'
+  | 'new_address'
   | 'sign_out_everywhere'
   | 'admin_app'
   | 'provider_return'

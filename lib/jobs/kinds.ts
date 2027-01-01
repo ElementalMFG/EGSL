@@ -1,9 +1,8 @@
 import 'server-only'
 import { z } from 'zod'
 import type { EmailKind, EmailProps } from '@/emails'
-import { seal } from '@/lib/auth/seal'
+import { signOutLink } from '@/lib/auth/email-link'
 import { trySendEmail } from '@/lib/email/send'
-import { serverEnv } from '@/lib/env/server'
 import { addressOf, adminIds, cleanUp, type Job, setting, signInEvent } from '@/lib/jobs/database'
 import { JobFault } from '@/lib/jobs/fault'
 import { inWords as momentInWords } from '@/lib/settings/moment'
@@ -55,20 +54,6 @@ const toPerson =
     if (address) await send(job, kind, address, userId, await props(payload, userId))
   }
 
-/** What the sealed link of the email about a new device holds, for the page behind it (research R14). */
-export const signOutSchema = z.object({ userId: person })
-const SIGN_OUT_SECONDS = 7 * 86_400
-
-function signOutLink(userId: string): string {
-  const link = new URL('/auth/signed-out-everywhere', serverEnv.NEXT_PUBLIC_SITE_URL)
-  const value: z.input<typeof signOutSchema> = { userId }
-  link.searchParams.set(
-    'token',
-    seal(value, { purpose: 'sign_out_everywhere', ttlSeconds: SIGN_OUT_SECONDS }, serverEnv.AUTH_HASH_KEY),
-  )
-  return link.href
-}
-
 /** In the time zone of the business, or UTC while that is missing or unknown. */
 async function timeInWords(at: string): Promise<string> {
   return momentInWords(at, await setting('business.timezone'))
@@ -97,11 +82,11 @@ const adminChange = (kind: 'admin_added' | 'admin_removed' | 'admin_reset') =>
     ({ about_user_id }, userId) => kind !== 'admin_removed' || about_user_id !== userId,
   )
 
-/** Emails with a code are missing on purpose: a code is never stored (FR-025, research R2). */
-type JobEmail = Exclude<EmailKind, 'sign_in' | 'sign_up' | 'account_exists' | 'reset'>
+/** Emails that let somebody in, or prove a mailbox, are missing on purpose: those are never stored (FR-025, R2). */
+type JobEmail = Exclude<EmailKind, 'sign_in' | 'sign_up' | 'account_exists' | 'reset' | 'new_address'>
 
 export const JOB_KINDS = {
-  password_changed: toPerson('password_changed', {}, () => ({})),
+  password_changed: toPerson('password_changed', {}, (_, userId) => ({ signOutLink: signOutLink(userId) })),
   provider_added: toPerson('provider_added', { provider }, (payload) => ({
     provider: PROVIDERS[payload.provider],
   })),

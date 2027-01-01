@@ -18,7 +18,9 @@ export type EmailProps = {
   sign_up: Code
   account_exists: Code
   reset: Code
-  password_changed: Nothing
+  /** To an address that is to become the one of an account. */
+  new_address: { link: string }
+  password_changed: { signOutLink: string }
   provider_added: { provider: string }
   /** To the address that was given up. */
   email_changed: Nothing
@@ -93,17 +95,37 @@ const WRITE: { [Kind in EmailKind]: (props: EmailProps[Kind], sender: Sender) =>
     why: 'You get this email because somebody asked for a new password for this address. If it was not you, you can ignore it: your password stays as it is. Never give the code to anybody.',
   }),
 
-  password_changed: (_, sender) => ({
+  new_address: ({ link }) => ({
+    subject: 'Confirm your new email address',
+    preview: 'Press the button to use this address for your account. It works for one hour.',
+    title: 'Confirm your new email address',
+    children: (
+      <>
+        <P>
+          You asked us to change the email address of your account to this one. Press the button to confirm
+          it. The button works for one hour.
+        </P>
+        <P>Then all devices are signed out, and you sign in with this address.</P>
+      </>
+    ),
+    button: { label: 'Confirm this address', href: link },
+    why: 'You get this email because somebody gave us this address for their account. If it was not you, you can ignore it: nothing changes without this button.',
+  }),
+
+  password_changed: ({ signOutLink }) => ({
     subject: 'Your password was changed',
     preview: 'All your other devices were signed out.',
     title: 'Your password was changed',
     children: (
       <>
         <P>A new password was set for your account. All other devices were signed out.</P>
-        <P>If it was you, there is nothing to do. If it was not you, set a new password now.</P>
+        <P>
+          If it was you, there is nothing to do. If it was not you, press the button: the next page signs out
+          every device and leads you to a new password. The button works for seven days.
+        </P>
       </>
     ),
-    button: resetButton(sender),
+    button: { label: 'It was not me', href: signOutLink },
     why: 'You get this email every time your password changes, so that nobody can change it without you knowing.',
   }),
   provider_added: ({ provider }, sender) => ({

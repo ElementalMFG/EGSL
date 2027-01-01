@@ -17,10 +17,17 @@ const OPENED_SECONDS = 86_400
 /** For how long a link can send a new one. */
 const AGAIN_SECONDS = 7 * 86_400
 
-const kindSchema = z.enum(['sign_in', 'sign_up', 'reset'])
-export type CodeKind = z.infer<typeof kindSchema>
+const codeKinds = ['sign_in', 'sign_up', 'reset'] as const
+/** The emails that people ask for themselves, with a code beside the link. */
+export type CodeKind = (typeof codeKinds)[number]
+const kindSchema = z.enum([...codeKinds, 'new_address'])
 /** What a new email needs. Sealed, as a link gets around: nobody reads in it whose address it is. */
-const againSchema = z.object({ email: z.string(), kind: kindSchema, next: z.string(), until: z.number() })
+const againSchema = z.object({
+  email: z.string(),
+  kind: z.enum(codeKinds),
+  next: z.string(),
+  until: z.number(),
+})
 const openedSchema = z.object({
   token: z.string(),
   kind: kindSchema,
@@ -54,7 +61,7 @@ export function keepLink({ pathname, searchParams }: URL): CookieChange | null {
     serverEnv.AUTH_HASH_KEY,
   )
   const value: z.infer<typeof openedSchema> = {
-    token: token.slice(0, 200),
+    token: token.slice(0, 1500),
     ...(again ?? {
       email: null,
       until: 0,
@@ -94,7 +101,7 @@ export function pressedLink(cookie: string, shown: string): z.infer<typeof opene
  * send `link` along, for signInWithLink() and sendNewLink().
  */
 export async function openedLink(): Promise<{
-  kind: CodeKind
+  kind: z.infer<typeof kindSchema>
   next: string
   canSendAgain: boolean
   link: string
@@ -104,3 +111,40 @@ export async function openedLink(): Promise<{
     link && { kind: link.kind, next: link.next, canSendAgain: link.email !== null, link: nameOf(link.token) }
   )
 }
+
+// The two links that are ours alone: what they may do stands sealed in them, and the service knows nothing of them.
+
+/** A change of address that staff began. Only the new mailbox has it, so having it proves the mailbox. */
+const newAddressSchema = z.object({
+  userId: z.uuid(),
+  actorId: z.uuid(),
+  oldEmail: z.string(),
+  newEmail: z.string(),
+})
+type NewAddress = z.infer<typeof newAddressSchema>
+const NEW_ADDRESS_SECONDS = 3600
+
+export function newAddressLink(change: NewAddress): string {
+  const link = new URL(PAGE, serverEnv.NEXT_PUBLIC_SITE_URL)
+  const options = { purpose: 'new_address', ttlSeconds: NEW_ADDRESS_SECONDS } as const
+  link.searchParams.set('token', seal(change, options, serverEnv.AUTH_HASH_KEY))
+  link.searchParams.set('kind', 'new_address')
+  return link.href
+}
+export const newAddressOf = (token: string): NewAddress | null =>
+  unseal(token, { purpose: 'new_address', schema: newAddressSchema }, serverEnv.AUTH_HASH_KEY)
+
+const signOutSchema = z.object({ userId: z.uuid() })
+const SIGN_OUT_SECONDS = 7 * 86_400
+
+/** For the emails about a new device and a changed password (research R14). It can only sign out, until it ends. */
+export function signOutLink(userId: string): string {
+  const link = new URL('/auth/signed-out-everywhere', serverEnv.NEXT_PUBLIC_SITE_URL)
+  const options = { purpose: 'sign_out_everywhere', ttlSeconds: SIGN_OUT_SECONDS } as const
+  link.searchParams.set('token', seal({ userId }, options, serverEnv.AUTH_HASH_KEY))
+  return link.href
+}
+/** The person whom this link signs out. */
+export const signOutPerson = (token: string): string | null =>
+  unseal(token, { purpose: 'sign_out_everywhere', schema: signOutSchema }, serverEnv.AUTH_HASH_KEY)?.userId ??
+  null
