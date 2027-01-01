@@ -198,8 +198,11 @@ for (const scripts of [true, false]) {
             expect(said, who).not.toContain(word)
           }
           if (who === 'a customer') {
-            expect(answer).toEqual(await whole(await send(from, sent, '/nowhere')))
-            expect(answer.status).toBeGreaterThanOrEqual(400)
+            const missing = await whole(await send(from, sent, '/nowhere'))
+            expect(missing.status).toBeGreaterThanOrEqual(400)
+            // Where Next.js hands an action on to another page, it says 200 and puts "not found" into the body.
+            if (path === '/login') expect(answer.body).toBe(missing.body)
+            else expect(answer).toEqual(missing)
           } else if (path === '/admin/team') {
             expect(answer.headers.location ?? answer.headers['x-action-redirect']).toContain('/login')
           }
