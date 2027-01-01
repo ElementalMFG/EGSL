@@ -31,5 +31,5 @@
 
 ## Notes
 
-- Four decisions stand under "Owner Inputs Needed". The text follows the recommendations; a different answer changes FR-002, FR-005, FR-010 or FR-017 before planning.
+- Five decisions stand under "Owner Inputs Needed". The text follows the recommendations; a different answer changes FR-005, FR-010, FR-017, FR-028 or FR-029 before planning.
 - `aal2`, tables and services are named only in the assessment. The spec speaks of the sign-in service.
