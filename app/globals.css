@@ -422,6 +422,22 @@
   }
 }
 
+/* Centred words jump when only a part of them has arrived, so they get nearly their full height at once, never more. */
+@utility hero-words {
+  min-height: 44rem;
+
+  @media (width >= 40rem) {
+    min-height: 38rem;
+  }
+  /* From here it grows with the title. */
+  @media (width >= 48rem) {
+    min-height: min(26.5rem + 14.4vw, 38.5rem);
+  }
+  @media (width > 64rem) and (height < 51rem) {
+    min-height: 36.25rem;
+  }
+}
+
 /* The halo. Only its opacity changes: an animated filter would repaint the letters in every frame. */
 @utility title-breath {
   filter: drop-shadow(0 0 20px color-mix(in srgb, var(--neon-green) 70%, transparent));

@@ -112,7 +112,7 @@ async function CurrentPhone() {
 function Hero() {
   return (
     // It starts behind the header, which is clear at the top of the page.
-    <section className="relative isolate -mt-(--header-height) flex min-h-svh flex-col items-center px-4 pt-[calc(var(--header-height)+1.5rem)] pb-5 text-center">
+    <section className="relative isolate -mt-(--header-height) flex min-h-svh flex-col items-center px-4 pt-[calc(var(--header-height)+1.5rem)] pb-21 text-center">
       {/* The haze a second time, on this section only; it fades out where the next one starts. */}
       <div aria-hidden="true" className="haze pointer-events-none absolute inset-0 -z-20 mask-b-from-85%" />
       <SparkleScene />
@@ -123,7 +123,7 @@ function Hero() {
         <PauseEffects />
       </div>
 
-      <div className="my-auto flex w-full flex-col items-center gap-6 md:gap-7">
+      <div className="hero-words my-auto flex w-full flex-col items-center gap-6 md:gap-7">
         {/* Its limits leave room for the pause button beside it on a phone. */}
         <p
           className="arrive border-neon-green text-neon-green inline-flex max-w-[calc(100%-6.5rem)] items-center gap-2 rounded-full border-2 px-5 py-1.5 text-base font-semibold max-[22.5rem]:px-2 max-[22.5rem]:text-sm"
@@ -190,7 +190,8 @@ function Hero() {
         </ul>
       </div>
 
-      <div className="arrive mt-5" style={after(400)}>
+      {/* It stands in the padding below the words, which so have their place before it arrives. */}
+      <div className="arrive mt-5 -mb-16" style={after(400)}>
         {/* The link stands still and only its circle moves, so it is easy to press. The circle rests in the focus ring. */}
         <a href="#equipment" className="group relative block rounded-full">
           <span
