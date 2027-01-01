@@ -32,27 +32,38 @@ function after(html: string, text: string, start = 0) {
   return at + text.length
 }
 
-/** The site, with one page in two parts. The second one waits for `sendRest`. */
-async function inTwoParts(site: string, path: string, cut: (html: string) => number) {
+/**
+ * One page of the site in two parts, of which the second waits for `sendRest`. A route cannot answer in parts,
+ * so a small server does, which knows this page only. All else the browser asks for goes to the site itself.
+ */
+async function inTwoParts(page: Page, site: string, path: string, cut: (html: string) => number) {
   const whole = await fetch(new URL(path, site))
   const html = await whole.text()
   const at = cut(html)
   const rest = Promise.withResolvers<void>()
   const server = createServer(async (request, response) => {
-    if (request.url === path) {
-      response.writeHead(whole.status, { 'content-type': 'text/html; charset=utf-8' })
-      response.write(html.slice(0, at))
-      await rest.promise
-      response.end(html.slice(at))
+    if (request.url !== path) {
+      response.writeHead(404).end()
       return
     }
-    const answer = await fetch(new URL(request.url ?? '', site))
-    response.writeHead(answer.status, { 'content-type': answer.headers.get('content-type') ?? '' })
-    response.end(Buffer.from(await answer.arrayBuffer()))
+    response.writeHead(whole.status, { 'content-type': 'text/html; charset=utf-8' })
+    response.write(html.slice(0, at))
+    await rest.promise
+    response.end(html.slice(at))
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { origin } = new URL(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)
+  const address = origin + path
+  await page.route(
+    (url) => url.origin === origin && url.href !== address,
+    (route) => {
+      const url = new URL(route.request().url())
+      url.host = new URL(site).host
+      return route.continue({ url: url.href })
+    },
+  )
   return {
-    address: `http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`,
+    address,
     sendRest: rest.resolve,
     close: () => {
       rest.resolve()
@@ -121,7 +132,7 @@ for (const size of SIZES) {
       page,
       baseURL,
     }) => {
-      const site = await inTwoParts(baseURL!, '/', at)
+      const site = await inTwoParts(page, baseURL!, '/', at)
       try {
         await page.setViewportSize(size)
         await watchShifts(page)
@@ -200,7 +211,7 @@ const SHORT_PAGES: { path: string; width: number; height: number; cuts: (keyof t
 for (const { path, width, height, cuts } of SHORT_PAGES) {
   for (const where of cuts) {
     test(`${path} cut ${where} does not jump at ${width} by ${height}`, async ({ page, baseURL }) => {
-      const site = await inTwoParts(baseURL!, path, FOOTER_CUTS[where])
+      const site = await inTwoParts(page, baseURL!, path, FOOTER_CUTS[where])
       try {
         await page.setViewportSize({ width, height })
         await watchShifts(page)
