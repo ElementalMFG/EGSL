@@ -2,8 +2,9 @@ const SQUARE =
   /<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)" style="fill:(black|white);stroke:none" \/>/g
 
 /**
- * The same QR code in a small part of its size. The service draws each of the thousands of squares by itself, and
- * without scripts the picture travels with the form each time. A picture drawn in another way stays as it is.
+ * The same QR code in a small part of its size, without a ground of its own. The service draws each of the
+ * thousands of squares by itself, and without scripts the picture travels with the form each time. A picture drawn in
+ * another way stays as it is.
  */
 export function smallQrCode(picture: string): string {
   const size = /<svg width="(\d+)" height="\1"/.exec(picture)?.[1]
@@ -31,6 +32,6 @@ export function smallQrCode(picture: string): string {
     else shapes.push({ x, y, width })
   }
   const path = shapes.map(({ x, y, width }) => `M${x} ${y}h${width}v${side}h-${width}z`).join('')
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><path fill="white" d="M0 0h${size}v${size}h-${size}z"/><path shape-rendering="crispEdges" d="${path}"/></svg>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><path shape-rendering="crispEdges" d="${path}"/></svg>`
   return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`
 }

@@ -21,6 +21,15 @@ const PUBLIC: Record<string, string> = {
   'app/(site)/error.tsx': 'a fault of a page',
   'app/(site)/page.tsx': 'home',
   'app/(site)/contact/page.tsx': 'contact',
+  'app/(site)/(auth)/login/page.tsx': 'the way in; who is signed in already goes straight on',
+  'app/(site)/(auth)/login/admin/page.tsx':
+    'shows an admin their own next step by readAccess() and leads everybody else on',
+  'lib/auth/actions.ts signIn': 'the way in',
+  'lib/auth/actions.ts giveAdminPassword': 'a way in: checks a password, for the person of the session only',
+  'lib/auth/actions.ts giveSetupCode': 'before an admin is in: admin-apps.ts checks the session and its step',
+  'lib/auth/actions.ts giveAppCode': 'before an admin is in: admin-apps.ts checks the session and its step',
+  'lib/auth/actions.ts addSetupApp': 'before an admin is in: admin-apps.ts checks the session and its step',
+  'lib/auth/actions.ts switchAccount': 'signs this browser out, and nothing else',
   'app/api/jobs/tick/route.ts POST': 'the clock, which brings a secret (tests/jobs/tick.test.ts)',
   // Samples, only built with ENABLE_REFERENCE_PAGE.
   'app/design/layout.tsx': 'reference page',
@@ -29,6 +38,9 @@ const PUBLIC: Record<string, string> = {
   'app/design/admin/page.tsx': 'reference page',
   'app/design/admin/[section]/page.tsx': 'reference page',
   'app/design/admin/[section]/page.tsx generateMetadata': 'reference page',
+  'app/design/admin/fault/error.tsx': 'reference page',
+  'app/design/admin/fault/page.tsx': 'reference page',
+  'app/design/admin/loading/page.tsx': 'reference page',
   'app/design/faults/frame/page.tsx': 'reference page',
   'app/design/faults/page/error.tsx': 'reference page',
   'app/design/faults/page/layout.tsx': 'reference page',
@@ -54,7 +66,7 @@ const SECRET_KEY: Record<string, string[]> = {
   'lib/auth/service-client': ['lib/auth/service.ts', 'lib/auth/session.ts', 'lib/auth/visit.ts'],
   // visit.ts hands out a client with the key; the other two can sign people in and add admins' apps.
   'lib/auth/visit': ['lib/auth/admin-apps.ts', 'lib/auth/providers.ts', 'lib/auth/service.ts'],
-  'lib/auth/admin-apps': ['lib/auth/service.ts'],
+  'lib/auth/admin-apps': ['lib/auth/actions.ts', 'lib/auth/service.ts'],
   'lib/auth/providers': [],
   'lib/jobs/database': ['lib/email/send.ts', 'lib/jobs/kinds.ts', 'lib/jobs/run.ts'],
 }
@@ -64,9 +76,17 @@ const FETCHES_THE_TOKEN = ['lib/auth/session.ts', 'lib/auth/visit.ts']
 
 type Source = { path: string; text: string }
 
+/** What stands in for an admin page that failed. It cannot ask anybody, so it may hold nothing. */
+const STAND_IN = 'app/admin/error.tsx'
+const HARMLESS = /^(react|next\/(link|error)|lucide-react|@\/components\/(ui|blocks)\/[\w-]+)$/
+const holdsNothing = ({ path, text }: Source) =>
+  path === STAND_IN &&
+  !/\b(async|await|fetch|process)\b/.test(text) &&
+  importsOf(path, text).every((from) => HARMLESS.test(from))
+
 /** What is wrong with these entries, in words. */
 function faults(files: Source[], open: Record<string, string>, signedIn: Record<string, string> = {}) {
-  const entries = files.flatMap(({ path, text }) => scan(path, text))
+  const entries = files.filter((file) => !holdsNothing(file)).flatMap(({ path, text }) => scan(path, text))
   const names = new Set(entries.map(({ name }) => name))
   return [
     ...entries.flatMap(({ name, area, guard }) => {
@@ -271,6 +291,21 @@ describe('the check itself', () => {
   it('lets no list open what is below /admin', () => {
     const file = { path: 'app/(site)/admin/page.tsx', text: guard + page('await requireUser()') }
     expect(faults([file], { [file.path]: 'no' }, { [file.path]: 'no' })).toHaveLength(1)
+  })
+
+  it('lets what stands in for an admin page hold nothing but its own words', () => {
+    const standIn = (path: string, text: string) => check(path, text)
+    const plain = "import { Skeleton } from '@/components/ui/skeleton'\nexport default () => Skeleton({})"
+    expect(standIn('app/admin/error.tsx', plain)).toEqual([])
+    expect(standIn('app/admin/team/error.tsx', plain)).toHaveLength(1)
+    expect(standIn('app/admin/page.tsx', plain)).toHaveLength(1)
+    for (const text of [
+      `import { read } from '@/lib/auth/team'\n${plain}`,
+      `import { Admins } from '@/components/admin/admins'\n${plain}`,
+      'export default async function Loading() { return fetch(x) }',
+    ]) {
+      expect(standIn('app/admin/error.tsx', text)).toHaveLength(1)
+    }
   })
 
   it('finds an entry of a list that is gone', () => {
