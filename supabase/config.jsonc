@@ -339,18 +339,14 @@
     //   "inactivity_timeout": "8h"
     // },
 
-    // This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
-    // "hook": {
-    //   "before_user_created": {
-    //     "enabled": true,
-    //     "uri": "pg-functions://postgres/auth/before-user-created-hook"
-    //   },
-    //   // This hook runs before a token is issued and allows you to add additional claims based on the authentication method used.
-    //   "custom_access_token": {
-    //     "enabled": true,
-    //     "uri": "pg-functions://<database>/<schema>/<hook_name>"
-    //   }
-    // },
+    "hook": {
+      // Asked instead of sending an email. It does nothing: our server sends every email (specs/006 research
+      // R2), so the service can send none, whoever calls it. The function is in the migration sign_in_gates.
+      "send_email": {
+        "enabled": true,
+        "uri": "pg-functions://postgres/public/auth_sends_nothing",
+      },
+    },
 
     // Multi-factor-authentication is available to Supabase Pro plan.
     "mfa": {

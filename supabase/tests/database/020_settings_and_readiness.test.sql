@@ -45,6 +45,13 @@ select results_eq(
       order by key collate "C" $$,
   $$ values
        ('alerts.recipients', 'todo_owner', false),
+       ('auth.admin_idle_minutes', 'set', false),
+       ('auth.admin_max_hours', 'set', false),
+       ('auth.customer_idle_days', 'set', false),
+       ('auth.history_days', 'set', false),
+       ('auth.password_tries', 'set', false),
+       ('auth.password_tries_per_address', 'set', false),
+       ('auth.pause_minutes', 'set', false),
        ('business.mission', 'set', true),
        ('business.name', 'set', true),
        ('business.service_area', 'todo_owner', false),
@@ -56,6 +63,7 @@ select results_eq(
        ('contact.address', 'todo_owner', false),
        ('contact.email', 'todo_owner', false),
        ('contact.phone', 'todo_owner', false),
+       ('email.daily_allowance', 'set', false),
        ('hours.weekly', 'todo_owner', false),
        ('policy.cancellation', 'todo_owner', false),
        ('policy.damage_waiver', 'todo_owner', false),
@@ -89,7 +97,9 @@ select is(
     ('social.instagram', 'https://instagram.com/e.g._sound_and_lighting/')
   ) as s(key, expected);
 
-create temp table seeded_keys as select key from public.business_settings;
+-- The limits of sign-in have a value in the code as well, so a missing one does not stop the launch.
+create temp table seeded_keys as
+  select key from public.business_settings where key not like 'auth.%' and key not like 'email.%';
 grant select on seeded_keys to authenticated;
 
 -- Launch readiness on the seeded settings --------------------------------------------------------
@@ -510,14 +520,15 @@ select results_eq(
   $$ values ('social.facebook', 'missing'), ('zz020.extra', 'waiting for the owner') $$,
   'a todo_owner setting that is not required is reported too');
 
--- Also keeps the function's list of required keys equal to supabase/seed/10-settings.sql.
+-- Also keeps the function's list of required keys equal to supabase/seed/10-settings.sql, without the
+-- limits of sign-in.
 delete from public.business_settings;
 select results_eq(
   $$ select item collate "default", reason collate "default" from public.launch_readiness()
       order by item collate "C" $$,
   $$ select key collate "default", 'missing' collate "default" from seeded_keys
       order by key collate "C" $$,
-  'with no settings, exactly the seeded keys are reported as missing');
+  'with no settings, exactly the seeded keys that need an owner''s answer are reported as missing');
 select is((select count(*) from public.launch_readiness()), 23::bigint,
   'with no settings, all 23 keys are listed');
 reset role;

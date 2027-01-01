@@ -1,0 +1,665 @@
+-- 006 Task 3 (T007; US1, US2, US6, FR-013, FR-016, FR-017, FR-028, SC-004): the record of sign-in attempts,
+-- the limits and pauses, the alerts and the clean-up. Tries at the same moment: tests/db (T013).
+begin;
+\ir support/sign_in.psql
+select plan(185);
+
+-- Objects and rights -------------------------------------------------------------------------------
+
+select columns_are('public', 'sign_in_events',
+  array['id', 'at', 'kind', 'result', 'user_id', 'address_hash', 'ip', 'device', 'new_device',
+        'mark_hash', 'email_kind'],
+  'sign_in_events has the data-model columns, the mark that counts and the kind of email');
+select columns_are('public', 'browser_marks', array['mark_hash', 'user_id', 'last_used_at'],
+  'browser_marks has the data-model columns');
+select col_is_pk('public', 'browser_marks', array['mark_hash', 'user_id'], 'a mark and a person are one key');
+
+select results_eq(
+  $$ select c.relname::text collate "default", a.grantee::regrole::text, a.privilege_type
+       from pg_class c, aclexplode(c.relacl) a
+      where c.oid in ('public.sign_in_events'::regclass, 'public.browser_marks'::regclass)
+        and a.grantee in (0, 'anon'::regrole, 'authenticated'::regrole, 'service_role'::regrole)
+      order by 1, 2, 3 $$,
+  $$ values ('sign_in_events', 'authenticated', 'SELECT'), ('sign_in_events', 'service_role', 'SELECT') $$,
+  'events may only be read, and not by visitors; marks by no API role');
+select results_eq(
+  $$ select f.name, has_function_privilege('anon', f.name, 'execute'),
+            has_function_privilege('authenticated', f.name, 'execute'),
+            has_function_privilege('service_role', f.name, 'execute'),
+            has_function_privilege('supabase_auth_admin', f.name, 'execute')
+       from unnest(array[
+              'public.sign_in_gate(text, bytea, uuid, inet, bytea)',
+              'public.sign_in_result(bigint, text, uuid, text, bytea)',
+              'public.email_gate(text, bytea, inet, boolean)', 'public.clean_up_sign_in()',
+              'public.auth_sends_nothing(jsonb)', 'public.sign_in_setting(text)',
+              'public.sign_in_is_paused(public.sign_in_events, timestamptz)',
+              'public.tell_about_pause(public.sign_in_events, timestamptz)',
+              'public.business_day(timestamptz)', 'public.emails_sent_today(timestamptz)'
+            ]) with ordinality as f(name, position)
+      order by f.position $$,
+  $$ values ('public.sign_in_gate(text, bytea, uuid, inet, bytea)', false, false, true, false),
+            ('public.sign_in_result(bigint, text, uuid, text, bytea)', false, false, true, false),
+            ('public.email_gate(text, bytea, inet, boolean)', false, false, true, false),
+            ('public.clean_up_sign_in()', false, false, true, false),
+            ('public.auth_sends_nothing(jsonb)', false, false, false, true),
+            ('public.sign_in_setting(text)', false, false, false, false),
+            ('public.sign_in_is_paused(public.sign_in_events, timestamptz)', false, false, false, false),
+            ('public.tell_about_pause(public.sign_in_events, timestamptz)', false, false, false, false),
+            ('public.business_day(timestamptz)', false, false, false, false),
+            ('public.emails_sent_today(timestamptz)', false, false, false, false) $$,
+  'the server calls the gates, the sign-in service only its hook, and nobody the parts');
+
+-- The send-email hook ------------------------------------------------------------------------------
+
+-- As the owner: this role cannot become the service's.
+select is(public.auth_sends_nothing('{"user": {"id": "x"}, "email_data": {"token": "1"}}'), '{}'::jsonb,
+  'the hook of the sign-in service answers with nothing');
+
+-- People and helpers -------------------------------------------------------------------------------
+
+-- Only rows of this test. The rollback brings the others back.
+delete from public.jobs;
+delete from public.email_log;
+delete from public.sign_in_events;
+delete from public.browser_marks;
+update public.business_settings set value = '"TODO(owner)"', status = 'todo_owner', is_public = false
+ where key = 'business.timezone';
+
+-- ...8001 ann and ...8002 ben are customers, ...8003 and ...8004 are admins.
+insert into auth.users (id, email, email_confirmed_at, created_at) values
+  ('00000000-0000-4000-8000-000000008001', 'ann-080@example.test', now(), now()),
+  ('00000000-0000-4000-8000-000000008002', 'ben-080@example.test', now(), now()),
+  ('00000000-0000-4000-8000-000000008003', 'adi-080@example.test', now(), now()),
+  ('00000000-0000-4000-8000-000000008004', 'ada-080@example.test', now(), now());
+insert into public.admin_users (user_id) values
+  ('00000000-0000-4000-8000-000000008003'), ('00000000-0000-4000-8000-000000008004');
+
+create function pg_temp.person(who text) returns uuid language sql immutable as $$
+  select case who when 'ann' then '00000000-0000-4000-8000-000000008001'::uuid
+                  when 'ben' then '00000000-0000-4000-8000-000000008002'
+                  when 'adi' then '00000000-0000-4000-8000-000000008003'
+                  when 'ada' then '00000000-0000-4000-8000-000000008004' end;
+$$;
+create function pg_temp.hash(what text) returns bytea language sql immutable as
+  $$ select sha256(what::bytea) $$;
+
+-- One try as our server. `who` stands for the address; people who are not in the list above are unknown.
+-- Without a result the try stays open. Returns the decision. Where nobody looks at it, count() hides it: a
+-- printed "ok" would be taken for a passed test.
+create function pg_temp.try(who text, visitor int, result text default 'wrong', mark text default null,
+                            kind text default 'password') returns text
+language plpgsql as $$
+declare
+  gate record;
+begin
+  perform tests.as_server();
+  select * into gate from public.sign_in_gate(kind,
+    case when kind not in ('app_code', 'setup_code') then pg_temp.hash(who) end,
+    pg_temp.person(who), ('10.0.0.' || visitor)::inet, pg_temp.hash(mark));
+  perform set_config('t.event', gate.event_id::text, true);
+  if gate.decision = 'ok' and result is not null then
+    perform set_config('t.new', public.sign_in_result(gate.event_id, result, pg_temp.person(who),
+      'Firefox on Linux', pg_temp.hash(mark))::text, true);
+  end if;
+  reset role;
+  return gate.decision;
+end;
+$$;
+-- The decisions of several tries in a row.
+create function pg_temp.tries(n int, who text, visitor int, result text default 'wrong',
+                              mark text default null, kind text default 'password') returns text
+language sql as $$
+  select string_agg(pg_temp.try(who, visitor, result, mark, kind), ' ') from generate_series(1, n);
+$$;
+create function pg_temp.pass(pause interval) returns void language sql as
+  'update public.sign_in_events set at = at - pause';
+create function pg_temp.start_over() returns void language sql as $$
+  delete from public.sign_in_events;
+  delete from public.browser_marks;
+  delete from public.jobs;
+$$;
+create function pg_temp.setting(name text, new_value jsonb) returns void language sql as $$
+  insert into public.business_settings (key, value, status) values (name, new_value, 'set')
+  on conflict (key) do update set value = excluded.value, status = excluded.status;
+$$;
+create function pg_temp.today() returns text language sql as
+  $$ select to_char(now() at time zone 'UTC', 'YYYY-MM-DD') $$;
+
+-- What is written ----------------------------------------------------------------------------------
+
+select is(pg_temp.try('ann', 1, null), 'ok', 'a first try may go on');
+select results_eq(
+  $$ select kind, result, user_id, address_hash, host(ip), device, new_device, mark_hash,
+            at between now() and clock_timestamp()
+       from public.sign_in_events $$,
+  $$ values ('password', 'open', pg_temp.person('ann'), pg_temp.hash('ann'), '10.0.0.1', null::text,
+             false, null::bytea, true) $$,
+  'and is written as open at once');
+
+select tests.as_server();
+select is(public.sign_in_result(current_setting('t.event')::bigint, 'wrong', null, repeat('x', 200), null),
+  false, 'its result closes it');
+select is(public.sign_in_result(current_setting('t.event')::bigint, 'ok', pg_temp.person('ann'), 'y',
+  pg_temp.hash('m')), false, 'a second result changes nothing');
+reset role;
+select results_eq(
+  $$ select result, user_id, device, (select count(*) from public.browser_marks) from public.sign_in_events $$,
+  $$ values ('wrong', pg_temp.person('ann'), repeat('x', 120), 0::bigint) $$,
+  'the event keeps its first result, its person and 120 characters of the device');
+
+select count(pg_temp.try('ann', 1, null));
+select set_config('t.first', current_setting('t.event'), true);
+select count(pg_temp.try('ann', 1, null));
+select tests.as_server();
+select public.sign_in_result(current_setting('t.first')::bigint, 'refused', null, null, null);
+reset role;
+select results_eq(
+  $$ select id = current_setting('t.first')::bigint, result from public.sign_in_events
+      where result <> 'wrong' order by id $$,
+  $$ values (true, 'refused'), (false, 'open') $$, 'of two open tries the named one is closed');
+
+select tests.as_server();
+select throws_ok(format('select public.sign_in_result(%s, %L, null, null, null)',
+    current_setting('t.event'), v.result), '22023', null, format('no result of a try: %s', v.result))
+  from (values ('open'), ('paused'), ('nonsense'), (null)) as v(result);
+select throws_ok(format('select public.sign_in_result(%s, ''ok'', null, null, null)', e.id), '22023', null,
+  'a success needs a person')
+  from (select (public.sign_in_gate('code', pg_temp.hash('nobody'), null, '10.0.0.9', null)).event_id as id) e;
+select throws_ok($$ select public.sign_in_result(-1, 'ok', null, null, null) $$, 'P0002', null,
+  'a try that does not exist cannot be closed');
+select throws_ok(format('select * from public.sign_in_gate(%s, ''10.0.0.1'', null)', v.args), v.code, null,
+  format('refused: %s', v.args))
+  from (values ('''email_request'', pg_temp.hash(''ann''), null', '22023'),
+               ('''password'', null, null', '22023'), ('''code'', null, null', '22023'),
+               ('''app_code'', pg_temp.hash(''ann''), null', '22023'), ('''setup_code'', null, null', '22023'),
+               ('''nonsense'', null, null', '23514'), ('null, null, null', '23502'),
+               ('''password'', ''ann@example.test'', null', '23514')) as v(args, code);
+select throws_ok(
+  $$ select * from public.sign_in_gate('link', null, null, '2001:db8:1:2:3::', null) $$, '23514', null,
+  'an IPv6 address that is not the one of its /64 is refused');
+select lives_ok(
+  $$ select * from public.sign_in_gate('link', null, null, '2001:db8:1:2::', null) $$, 'its /64 is taken');
+reset role;
+
+-- Five wrong tries of one visitor for one address ---------------------------------------------------
+
+select pg_temp.start_over();
+select is(pg_temp.tries(6, 'ann', 1), 'ok ok ok ok ok paused', 'after five wrong passwords the sixth is paused');
+select is(pg_temp.try('ann', 2), 'ok', 'another visitor is not');
+select is(pg_temp.try('ben', 1), 'ok', 'nor another address');
+select is(pg_temp.try('ann', 1, kind => 'code'), 'ok', 'nor the code from an email');
+select is(pg_temp.try('ann', 1, kind => 'link'), 'ok', 'nor the link');
+select is(pg_temp.try('ann', 1, kind => 'google'), 'ok', 'nor another way');
+select is(
+  (select count(*) from public.sign_in_events where result = 'paused'), 1::bigint, 'the paused try is written');
+select pg_temp.pass('14 minutes 50 seconds');
+select is(pg_temp.try('ann', 1), 'paused', 'the pause lasts 15 minutes');
+select pg_temp.pass('15 seconds');
+select is(pg_temp.try('ann', 1), 'ok', 'and not longer, whatever was tried during it');
+
+-- The pause counts from the fifth, not from the first.
+select pg_temp.start_over();
+select count(pg_temp.tries(4, 'ann', 1));
+select pg_temp.pass('14 minutes');
+select is(pg_temp.tries(2, 'ann', 1), 'ok paused', 'five within 15 minutes pause');
+select pg_temp.pass('14 minutes');
+select is(pg_temp.try('ann', 1), 'paused', 'for 15 minutes from the fifth, though four are older now');
+select pg_temp.start_over();
+select count(pg_temp.tries(4, 'ann', 1));
+select pg_temp.pass('15 minutes 1 second');
+select is(pg_temp.tries(5, 'ann', 1), 'ok ok ok ok ok', 'four older ones do not count');
+
+select pg_temp.start_over();
+select is(pg_temp.tries(6, 'ann', 1, null), 'ok ok ok ok ok paused', 'open tries count as wrong');
+select pg_temp.start_over();
+select is(pg_temp.tries(8, 'ann', 1, 'refused'), repeat('ok ', 7) || 'ok',
+  'tries the service could not judge do not count');
+select is(pg_temp.tries(8, 'ann', 1, 'ok'), repeat('ok ', 7) || 'ok', 'nor right ones');
+
+select pg_temp.start_over();
+select is(pg_temp.tries(6, 'nobody', 1), 'ok ok ok ok ok paused', 'an unknown address gets the same');
+select results_eq(
+  $$ select result, count(*), bool_and(user_id is null) from public.sign_in_events group by 1 order by 1 $$,
+  $$ values ('paused', 1::bigint, true), ('wrong', 5::bigint, true) $$, 'and the same events, without a person');
+
+select pg_temp.start_over();
+select is(pg_temp.tries(6, 'ann', 1, kind => 'code'), 'ok ok ok ok ok paused', 'codes from emails pause too');
+select is(pg_temp.try('ann', 1), 'ok', 'and not the password');
+select is((select count(*) from public.jobs), 0::bigint, 'without an email');
+
+-- Fifty an hour from everywhere, and marked browsers -----------------------------------------------
+
+select pg_temp.start_over();
+select count(pg_temp.try('ann', 200, 'ok', 'anns'));
+select count(pg_temp.try('ben', 201, 'ok', 'bens'));
+select is((select string_agg(distinct pg_temp.tries(5, 'ann', v), ' ') from generate_series(1, 9) v),
+  'ok ok ok ok ok', '45 wrong passwords from nine visitors');
+select count(pg_temp.tries(4, 'ann', 10));
+select count(pg_temp.try('ann', 1, mark => 'anns'));
+select is(pg_temp.tries(2, 'ann', 11), 'ok paused', 'the fiftieth in an hour pauses every visitor; one of a marked browser was not counted');
+select is(pg_temp.try('ann', 12, mark => 'bens'), 'paused', 'also one with the mark of somebody else');
+select is(pg_temp.try('ann', 13, mark => 'made-up'), 'paused', 'or a mark nobody gave');
+select is(pg_temp.try('ann', 1, mark => 'anns'), 'ok', 'a browser with the mark is not, even at a paused address');
+select is(pg_temp.try('ben', 12), 'ok', 'nor is another address');
+select is(pg_temp.tries(4, 'ann', 14, mark => 'anns'), 'ok ok ok paused',
+  'a marked browser has five tries of its own, wherever it is');
+select pg_temp.pass('15 minutes 1 second');
+select is(pg_temp.try('ann', 15), 'paused', 'the count of the hour goes on');
+select pg_temp.pass('45 minutes');
+select is(pg_temp.try('ann', 15), 'ok', 'and ends with it');
+
+select pg_temp.start_over();
+select count(pg_temp.try('ann', 1, 'ok', 'anns'));
+select is(pg_temp.tries(6, 'ann', 1, mark => 'anns'), 'ok ok ok ok ok paused', 'a marked browser is paused');
+select is(pg_temp.try('ann', 1), 'ok', 'and takes nothing from others at the same address');
+
+select pg_temp.start_over();
+select count(pg_temp.tries(5, 'nobody', v)) from generate_series(1, 10) v;
+select is(pg_temp.try('nobody', 11), 'paused', 'fifty for an unknown address pause too');
+select pg_temp.start_over();
+select count(pg_temp.tries(5, 'ann', v, kind => 'code')) from generate_series(1, 10) v;
+select is(pg_temp.try('ann', 11, kind => 'code'), 'paused', 'fifty wrong codes for one address pause');
+
+-- App codes count per person -----------------------------------------------------------------------
+
+select pg_temp.start_over();
+select is(pg_temp.tries(6, 'adi', 1, kind => 'app_code'), 'ok ok ok ok ok paused', 'five wrong app codes pause');
+select is(pg_temp.try('ada', 1, kind => 'app_code'), 'ok', 'only for that person');
+select is(pg_temp.try('adi', 2, kind => 'app_code'), 'ok', 'and that visitor');
+select is((select string_agg(distinct pg_temp.tries(4, 'adi', v, kind => 'app_code'), ' ')
+             from generate_series(3, 13) v), 'ok ok ok ok', '44 more from other visitors');
+select is(pg_temp.try('adi', 20, kind => 'app_code'), 'paused', 'fifty in an hour pause every visitor');
+select is(pg_temp.try('adi', 20, 'ok', kind => 'password'), 'ok', 'not the password');
+insert into public.browser_marks (mark_hash, user_id) values (pg_temp.hash('adis'), pg_temp.person('adi'));
+select is(pg_temp.try('adi', 1, 'ok', 'adis', 'app_code'), 'ok', 'and not the browser with the mark');
+select is(pg_temp.tries(6, 'adi', 30, kind => 'setup_code'), 'ok ok ok ok ok paused', 'set-up codes pause too');
+
+-- Marks and new devices ----------------------------------------------------------------------------
+
+select pg_temp.start_over();
+select count(pg_temp.try('ann', 1, 'wrong', 'laptop'));
+select is((select count(*) from public.browser_marks), 0::bigint, 'a wrong try marks no browser');
+select count(pg_temp.try('ann', 1, 'ok', 'laptop', 'code'));
+select is(current_setting('t.new'), 'false', 'the first sign-in of a person is not a new device');
+select results_eq(
+  $$ select mark_hash, user_id, last_used_at between now() and clock_timestamp() from public.browser_marks $$,
+  $$ values (pg_temp.hash('laptop'), pg_temp.person('ann'), true) $$, 'a success marks the browser');
+select count(pg_temp.try('ann', 2, 'ok', 'phone', 'google'));
+select is(current_setting('t.new'), 'true', 'the next browser is new');
+select results_eq(
+  $$ select new_device, device from public.sign_in_events where id = current_setting('t.event')::bigint $$,
+  $$ values (true, 'Firefox on Linux') $$, 'the event says so');
+select results_eq(
+  'select kind, key, payload from public.jobs',
+  $$ select 'new_device', 'new_device:' || current_setting('t.event'),
+            jsonb_build_object('user_id', pg_temp.person('ann'),
+                               'event_id', current_setting('t.event')::bigint) $$,
+  'and the person is told by one job that holds ids only');
+update public.browser_marks set last_used_at = now() - interval '9 days';
+select count(pg_temp.try('ann', 3, 'ok', 'phone', 'password'));
+select is(current_setting('t.new'), 'false', 'a marked browser is not new, whatever the way');
+select is((select last_used_at >= now() from public.browser_marks where mark_hash = pg_temp.hash('phone')),
+  true, 'and its mark was used just now');
+select count(pg_temp.try('ann', 3, 'ok', null, 'link'));
+select is(current_setting('t.new'), 'true', 'a browser without any mark is new');
+select count(pg_temp.try('ben', 1, 'ok', 'laptop'));
+select is(current_setting('t.new'), 'false', 'the first sign-in of another person in the same browser is not');
+select is((select count(*) from public.browser_marks where mark_hash = pg_temp.hash('laptop')), 2::bigint,
+  'one browser can carry the mark of two people');
+
+-- An account older than the history: nobody can tell whether it is the first time, so the person hears.
+select pg_temp.start_over();
+update auth.users set email_confirmed_at = now() - interval '91 days' where id = pg_temp.person('ben');
+select count(pg_temp.try('ben', 1, 'ok', 'tablet'));
+select is(current_setting('t.new'), 'true', 'an old account without any history counts as a new device');
+
+select pg_temp.start_over();
+select count(pg_temp.try('ann', 1, 'ok', 'laptop'));
+select count(pg_temp.try('ann', 1, 'ok', 'phone'));
+select count(pg_temp.try('ben', 1, 'ok', 'laptop'));
+select count(pg_temp.try('ann', 1, 'ok', 'phone', 'sign_out_everywhere'));
+select is(current_setting('t.new'), 'false', 'signing out everywhere is no sign-in');
+select results_eq(
+  'select mark_hash, user_id from public.browser_marks order by user_id',
+  $$ values (pg_temp.hash('phone'), pg_temp.person('ann')), (pg_temp.hash('laptop'), pg_temp.person('ben')) $$,
+  '"everywhere else" takes the marks of all other browsers of this person');
+select count(pg_temp.try('ann', 1, 'ok', null, 'sign_out_everywhere'));
+select is((select count(*) from public.browser_marks where user_id = pg_temp.person('ann')), 0::bigint,
+  'and "everywhere" takes them all');
+select count(pg_temp.try('ann', 1, 'ok', 'phone', 'password_set'));
+select is((select count(*) from public.browser_marks where user_id = pg_temp.person('ann')), 0::bigint,
+  'a new password marks no browser');
+
+-- A password or a mailbox alone must not give an admin's mark: it lifts the limit on app codes.
+select pg_temp.start_over();
+select count(pg_temp.try('adi', 1, 'ok', 'desk', 'password'));
+select count(pg_temp.try('adi', 1, 'ok', 'desk', 'link'));
+select is(current_setting('t.new'), 'true', 'an admin hears about an unmarked browser');
+select is((select count(*) from public.browser_marks), 0::bigint, 'which gets no mark by password or link');
+select count(pg_temp.try('adi', 1, 'ok', 'desk', 'app_code'));
+select is(current_setting('t.new'), 'false', 'the app code does not tell a second time');
+select is((select count(*) from public.browser_marks), 1::bigint, 'but it gives the mark');
+
+-- Emails about pauses ------------------------------------------------------------------------------
+
+select pg_temp.start_over();
+select count(pg_temp.tries(7, 'ann', 1));
+select count(pg_temp.tries(7, 'ann', 2));
+select count(pg_temp.tries(7, 'nobody', 1));
+select results_eq(
+  $$ select kind, key, payload ->> 'user_id', payload - 'user_id' - 'event_id' from public.jobs $$,
+  $$ values ('pause_notice', 'pause_notice:password:' || pg_temp.person('ann') || ':' || pg_temp.today(),
+             pg_temp.person('ann')::text, '{}'::jsonb) $$,
+  'the owner of a known address is told once a day, with ids only; for an unknown one nobody is');
+
+-- The day is the one of the business.
+select pg_temp.start_over();
+select pg_temp.setting('business.timezone', '"Pacific/Kiritimati"');
+select count(pg_temp.tries(6, 'ann', 1));
+select pg_temp.setting('business.timezone', '"Pacific/Pago_Pago"');
+select count(pg_temp.tries(6, 'ann', 2));
+select is((select count(distinct key) from public.jobs), 2::bigint,
+  'where it is another day at the same moment, it is another email');
+select ok(exists (select 1 from public.jobs where key like
+    '%:' || to_char(now() at time zone 'Pacific/Kiritimati', 'YYYY-MM-DD')), 'the day of its time zone');
+update public.business_settings set value = '"TODO(owner)"', status = 'todo_owner'
+ where key = 'business.timezone';
+
+select pg_temp.start_over();
+select count(pg_temp.tries(5, 'adi', 1, kind => 'app_code'));
+select results_eq(
+  $$ select kind, payload ->> 'user_id', payload ->> 'about_user_id', payload ? 'event_id'
+       from public.jobs order by 2 $$,
+  $$ select 'pause_notice', a.user_id::text, pg_temp.person('adi')::text, true
+       from public.admin_users a order by 2 $$,
+  'with the fifth wrong app code every admin has a job of their own');
+
+-- The settings --------------------------------------------------------------------------------------
+
+select results_eq(
+  $$ select key, value, status, is_public, coalesce(description, '') <> '' from public.business_settings
+      where key like 'auth.%' or key like 'email.%' order by key collate "C" $$,
+  $$ values ('auth.admin_idle_minutes', '120'::jsonb, 'set', false, true),
+            ('auth.admin_max_hours', '12', 'set', false, true),
+            ('auth.customer_idle_days', '30', 'set', false, true),
+            ('auth.history_days', '90', 'set', false, true),
+            ('auth.password_tries', '5', 'set', false, true),
+            ('auth.password_tries_per_address', '50', 'set', false, true),
+            ('auth.pause_minutes', '15', 'set', false, true),
+            ('email.daily_allowance', '100', 'set', false, true) $$,
+  'the seeded settings of sign-in');
+create temp table seeded as
+  select key, value from public.business_settings where key like 'auth.%' or key like 'email.%';
+select pg_temp.setting(key, '7') from seeded;
+select is(public.sign_in_setting(key), 7, 'a changed setting counts: ' || key) from seeded;
+select pg_temp.setting(s.key, v.value) from seeded s, (values ('"7"'::jsonb)) v(value);
+select is(public.sign_in_setting(key), value::text::int, 'unusable text means the seeded value: ' || key)
+  from seeded;
+create function pg_temp.tries_with(new_value jsonb) returns int language plpgsql as $$
+begin
+  perform pg_temp.setting('auth.password_tries', new_value);
+  return public.sign_in_setting('auth.password_tries');
+end;
+$$;
+select is(pg_temp.tries_with('999999'), 999999, 'the largest number');
+select is(pg_temp.tries_with(v.value), 5, format('unusable: %s', v.value))
+  from unnest(array['0', '-3', '2.5', '1000000', 'true', '[5]']::jsonb[]) as v(value);
+delete from public.business_settings where key in (select key from seeded);
+select is(public.sign_in_setting(key), value::text::int, 'a missing one too: ' || key) from seeded;
+select throws_ok($$ select public.sign_in_setting('auth.no_such') $$, '22023', null,
+  'a name with a typing error is an error, not "no limit"');
+
+select pg_temp.start_over();
+select pg_temp.setting('auth.password_tries', '2');
+select pg_temp.setting('auth.password_tries_per_address', '4');
+select pg_temp.setting('auth.pause_minutes', '5');
+select is(pg_temp.tries(3, 'ann', 1), 'ok ok paused', 'the limit per visitor follows its setting');
+select count(pg_temp.tries(2, 'ann', 2));
+select is(pg_temp.try('ann', 3), 'paused', 'and the one per address');
+select pg_temp.start_over();
+select count(pg_temp.tries(3, 'ann', 1));
+select pg_temp.pass('5 minutes 1 second');
+select is(pg_temp.try('ann', 1), 'ok', 'and the length of the pause');
+delete from public.business_settings where key in (select key from seeded);
+insert into public.business_settings (key, value, status) select key, value, 'set' from seeded;
+
+-- Emails that strangers can ask for ----------------------------------------------------------------
+
+create function pg_temp.ask(who text, visitor int, strict boolean default false, kind text default 'sign_in',
+                            n int default 1) returns text
+language plpgsql as $$
+declare
+  answers text[];
+begin
+  perform tests.as_server();
+  for i in 1..n loop
+    answers := answers || public.email_gate(kind, pg_temp.hash(who), ('10.0.1.' || visitor)::inet, strict);
+  end loop;
+  reset role;
+  return array_to_string(answers, ' ');
+end;
+$$;
+
+select pg_temp.start_over();
+select is(pg_temp.ask('ann', 1, n => 4), 'ok ok ok quiet', 'three emails of a kind an hour for one address');
+select is(pg_temp.ask('ann', 2), 'quiet', 'whoever asks');
+select is(pg_temp.ask('ann', 1, kind => 'reset'), 'ok', 'another kind has its own count');
+select is(pg_temp.ask('nobody', 1, n => 4), 'ok ok ok quiet', 'an unknown address gets the same');
+select results_eq(
+  $$ select result, email_kind, count(*) from public.sign_in_events
+      where kind = 'email_request' and address_hash = pg_temp.hash('ann') and user_id is null
+      group by 1, 2 order by 1, 2 $$,
+  $$ values ('ok', 'reset', 1::bigint), ('ok', 'sign_in', 3::bigint), ('refused', 'sign_in', 2::bigint) $$,
+  'every request is written, with its answer');
+select pg_temp.pass('50 minutes');
+select is(pg_temp.ask('ann', 1, n => 3), 'quiet quiet quiet', 'still too many');
+select pg_temp.pass('11 minutes');
+select is(pg_temp.ask('ann', 1), 'ok', 'quiet requests do not prolong it');
+
+-- Asking for emails does not use up tries, nor the other way round.
+select is(pg_temp.tries(6, 'ann', 1), 'ok ok ok ok ok paused', 'the tries count on their own');
+
+select pg_temp.start_over();
+select is((select string_agg(pg_temp.ask('p' || i, 1), ' ') from generate_series(1, 21) i),
+  repeat('ok ', 20) || 'quiet', 'twenty an hour for one visitor');
+select is(pg_temp.ask('p21', 2), 'ok', 'another visitor may go on');
+
+-- The limit of the day, at a made-up noon: the time zone is moved so that it is between 12 and 13 there.
+select pg_temp.setting('business.timezone', to_jsonb(
+  'XXX' || to_char((extract(hour from now() at time zone 'UTC')::int - 12), 'FMSG00')));
+select is(extract(hour from now() at time zone public.business_timezone())::int, 12, 'it is noon');
+select pg_temp.start_over();
+select count(pg_temp.ask('p' || i, 1)) from generate_series(1, 20) i;
+select pg_temp.pass('61 minutes');
+select is((select string_agg(pg_temp.ask('q' || i, 1), ' ') from generate_series(1, 11) i),
+  repeat('ok ', 10) || 'quiet', 'thirty a day for one visitor');
+select pg_temp.pass('13 hours');
+select is(pg_temp.ask('q12', 1), 'ok', 'the next day begins at zero');
+
+select pg_temp.start_over();
+select is(pg_temp.ask('ann', 1, true, n => 3), 'ok ok quiet', 'without a robot check: two an hour for an address');
+select pg_temp.start_over();
+select is((select string_agg(pg_temp.ask('p' || i, 1, true), ' ') from generate_series(1, 11) i),
+  repeat('ok ', 10) || 'quiet', 'ten an hour for a visitor');
+select pg_temp.pass('61 minutes');
+select is((select string_agg(pg_temp.ask('q' || i, 1, true), ' ') from generate_series(1, 6) i),
+  repeat('ok ', 5) || 'quiet', 'and fifteen a day');
+select pg_temp.start_over();
+select is(pg_temp.ask('ann', 1, null, n => 3), 'ok ok quiet', 'an unknown form of the check is the strict one');
+
+-- The allowance of the day.
+select pg_temp.start_over();
+insert into public.email_log (kind, result) select 'sign_in', 'sent' from generate_series(1, 94);
+insert into public.email_log (kind, result) select 'sign_in', 'failed' from generate_series(1, 50);
+insert into public.email_log (kind, result, at)
+  select 'sign_in', 'sent', (public.business_day(now())).starts_at - interval '1 second' from generate_series(1, 50);
+select is(pg_temp.ask('ann', 1, n => 3), 'ok ok ok', '94 emails sent today: strangers still get theirs');
+insert into public.email_log (kind, result) values ('sign_in', 'sent');
+select is(pg_temp.ask('nobody', 2), 'used_up', 'the last five are kept for admins');
+select is(pg_temp.ask('ann', 1), 'used_up', 'which is said first, so it tells nothing about an address');
+select is(pg_temp.ask('adi', 3), 'used_up', 'not even that it is an admin''s');
+select is((select count(*) from public.sign_in_events where result = 'refused'), 3::bigint,
+  'these requests are written too');
+select pg_temp.setting('email.daily_allowance', '200');
+select is(pg_temp.ask('nobody', 2), 'ok', 'a higher allowance counts at once');
+select pg_temp.setting('email.daily_allowance', '100');
+
+select tests.as_server();
+select throws_ok($$ select public.email_gate('sign_in', null, '10.0.0.1', false) $$, '22023', null,
+  'a request without an address is refused');
+select throws_ok($$ select public.email_gate('Not a kind', pg_temp.hash('ann'), '10.0.0.1', false) $$,
+  '23514', null, 'so is a kind that is none');
+select throws_ok($$ select public.email_gate(null, pg_temp.hash('ann'), '10.0.0.1', false) $$,
+  '23514', null, 'or a missing one');
+reset role;
+
+-- At 80% every admin is told, once a day.
+delete from public.jobs;
+delete from public.email_log;
+insert into public.email_log (kind, result) select 'sign_in', 'sent' from generate_series(1, 78);
+create function pg_temp.sent(result text default 'sent') returns int language plpgsql as $$
+declare
+  n int;
+begin
+  perform tests.as_server();
+  n := public.log_email('sign_in', null, result, null);
+  reset role;
+  return n;
+end;
+$$;
+select is(pg_temp.sent(), 79, 'the 79th email of a hundred');
+select is((select count(*) from public.jobs), 0::bigint, 'tells nobody');
+select is(pg_temp.sent(), 80, 'the 80th');
+select results_eq(
+  'select kind, key, payload from public.jobs order by key',
+  $$ select 'email_allowance',
+            'email_allowance:' || to_char(now() at time zone public.business_timezone(), 'YYYY-MM-DD')
+              || ':' || a.user_id,
+            jsonb_build_object('user_id', a.user_id)
+       from public.admin_users a order by 2 $$,
+  'tells every admin, by a job for each');
+select count(pg_temp.sent());
+select is((select count(*) from public.jobs), (select count(*) from public.admin_users), 'and only once a day');
+
+-- Who reads what -----------------------------------------------------------------------------------
+
+select pg_temp.start_over();
+insert into public.sign_in_events (kind, result, user_id, address_hash, ip)
+  select 'password', r.result, pg_temp.person(p.who), pg_temp.hash(p.who), '10.0.0.1'
+    from unnest(array['open', 'ok', 'wrong', 'paused', 'refused']) as r(result),
+         unnest(array['ann', 'ben', 'nobody']) as p(who);
+select set_config('t.session', tests.sign_in(pg_temp.person('ann'))::text, true);
+select results_eq(
+  $$ select result, user_id from public.sign_in_events order by result $$,
+  $$ values ('ok', '00000000-0000-4000-8000-000000008001'::uuid),
+            ('paused', '00000000-0000-4000-8000-000000008001'),
+            ('wrong', '00000000-0000-4000-8000-000000008001') $$,
+  'a person reads their own events that are over: right, wrong, paused');
+select throws_ok(s.statement, '42501', null, 'a person cannot: ' || s.statement)
+  from unnest(array[
+    'update public.sign_in_events set result = ''ok''', 'delete from public.sign_in_events',
+    'insert into public.sign_in_events (kind, result, ip) values (''link'', ''ok'', ''10.0.0.1'')',
+    'select 1 from public.browser_marks',
+    'select public.clean_up_sign_in()',
+    'select public.auth_sends_nothing(''{}'')']) as s(statement);
+reset role;
+delete from auth.sessions where id = current_setting('t.session')::uuid;
+set local role authenticated;
+select is_empty('select 1 from public.sign_in_events', 'nothing is readable once the session is gone');
+reset role;
+select tests.sign_in(pg_temp.person('adi'), 'aal2');
+select is((select count(*) from public.sign_in_events), 15::bigint, 'an admin reads all events');
+select throws_ok('select 1 from public.browser_marks', '42501', null, 'but no marks');
+reset role;
+set local role anon;
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+select throws_ok('select 1 from public.sign_in_events', '42501', null, 'a visitor reads no events');
+reset role;
+select tests.as_server();
+select is((select count(*) from public.sign_in_events), 15::bigint, 'the server reads them');
+select throws_ok('delete from public.sign_in_events', '42501', null, 'and cannot delete one');
+reset role;
+
+-- The clean-up -------------------------------------------------------------------------------------
+
+select pg_temp.start_over();
+delete from public.email_log;
+insert into public.sign_in_events (kind, result, ip, device, at) values
+  ('link', 'ok', '10.0.0.1', 'old', now() - interval '90 days 1 second'),
+  ('link', 'ok', '10.0.0.1', 'kept', now() - interval '89 days 23 hours');
+insert into public.browser_marks (mark_hash, user_id, last_used_at) values
+  (pg_temp.hash('old'), pg_temp.person('ann'), now() - interval '400 days 1 second'),
+  (pg_temp.hash('kept'), pg_temp.person('ann'), now() - interval '399 days 23 hours');
+insert into public.jobs (kind, key, payload, state, done_at, created_at) values
+  ('welcome', 'old', '{}', 'done', now() - interval '90 days 1 second', now() - interval '91 days'),
+  ('welcome', 'kept', '{}', 'done', now() - interval '89 days 23 hours', now() - interval '91 days'),
+  ('welcome', 'failed', '{}', 'failed', null, now() - interval '91 days'),
+  ('welcome', 'waiting', '{}', 'waiting', null, now() - interval '91 days');
+insert into public.email_log (kind, result, provider_id, at) values
+  ('welcome', 'sent', 'old', now() - interval '90 days 1 second'),
+  ('welcome', 'sent', 'kept', now() - interval '89 days 23 hours');
+
+insert into auth.users (id, email, email_confirmed_at, created_at, recovery_sent_at) values
+  ('00000000-0000-4000-8000-000000008011', 'u11-080@example.test', null, now() - interval '7 days 1 second', null),
+  ('00000000-0000-4000-8000-000000008012', 'u12-080@example.test', null, now() - interval '6 days 23 hours', null),
+  ('00000000-0000-4000-8000-000000008013', 'u13-080@example.test', null, now() - interval '9 days', null),
+  ('00000000-0000-4000-8000-000000008014', 'u14-080@example.test', now(), now() - interval '9 days', null),
+  ('00000000-0000-4000-8000-000000008015', 'u15-080@example.test', null, now() - interval '9 days',
+   now() - interval '1 minute');
+insert into public.admin_users (user_id) values ('00000000-0000-4000-8000-000000008013');
+
+delete from auth.sessions;
+-- refreshed_at has no time zone and holds UTC.
+insert into auth.sessions (id, user_id, created_at, updated_at, refreshed_at) values
+  ('00000000-0000-4000-8000-000000008021', pg_temp.person('ann'), now() - interval '30 days 1 second', now(), null),
+  ('00000000-0000-4000-8000-000000008022', pg_temp.person('ann'), now() - interval '29 days 23 hours', now(), null),
+  ('00000000-0000-4000-8000-000000008023', pg_temp.person('ann'), now() - interval '300 days', now(),
+   (now() - interval '30 days 1 second') at time zone 'UTC'),
+  ('00000000-0000-4000-8000-000000008024', pg_temp.person('ann'), now() - interval '300 days', now(),
+   (now() - interval '29 days 23 hours') at time zone 'UTC');
+update public.customers set email = 'left-behind-080@example.test' where id = pg_temp.person('ben');
+
+-- Another time zone of the connection must not move the limit of a session.
+set local timezone = 'Pacific/Honolulu';
+select tests.as_server();
+select lives_ok('select public.clean_up_sign_in()', 'the server cleans up');
+reset role;
+set local timezone = 'UTC';
+select results_eq('select device from public.sign_in_events', $$ values ('kept') $$, 'events go after 90 days');
+select results_eq('select mark_hash from public.browser_marks', $$ values (pg_temp.hash('kept')) $$,
+  'marks after 400 days without use');
+select results_eq('select key from public.jobs order by key', $$ values ('failed'), ('kept'), ('waiting') $$,
+  'done jobs after 90 days, no others');
+select results_eq('select provider_id from public.email_log', $$ values ('kept') $$, 'the log of emails too');
+select results_eq(
+  $$ select right(id::text, 2) from auth.users where email like 'u1_-080@example.test' order by 1 $$,
+  $$ values ('12'), ('13'), ('14'), ('15') $$,
+  'unconfirmed accounts after 7 days, but no admin and nobody who has just asked for a code');
+select results_eq('select right(id::text, 2) from auth.sessions order by 1', $$ values ('22'), ('24') $$,
+  'sessions that were not renewed for 30 days');
+select is((select email from public.customers where id = pg_temp.person('ben')), 'ben-080@example.test',
+  'and customers that differ are mended');
+
+select pg_temp.setting('auth.history_days', '10');
+select pg_temp.setting('auth.customer_idle_days', '20');
+select public.clean_up_sign_in();
+select is((select count(*) from public.sign_in_events) + (select count(*) from auth.sessions), 0::bigint,
+  'history and sessions follow their settings');
+
+-- In portions: what is left goes with the next run.
+insert into public.sign_in_events (kind, result, ip, at)
+  select 'link', 'ok', '10.0.0.1', now() - interval '91 days' from generate_series(1, 5001);
+select public.clean_up_sign_in();
+select is((select count(*) from public.sign_in_events), 1::bigint, 'one run deletes at most 5000 events');
+select public.clean_up_sign_in();
+select is((select count(*) from public.sign_in_events), 0::bigint, 'the next one the rest');
+
+-- A person who is deleted leaves events without a person.
+select count(pg_temp.try('ann', 1, 'ok', 'laptop'));
+delete from auth.users where id = pg_temp.person('ann');
+select results_eq(
+  $$ select user_id, (select count(*) from public.browser_marks) from public.sign_in_events $$,
+  $$ values (null::uuid, 0::bigint) $$, 'deleting a person takes the marks and the name from the events');
+
+select * from finish();
+rollback;

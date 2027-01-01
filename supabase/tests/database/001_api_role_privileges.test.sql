@@ -14,11 +14,15 @@ insert into allowed_functions values
   ('authenticated', 'retry_job(bigint)'),
   ('authenticated', 'session_is_live()'),
   ('service_role', 'claim_jobs(integer, bigint)'),
+  ('service_role', 'clean_up_sign_in()'),
+  ('service_role', 'email_gate(text, bytea, inet, boolean)'),
   ('service_role', 'enqueue_job(text, text, jsonb, timestamp with time zone)'),
   ('service_role', 'finish_job(bigint, integer, text)'),
   ('service_role', 'grant_admin(text)'),
   ('service_role', 'log_email(text, uuid, text, text)'),
-  ('service_role', 'repair_customers()');
+  ('service_role', 'repair_customers()'),
+  ('service_role', 'sign_in_gate(text, bytea, uuid, inet, bytea)'),
+  ('service_role', 'sign_in_result(bigint, text, uuid, text, bytea)');
 
 -- Privileges reached through PUBLIC count too. Functions that belong to an extension are ignored.
 create function pg_temp.unlisted_functions() returns table (api_role text, func text)

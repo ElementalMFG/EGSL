@@ -1,5 +1,7 @@
 -- Business settings. Values marked 'set' are copied verbatim from docs/rebuild/business-facts.md
--- (owner facts). 'todo_owner' rows are questions still open with the owner.
+-- (owner facts). 'todo_owner' rows are questions still open with the owner. The times and limits at the end
+-- are the ones the owner approved with specs/006-auth-and-access; public.sign_in_setting() has the same ones
+-- for a row that is missing or unusable.
 -- Re-run: existing keys are skipped, so a value an admin has edited is never overwritten. A changed
 -- value in this file therefore does not reach a database that already has the key.
 
@@ -46,5 +48,21 @@ values
   ('policy.vetting_threshold', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
    'Owner to supply: which bookings need renter vetting'),
   ('policy.id_insurance', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
-   'Owner to supply: the ID and insurance a renter must provide')
+   'Owner to supply: the ID and insurance a renter must provide'),
+  ('auth.admin_max_hours', to_jsonb(12), 'set', false,
+   'Admins sign in again after this many hours'),
+  ('auth.admin_idle_minutes', to_jsonb(120), 'set', false,
+   'Admins sign in again after this many minutes without using the admin area'),
+  ('auth.customer_idle_days', to_jsonb(30), 'set', false,
+   'Customers sign in again after this many days without a visit'),
+  ('auth.password_tries', to_jsonb(5), 'set', false,
+   'Wrong passwords or codes by one visitor for one person before a pause'),
+  ('auth.password_tries_per_address', to_jsonb(50), 'set', false,
+   'Wrong passwords or codes for one person in an hour, by everybody together, before a pause. Browsers the person has used before are not paused by it'),
+  ('auth.pause_minutes', to_jsonb(15), 'set', false,
+   'Length of a pause in minutes. Wrong tries count together when they lie within the same time'),
+  ('auth.history_days', to_jsonb(90), 'set', false,
+   'Days that the history of sign-ins is kept'),
+  ('email.daily_allowance', to_jsonb(100), 'set', false,
+   'Emails the email service allows in a day. Admins are told at 80%, and the last 5 are kept for them')
 on conflict (key) do nothing;

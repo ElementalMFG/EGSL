@@ -53,6 +53,13 @@ describe('supabase/config.jsonc', () => {
     })
   })
 
+  it('never lets the service send an email itself', () => {
+    expect(auth.hook.send_email).toEqual({
+      enabled: true,
+      uri: 'pg-functions://postgres/public/auth_sends_nothing',
+    })
+  })
+
   it('takes the Microsoft provider from the environment', () => {
     expect(auth.external.azure).toMatchObject({
       enabled: true,

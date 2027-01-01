@@ -46,8 +46,9 @@ describe('the stand-in settings server', () => {
   // Otherwise a row written in another form would be missing here and in the stand-in, unnoticed.
   it('reads every row of the seed', () => {
     const open = seed.match(/'todo_owner',\s*false,/g) ?? []
+    const hidden = seed.match(/\(\s*'[\w.]+',\s*to_jsonb\(\d+\),\s*'set',\s*false,/g) ?? []
     const rows = seed.match(/^ *\(/gm) ?? []
-    expect(seeded.length + open.length).toBe(rows.length)
+    expect(seeded.length + open.length + hidden.length).toBe(rows.length)
   })
 
   it('starts with the public set rows of the seed', async () => {

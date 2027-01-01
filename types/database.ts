@@ -51,6 +51,20 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"browser_marks": {
+                  Row: {
+                    "last_used_at": string,"mark_hash": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "last_used_at"?: string,"mark_hash": string,"user_id": string
+                  }
+                  Update: {
+                    "last_used_at"?: string,"mark_hash"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"business_settings": {
                   Row: {
                     "description": string | null,"is_public": boolean,"key": string,"status": string,"updated_at": string,"updated_by": string | null,"value": NonNullable<Json>
@@ -201,13 +215,33 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"sign_in_events": {
+                  Row: {
+                    "address_hash": string | null,"at": string,"device": string | null,"email_kind": string | null,"id": number,"ip": unknown,"kind": string,"mark_hash": string | null,"new_device": boolean,"result": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address_hash"?: string | null,"at"?: string,"device"?: string | null,"email_kind"?: string | null,"id"?: never,"ip": unknown,"kind": string,"mark_hash"?: string | null,"new_device"?: boolean,"result": string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "address_hash"?: string | null,"at"?: string,"device"?: string | null,"email_kind"?: string | null,"id"?: never,"ip"?: unknown,"kind"?: string,"mark_hash"?: string | null,"new_device"?: boolean,"result"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
-            "business_timezone":
+            "auth_sends_nothing":
+{ Args: { "event": Json }; Returns: Json
+                           },
+"business_day":
+{ Args: { "p_at": string }; Returns: Record<string, unknown>
+                           },
+"business_timezone":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "claim_jobs":
@@ -231,6 +265,15 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"clean_up_sign_in":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"email_gate":
+{ Args: { "p_address_hash": string,"p_ip": unknown,"p_kind": string,"p_strict": boolean }; Returns: string
+                           },
+"emails_sent_today":
+{ Args: { "p_now": string }; Returns: number
+                           },
 "enqueue_job":
 { Args: { "p_at"?: string,"p_key": string,"p_kind": string,"p_payload": Json }; Returns: number
                            },
@@ -268,8 +311,25 @@ isOneToOne: false
 "session_is_live":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"sign_in_gate":
+{ Args: { "p_address_hash": string,"p_ip": unknown,"p_kind": string,"p_mark_hash": string,"p_user_id": string }; Returns: {
+              "decision": string,"event_id": number
+            }[]
+                           },
+"sign_in_is_paused":
+{ Args: { "p_event": Omit<Database["public"]['Tables']["sign_in_events"]['Row'], Database["public"]['Tables']["sign_in_events"]['ComputedFields']>,"p_now": string }; Returns: boolean
+                           },
+"sign_in_result":
+{ Args: { "p_device": string,"p_event_id": number,"p_mark_hash": string,"p_result": string,"p_user_id": string }; Returns: boolean
+                           },
+"sign_in_setting":
+{ Args: { "p_key": string }; Returns: number
+                           },
 "sync_customer":
 { Args: { "user_id": string }; Returns: undefined
+                           },
+"tell_about_pause":
+{ Args: { "p_event": Omit<Database["public"]['Tables']["sign_in_events"]['Row'], Database["public"]['Tables']["sign_in_events"]['ComputedFields']>,"p_now": string }; Returns: undefined
                            }
           }
           Enums: {

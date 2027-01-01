@@ -21,16 +21,17 @@ create temp view public_tables as
    where n.nspname = 'public' and c.relkind in ('r', 'p') and not c.relispartition;
 
 -- jobs and email_log are left out on purpose: only functions write them, they change all the time, and
--- each is a log of its own (006 research R13).
+-- each is a log of its own (006 research R13). The same holds for sign_in_events. browser_marks only says
+-- which browsers are known, and a line for each sign-in would say nothing that sign_in_events does not.
 select is_empty(
   $$ select p.name from public_tables p
-      where p.name not in ('audit_log', 'jobs', 'email_log')
+      where p.name not in ('audit_log', 'jobs', 'email_log', 'sign_in_events', 'browser_marks')
         and coalesce((select bit_or(t.tgtype::int & 28) from audit_triggers t
                         join pg_trigger g on g.tgrelid = t.tgrelid and g.tgname = t.tgname
                        where t.tgrelid = p.oid and t.tgtype::int & 67 = 1
                          and g.tgenabled in ('O', 'A') and g.tgqual is null
                          and cardinality(g.tgattr::int2[]) = 0), 0) <> 28 $$,
-  'every public table except audit_log, jobs and email_log audits insert, update and delete'
+  'every public table except the logs, jobs and browser_marks audits insert, update and delete'
 );
 
 select set_eq(
