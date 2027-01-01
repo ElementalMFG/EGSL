@@ -22,7 +22,7 @@ Supabase Auth keeps passwords, sessions, providers and code apps. One server mod
 
 **Performance Goals**: pages within the limits of 002; an answer to a form under 1 second at the 95th percentile, the wait of research R7 included
 
-**Constraints**: works without scripts (Apple excepted); WCAG 2.2 AA; no address, code or password in logs; one CI file changes, with the owner's unlock
+**Constraints**: works without scripts; WCAG 2.2 AA; no address, code or password in logs; one CI file changes, with the owner's unlock
 
 **Scale/Scope**: 11 pages, 2 routes, 13 emails; one operator, a few hundred customers a year
 
@@ -104,4 +104,3 @@ docs/runbooks/admin-lockout.md
 | The stricter `is_admin()` breaks tests of 001             | one pgTAP helper makes a registered admin session; the old tests use it           |
 | Shared limits make browser tests disturb each other       | each test has its own address and visitor; the accounts tests run with one worker |
 | The header reads the session on every page                | its own `<Suspense>`; public pages stay cached; the speed test of 002 guards it   |
-| Apple cannot be proven yet                                | behind its switch; everything else is independent of it                           |

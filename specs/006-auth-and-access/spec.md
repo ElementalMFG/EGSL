@@ -28,7 +28,7 @@
 
 - TODO(owner): a second trusted admin, and who keeps the login of the database service.
 - TODO(owner): the admins' email addresses, given when production is set up. They never go into the repository.
-- TODO(owner): a Google Cloud project and a Microsoft Entra registration in the business's name, and an Apple Developer membership ($99 a year). A way to sign in is not shown until its registration is there.
+- TODO(owner): a Google Cloud project and a Microsoft Entra registration in the business's name. A way to sign in is not shown until its registration is there.
 - TODO(owner): the sending domain and access to its DNS settings, a Resend account (free up to 100 emails a day, then $20 a month) and a Cloudflare account (free).
 - TODO(owner): how staff check who a person is before changing their email address. Proposed: call back the number on an earlier booking, never one given in the request.
 - TODO(owner): the text of the privacy notice about accounts.
@@ -118,8 +118,9 @@ As a customer who likes passwords, I make an account, confirm my address, and ca
 
 ---
 
-### User Story 4 - A customer signs in with Google, Apple or Microsoft (Priority: P2)
+### User Story 4 - A customer signs in with Google or Microsoft (Priority: P2)
 
+**Changed by the owner on 2027-01-01, after approval:** signing in with Apple waits until after launch. It needs a membership of $99 a year, is the most complicated of the three, and cannot be proven without the membership.
 As a customer, I press one button and use the account I already have.
 
 **Why this priority**: the fastest way in, asked for by the owner; it depends on registrations only the owner can make.
@@ -195,7 +196,6 @@ As a new customer, I know what my account is for, and nobody forced me to have o
 - **The sign-in service is down:** public pages work as before; the sign-in page says so and shows the contact details.
 - **Already signed in and on `/login`:** the person goes straight on.
 - **The session ends while a form is open:** after signing in the person is back on the same page, and what they typed is still there, except passwords and codes.
-- **Apple's hidden address:** it is an account of its own. 011 lets such a customer add an earlier booking.
 - **Somebody registers with another person's address first:** see US3, scenario 8.
 - **An admin has one code app left:** they can work, see a warning, and cannot remove the last one.
 - **Two admins remove each other at the same moment:** one of them stays.
@@ -222,7 +222,7 @@ As a new customer, I know what my account is for, and nobody forced me to have o
 - **FR-009**: Passwords MUST have at least 12 characters and at most what the sign-in service can hold (72 bytes), with a message for both. Only the sign-in service stores them. (R-342)
 - **FR-010**: No protected page MUST open before the email address is confirmed. All links and codes MUST work once and for one hour, and the email MUST say so. (R-344, R-349)
 - **FR-011**: Reset and change of a password MUST work as in US3. FR-028 limits the emails. (R-119, R-349, R-350, F-29, F-41)
-- **FR-012**: Google, Apple and Microsoft MUST work as in US4. The same confirmed address MUST always lead to the same account. 30 days before a provider's key ends, every admin MUST get an email. (R-118, R-345)
+- **FR-012**: Google and Microsoft MUST work as in US4. The same confirmed address MUST always lead to the same account. 30 days before a provider's key ends, every admin MUST get an email. (R-118, R-345)
 - **FR-013**: No page, message, email to a stranger or difference in time above SC-003 MUST tell whether an address has an account. (R-343)
 - **FR-014**: Every customer MUST have one customer record, made the same way for every way of signing in, with a confirmed email address on which 011 can join guest bookings. Signing in MUST keep what 011 later holds in the basket. (R-116 part, R-345)
 - **FR-015**: The account page MUST show the name, the ways to sign in, the password form, the last 20 sign-ins, "Sign out everywhere else" and first steps. A welcome email MUST go out once. (R-348, R-353)
@@ -270,15 +270,14 @@ As a new customer, I know what my account is for, and nobody forced me to have o
 - **SC-004**: After five wrong passwords the same visitor's sixth is refused, also when 20 are sent at the same moment. Another visitor, and a browser in which the person signed in before, are not affected.
 - **SC-005**: Each of the three ways back in US5 was carried out on a test stack in under 15 minutes, following the written text only.
 - **SC-006**: Of 100 jobs, of which every third fails at first, all are done in the end and 0 emails go out twice.
-- **SC-007**: 0 accessibility violations on every new page, and every flow except Apple's works with scripts off.
+- **SC-007**: 0 accessibility violations on every new page, and every flow works with scripts off.
 - **SC-009**: In all cases of US3 scenario 8 and US1 scenario 7, also by direct calls, the stranger gets in 0 times.
 - **SC-008**: 0 forwardings to another website from any sign-in address, over a list of known tricks.
 
 ## Assumptions
 
-- The sign-in service is the one that comes with the chosen database. It keeps passwords, sessions, providers and code apps; we build the pages and rules. No paid service is needed for this feature except Apple's membership.
+- The sign-in service is the one that comes with the chosen database. It keeps passwords, sessions, providers and code apps; we build the pages and rules. No paid service is needed for this feature.
 - Everything is built and tested on this computer, with a mail catcher and a stand-in for the providers. Real providers and real inboxes are tried before launch, in 018 at the latest.
 - The owner unlocks the file of owner input 5 once, before the first browser check of sign-in is merged.
-- Apple's own script is tried first, because it needs no key that ends every six months. If the trial fails, the way with a key is used, and FR-012 warns in time.
 - Replies to our emails go to the operator's normal inbox, once its address is known.
 - Not in this feature: staff roles (019), company accounts (038), deleting an account (020), bookings and profile (014), joining guest bookings (011), support tickets, and the later items at the top.

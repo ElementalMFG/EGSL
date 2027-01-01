@@ -79,11 +79,11 @@
 - [ ] T040 [US7] Build the account page in `app/(site)/customer/page.tsx`: name, ways to sign in, password, last 20 sign-ins, sign out everywhere else, first steps (FR-015)
 - [ ] T041 [US7] Build the customer search in `app/admin/customers/page.tsx` (FR-021)
 
-## Phase 7: User Story 4 - Google, Apple and Microsoft (P2)
+## Phase 7: User Story 4 - Google and Microsoft (P2; Apple postponed by the owner on 2027-01-01)
 
 **Independent test**: `npm run test:accounts -- providers`.
 
-- [ ] T042 [P] [US4] Write failing flows in `e2e/accounts/providers.spec.ts` for US4 scenarios 1 to 5 with the stand-in provider, also one that claims another person's address (US3.8), and `tests/auth/providers.test.ts` for the switch, Apple's token and the warning 30 days ahead
+- [ ] T042 [P] [US4] Write failing flows in `e2e/accounts/providers.spec.ts` for US4 scenarios 1 to 5 with the stand-in provider, also one that claims another person's address (US3.8), and `tests/auth/providers.test.ts` for the switch and the warning 30 days ahead
 - [ ] T043 [US4] Build the provider buttons in `components/auth/provider-buttons.tsx` and `app/auth/callback/route.ts` (research R9, FR-012)
 
 ## Phase 8: Finish

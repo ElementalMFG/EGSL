@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task.
 
-**Goal:** the operator opens the admin area safely and gets back in after losing a phone; customers sign in by email, password, Google, Apple or Microsoft in at most two steps; nobody learns who has an account.
+**Goal:** the operator opens the admin area safely and gets back in after losing a phone; customers sign in by email, password, Google or Microsoft in at most two steps; nobody learns who has an account.
 
 **Architecture:** Supabase Auth keeps passwords, sessions and code apps. `lib/auth/service.ts` is the only code that talks to it, on the server. Postgres functions decide rights, limits and jobs. We send every email. `proxy.ts`, each page and RLS check who is asking.
 
@@ -17,7 +17,7 @@
 - The secret key: "only on the server, and only in these places: the payment webhook, admin server actions, the sign-in module, the route that runs timed jobs, and the payment return page."
 - "Every table has row-level security, and pgTAP tests cover it." "Committed migrations are never edited." "No raw SQL outside migrations and database functions."
 - No page, email, log line or time tells a stranger whether an address has an account (FR-013). No address, code, link or password in logs, jobs or `email_log` (FR-025).
-- Every flow works without scripts, Apple excepted. WCAG 2.2 AA. Parts, tokens and frames of 002 only; no raw colours.
+- Every flow works without scripts. WCAG 2.2 AA. Parts, tokens and frames of 002 only; no raw colours.
 - "Never invent business facts." A missing one shows `TODO(owner)` on pages and is left out of emails.
 - TypeScript strict, no `any`, no `@ts-ignore`. New package: `react-email` only.
 - Test people use `@example.test` addresses. Nothing leaves this computer.
@@ -42,7 +42,7 @@
 
 **Files:** modify `lib/env/schema.ts`, `.env.example`, `specs/001-data-foundation/contracts/env.md`, `playwright.config.ts`, `scripts/setup-dev.sh`, `supabase/config.jsonc`, `package.json`; create `playwright.accounts.config.ts`, `e2e/accounts/support/{mail,people,totp}.ts`, `provider.mjs`, `e2e/accounts/smoke.spec.ts`; test `tests/env/env.test.ts`, `tests/repo/auth-config.test.ts`, `tests/e2e-support/totp.test.ts`
 
-**Interfaces, produces:** `serverEnv.AUTH_HASH_KEY`, `JOBS_SECRET`, `MAILPIT_URL?`, `AUTH_PROVIDERS: ('google'|'azure'|'apple')[]`, `TURNSTILE_SECRET_KEY?`, `TRUST_PROXY_HEADER?`; `clientEnv.NEXT_PUBLIC_APPLE_CLIENT_ID?`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY?`; `totp(secret: string, at?: Date): string`; `lastMail(to: string, kind?: string): Promise<{ subject, text, html }>`; `makePerson({ confirmed, password }): Promise<{ id, email, password }>`; `npm run test:accounts`.
+**Interfaces, produces:** `serverEnv.AUTH_HASH_KEY`, `JOBS_SECRET`, `MAILPIT_URL?`, `AUTH_PROVIDERS: ('google'|'azure')[]`, `TURNSTILE_SECRET_KEY?`, `TRUST_PROXY_HEADER?`; `clientEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY?`; `totp(secret: string, at?: Date): string`; `lastMail(to: string, kind?: string): Promise<{ subject, text, html }>`; `makePerson({ confirmed, password }): Promise<{ id, email, password }>`; `npm run test:accounts`.
 
 - [ ] Failing tests for every line of contracts/env.md, for the values of T003 in `supabase/config.jsonc`, and for the published vectors of RFC 6238.
 - [ ] Implement. The accounts run builds into its own folder with its own port, takes the local stack's keys from `supabase status` without printing them, and stops with a clear sentence when the stack is not running.
@@ -171,7 +171,7 @@
 
 - [ ] Failing flows, pages, commit.
 
-### Task 13: Google, Apple and Microsoft
+### Task 13: Google and Microsoft
 
 **Covers:** T042, T043
 **Agent:** test-engineer (failing flows), then general-purpose

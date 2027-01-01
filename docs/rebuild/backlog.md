@@ -191,9 +191,9 @@ Home, events, **domes (rental and purchase)**, **art installations**, structures
 
 ### `033-customer-passwords-and-social-login`
 
-Email and password, email verification, reset and recovery; Google, Apple and Microsoft sign-in; the same verified email always leads to the same account; no disclosure of existing accounts; session length, sign-in history and alerts, welcome and first steps; device list with remote sign-out, customer second factor and reset figures. Apple through its own script, so that no six-month key is needed; a short trial proves it first, else the redirect way with a key. Warns 30 days before a provider secret expires. Introduces the email base that 005 and 015 use: Resend client, base react-email layout, send log, and the `jobs` table with its 5-minute tick.
+Email and password, email verification, reset and recovery; Google and Microsoft sign-in (Apple after launch, see "Left out or replaced"); the same verified email always leads to the same account; no disclosure of existing accounts; session length, sign-in history and alerts, welcome and first steps; device list with remote sign-out, customer second factor and reset figures. Warns 30 days before a provider secret expires. Introduces the email base that 005 and 015 use: Resend client, base react-email layout, send log, and the `jobs` table with its 5-minute tick.
 
-- **Simplest complete version:** Supabase Auth does passwords, verification, reset, the three providers, account linking, sessions and TOTP, and sends through Resend; we build the forms, the branded emails, the history list and the alerts.
+- **Simplest complete version:** Supabase Auth does passwords, verification, reset, the two providers, account linking, sessions and TOTP, and sends through Resend; we build the forms, the branded emails, the history list and the alerts.
 - **R-ids:** R-117–R-119, R-121, R-131, R-342–R-353
 - **F-ids:** F-27, F-29, F-41, F-42
 - **Also builds part of:** R-120 (new-device email), F-28 (more ways to sign in), R-548 (job table and tick)
@@ -789,6 +789,12 @@ added to "Carried over from finished features", so that it is not lost.
 Nothing is parked any more. These are the only things not built as the old project wrote them, agreed with the master
 plan on 2026-12-31.
 
+**Postponed by the owner**
+
+- **Sign in with Apple** (part of R-118 and R-345), on 2027-01-01, until after launch: it needs Apple's membership ($99 a year), is the most
+  complicated of the three and cannot be proven without it. Google, Microsoft, a password and an email link stay. What
+  was built and what it must fulfil: `specs/006-auth-and-access/research.md` R9.
+
 **Old features that are not functions for users**
 
 | F-id                     | Reason                                                                          |
@@ -859,7 +865,7 @@ plan on 2026-12-31.
 | What each instant-quote package contains, by event type and size; labor rates and minimum margin (kept in the database, never in git).                                                                                                                                                                                                          | new       | 013                                            |
 | Email and calendar: which service the operator uses (Google Workspace, Gmail or another), and who can change the domain's settings.                                                                                                                                                                                                             |
 | Admin sign-in with Google plus the authenticator code (R-227, R-482, now in 039) at launch: needs an amendment of constitution VII, which asks for a password. The spec of 006 advises against it at launch, because the Google account would become a key to the whole business; it stays in 039.                                              |
-| Sign-in accounts under the owner's name: Google Cloud, Microsoft Entra, Apple Developer ($99 a year). Whether passwords need character types or only length.                                                                                                                                                                                    | new       | 033                                            |
+| Sign-in accounts under the owner's name: Google Cloud, Microsoft Entra. Whether passwords need character types or only length.                                                                                                                                                                                                                  | new       | 033                                            |
 | Promotions, volume steps, loyalty rewards, credit for businesses.                                                                                                                                                                                                                                                                               | new       | 024, 037, 038                                  |
 | Paid services, each optional: SMS, shipping rates, address check, call tracking, AI use.                                                                                                                                                                                                                                                        | new       | 025, 035, 011, 045, 027                        |
 | What is for sale and at what price, and the return policy.                                                                                                                                                                                                                                                                                      | new       | 034, 035                                       |
@@ -873,7 +879,7 @@ plan on 2026-12-31.
 | Model, colours and motion      | The old app, its neon colours and motion, a subtle 3D sparkle on the home page, no stage or beams (002).                                                               |
 | Scope and order                | Everything the old project aimed for, in stages A to H.                                                                                                                |
 | Sell equipment online (was D5) | Yes, with cart and shipping, in stage F (034, 035). Restricted gear stays quote-only.                                                                                  |
-| Customer sign-in               | Google, Apple, Microsoft, email and password, or an email link (006, 033).                                                                                             |
+| Customer sign-in               | Google, Microsoft, email and password, or an email link (006, 033); Apple after launch.                                                                                |
 | Editing website content        | Before launch, in stage D (056).                                                                                                                                       |
 | How it is built                | Full function in the simplest reliable way, run by one person (`operating-model.md`).                                                                                  |
 | Payments                       | Stripe is the only payment service. Money received outside it is recorded as a Stripe invoice marked "paid outside" (012).                                             |
