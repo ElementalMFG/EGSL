@@ -1,0 +1,279 @@
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { connect, type Connection } from './psql.ts'
+
+// specs/006-auth-and-access T013 (SC-004, SC-006): calls at the same moment, over real connections. pgTAP
+// has only one. What these tests write is committed, so each works with people of its own and deletes them.
+
+const HELPER = new URL('../../supabase/tests/database/support/sign_in.psql', import.meta.url)
+const DOMAIN = 'parallel.example.test'
+
+let owner: Connection
+const open: Connection[] = []
+
+const connections = (count: number) =>
+  Array.from({ length: count }, () => {
+    const connection = connect()
+    open.push(connection)
+    return connection
+  })
+
+/**
+ * Runs one statement on each connection, all at the same moment of the database's clock. `commit` ends the
+ * open transaction of each directly after its statement: the next one may be waiting for it.
+ */
+async function atOnce(
+  statements: [Connection, string][],
+  { commit = false } = {},
+): Promise<PromiseSettledResult<string[]>[]> {
+  // Connected first, as that takes the longest.
+  await Promise.all(statements.map(([connection]) => connection.query('select 1')))
+  const [moment] = await owner.query("select clock_timestamp() + interval '300 milliseconds'")
+  return Promise.allSettled(
+    statements.map(async ([connection, sql]) => {
+      await connection.query(`do $$ begin perform pg_sleep_until('${moment}'); end $$`)
+      const answer = connection.query(sql)
+      if (commit) void connection.query('commit')
+      return answer
+    }),
+  )
+}
+/** The first column of each answer, or the SQLSTATE, sorted. */
+const answers = (results: PromiseSettledResult<string[]>[]) =>
+  results
+    .map((result) =>
+      result.status === 'fulfilled' ? (result.value[0] ?? '') : (result.reason as Error).message,
+    )
+    .toSorted()
+const times = (count: number, value: string) => Array.from({ length: count }, () => value)
+
+async function makePerson(confirmed = true, address = `${randomUUID()}@${DOMAIN}`): Promise<string> {
+  const id = randomUUID()
+  // Company sign-on accounts may share an address; the service keeps all others unique.
+  await owner.query(`insert into auth.users (id, email, email_confirmed_at, created_at, is_sso_user)
+    values ('${id}', '${address}', ${confirmed ? 'now()' : 'null'}, now(), true)`)
+  return id
+}
+
+/** A finished admin with a registered session that has a fresh code. */
+async function makeAdmin(): Promise<{ id: string; session: string; app: string }> {
+  const id = await makePerson()
+  const [session] = await owner.query(`select tests.as_admin('${id}')`)
+  const [app] = await owner.query(`update public.admin_sessions set fresh_code_at = clock_timestamp()
+    where session_id = '${session}' returning factor_id`)
+  if (!session || !app) throw new Error('The admin has no session')
+  return { id, session, app }
+}
+/** Opens a transaction as this admin with their own token. */
+async function actAs(connection: Connection, admin: { id: string; session: string }): Promise<void> {
+  await connection.query('begin')
+  await connection.query(`select tests.sign_in('${admin.id}', 'aal2', '${admin.session}')`)
+}
+
+async function cleanUp(): Promise<void> {
+  await owner.query(`do $$ begin
+    alter table public.admin_users disable trigger keep_last_admin;
+    delete from public.jobs where kind = 'parallel'
+       or payload ->> 'user_id' in (select id::text from auth.users where email like '%@${DOMAIN}')
+       or payload ->> 'about_user_id' in (select id::text from auth.users where email like '%@${DOMAIN}');
+    delete from public.email_log where kind = 'parallel';
+    delete from public.sign_in_events where device = 'parallel' or host(ip) = '192.0.2.77';
+    delete from auth.users where email like '%@${DOMAIN}';
+    alter table public.admin_users enable trigger keep_last_admin;
+  end $$`)
+}
+
+beforeAll(async () => {
+  owner = connect()
+  // The same helper as in pgTAP. There a rollback removes it, here afterAll().
+  await owner.query('drop schema if exists tests cascade')
+  await owner.query(readFileSync(HELPER, 'utf8'))
+  await cleanUp()
+  const [others] = await owner.query(
+    'select count(*) from public.admin_users where setup_done_at is not null',
+  )
+  if (others !== '0') {
+    throw new Error('These tests need a database without a finished admin: npx supabase db reset')
+  }
+})
+afterEach(async () => {
+  await Promise.all(open.splice(0).map((connection) => connection.close()))
+  await cleanUp()
+})
+afterAll(async () => {
+  await owner.query('drop schema if exists tests cascade')
+  await owner.close()
+})
+
+describe('signing in', () => {
+  it('counts 20 wrong tries at once as 20', async () => {
+    const results = await atOnce(
+      connections(20).map((connection) => [
+        connection,
+        `select decision from public.sign_in_gate('password', sha256('${DOMAIN}'), null, '192.0.2.77', null)`,
+      ]),
+    )
+    // Five are let through, and all are written.
+    expect(answers(results)).toEqual([...times(5, 'ok'), ...times(15, 'paused')])
+    expect(
+      await owner.query(`select result, count(*) from public.sign_in_events
+        where host(ip) = '192.0.2.77' group by 1 order by 1`),
+    ).toEqual(['open|5', 'paused|15'])
+  })
+
+  it('gives one row the address when two people confirm it at once', async () => {
+    const address = `${randomUUID()}@${DOMAIN}`
+    const people = [await makePerson(false, address), await makePerson(false, address)]
+    const results = await atOnce(
+      connections(2).map((connection, n) => [
+        connection,
+        `update auth.users set email_confirmed_at = now() where id = '${people[n]}'`,
+      ]),
+    )
+    expect(answers(results)).toEqual(['', ''])
+    expect(
+      await owner.query(`select email from public.customers
+        where id in ('${people.join("','")}') order by email nulls last`),
+    ).toEqual([address, ''])
+  })
+
+  it('takes an app code once', async () => {
+    const { app } = await makeAdmin()
+    const results = await atOnce(
+      connections(8).map((connection) => [connection, `select public.use_app_code('${app}', 100)`]),
+    )
+    expect(answers(results)).toEqual([...times(7, 'f'), 't'])
+  })
+
+  it('registers a session once', async () => {
+    const { id, session, app } = await makeAdmin()
+    await owner.query(`delete from public.admin_sessions where session_id = '${session}'`)
+    const results = await atOnce(
+      connections(8).map((connection) => [
+        connection,
+        `select public.register_admin_session('${id}', '${session}', '${app}')`,
+      ]),
+    )
+    expect(answers(results)).toEqual([...times(7, 'f'), 't'])
+  })
+
+  it('counts every wrong set-up code and tells of the end once', async () => {
+    const id = await makePerson()
+    await owner.query(`insert into public.admin_users (user_id) values ('${id}')`)
+    await owner.query(`select public.reset_admin_apps('${id}')`)
+    const session = randomUUID()
+    await owner.query(
+      `insert into auth.sessions (id, user_id, created_at) values ('${session}', '${id}', now())`,
+    )
+    await owner.query(`insert into auth.mfa_amr_claims
+      (id, session_id, created_at, updated_at, authentication_method)
+      values (gen_random_uuid(), '${session}', now(), now(), 'password')`)
+    const results = await atOnce(
+      connections(12).map((connection) => [
+        connection,
+        `select public.accept_setup_code('${id}', '${session}', 'WRONG')`,
+      ]),
+    )
+    expect(answers(results)).toEqual(times(12, 'f'))
+    expect(await owner.query(`select tries from public.admin_setup where user_id = '${id}'`)).toEqual(['5'])
+    expect(
+      await owner.query(`select count(*) from public.jobs
+        where kind = 'setup_code_dead' and payload ->> 'about_user_id' = '${id}'`),
+    ).toEqual(['1'])
+  })
+})
+
+describe('the admin who stays', () => {
+  const finished = () =>
+    owner.query(`select count(*) from public.admin_users where setup_done_at is not null`)
+
+  it('leaves one of two admins who remove each other', async () => {
+    const admins = [await makeAdmin(), await makeAdmin()] as const
+    const both = connections(2)
+    await Promise.all(both.map((connection, n) => actAs(connection, admins[n === 0 ? 0 : 1])))
+    const results = await atOnce(
+      both.map((connection, n) => [
+        connection,
+        `select public.revoke_admin('${admins[n === 0 ? 1 : 0].id}')`,
+      ]),
+      { commit: true },
+    )
+    // The slower one is no admin any more when its turn comes.
+    expect(answers(results)).toEqual(['', '42501'])
+    expect(await finished()).toEqual(['1'])
+  })
+
+  it('leaves one when both accounts are deleted at once', async () => {
+    const admins = [await makeAdmin(), await makeAdmin()]
+    const results = await atOnce(
+      connections(2).map((connection, n) => [
+        connection,
+        `delete from auth.users where id = '${admins[n]?.id}'`,
+      ]),
+    )
+    expect(answers(results)).toEqual(['', '55000'])
+    expect(await finished()).toEqual(['1'])
+  })
+
+  it('makes one change with one fresh code', async () => {
+    const admin = await makeAdmin()
+    const others = [await makeAdmin(), await makeAdmin()]
+    const both = connections(2)
+    await Promise.all(both.map((connection) => actAs(connection, admin)))
+    const results = await atOnce(
+      both.map((connection, n) => [connection, `select public.revoke_admin('${others[n]?.id}')`]),
+      { commit: true },
+    )
+    expect(answers(results)).toEqual(['', '42501'])
+    expect(await finished()).toEqual(['2'])
+  })
+})
+
+describe('jobs and emails', () => {
+  it('never gives one job to two runners', async () => {
+    // Older than anything else that may wait.
+    await owner.query(`select count(public.enqueue_job('parallel', 'parallel:' || gen_random_uuid(), '{}',
+      now() - interval '10 years')) from generate_series(1, 40)`)
+    const results = await atOnce(
+      connections(4).map((connection) => [connection, 'select id from public.claim_jobs(10)']),
+    )
+    const taken = results.flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
+    expect(taken).toHaveLength(40)
+    expect(new Set(taken).size).toBe(40)
+  })
+
+  it('counts emails at once from 1 to N', async () => {
+    const [before] = await owner.query('select public.emails_sent_today(now())')
+    const results = await atOnce(
+      connections(12).map((connection) => [
+        connection,
+        `select public.log_email('parallel', null, 'sent', null) - ${before}`,
+      ]),
+    )
+    expect(
+      answers(results)
+        .map(Number)
+        .toSorted((a, b) => a - b),
+    ).toEqual(Array.from({ length: 12 }, (_, n) => n + 1))
+  })
+})
+
+describe('repairing customers', () => {
+  it('does not stand in the way of a deletion', async () => {
+    const id = await makePerson()
+    await owner.query(`update public.customers set email = 'wrong@${DOMAIN}' where id = '${id}'`)
+    const [deletion, repair] = connections(2) as [Connection, Connection]
+    // What a deletion does first. The repair must neither wait for it nor hold what the deletion needs next.
+    await deletion.query('begin')
+    await deletion.query(`select 1 from auth.users where id = '${id}' for update`)
+    await repair.query('begin')
+    await repair.query("set local statement_timeout = '3s'")
+    await repair.query('select public.repair_customers()')
+    await deletion.query("set local lock_timeout = '3s'")
+    await deletion.query(`delete from auth.users where id = '${id}'`)
+    await deletion.query('commit')
+    await repair.query('commit')
+    expect(await owner.query(`select count(*) from public.customers where id = '${id}'`)).toEqual(['0'])
+  })
+})
