@@ -84,8 +84,9 @@ export default async function ResetPasswordPage({ searchParams }: PageProps<'/re
         kind="reset"
         next={next}
         initial={{
-          // Who comes from their account page need not type it.
-          email: person?.email,
+          // Who comes from their account page need not type it. Otherwise it could be somebody else who is signed in
+          // here: then the email would go to them.
+          email: next === '/customer' ? person?.email : undefined,
           robotCheck: await showsRobotCheck(),
           ...(access === 'down' ? { problem: SAYS.down } : {}),
         }}

@@ -1,16 +1,14 @@
 'use client'
 
 import { useActionState, useState, type ReactNode } from 'react'
-import Link from 'next/link'
 import { ActionForm, SubmitButton } from '@/components/auth/action-form'
 import { CheckField } from '@/components/auth/check-field'
 import { PasswordField } from '@/components/auth/password-field'
 import { RobotCheck } from '@/components/auth/robot-check'
 import { TextField } from '@/components/auth/text-field'
+import { TextLink } from '@/components/auth/text-link'
 import { signIn } from '@/lib/auth/actions'
 import type { SignInState } from '@/lib/auth/form-state'
-
-const LINK = 'text-brand hover:text-foreground inline-flex min-h-11 items-center underline underline-offset-4'
 
 /** The two ways in with an address: a password, or a code by email. One field for the address serves both. */
 export function PasswordForm({
@@ -44,9 +42,7 @@ export function PasswordForm({
         <PasswordField label="Password" fault={state.faults?.password} />
         <div className="-my-2 flex flex-wrap items-center justify-between gap-x-4">
           <CheckField label="Stay signed in" name="stay" checked={state.stay} />
-          <Link href={`/reset-password${query}`} prefetch={false} className={LINK}>
-            Forgot password?
-          </Link>
+          <TextLink href={`/reset-password${query}`}>Forgot password?</TextLink>
         </div>
         <RobotCheck state={state} />
         {/* First, so that the Enter key presses it. */}
@@ -73,9 +69,7 @@ export function PasswordForm({
       </ActionForm>
       <p className="text-muted-foreground flex flex-wrap items-center justify-center gap-x-2">
         New here?
-        <Link href={`/signup${query}`} prefetch={false} className={LINK}>
-          Create an account
-        </Link>
+        <TextLink href={`/signup${query}`}>Create an account</TextLink>
       </p>
     </div>
   )

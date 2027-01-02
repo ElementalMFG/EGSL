@@ -3,7 +3,7 @@
 import { useActionState, type ReactNode } from 'react'
 import { ActionForm, SubmitButton } from '@/components/auth/action-form'
 import { CodeField, SetupCodeField } from '@/components/auth/code-field'
-import { PasswordField } from '@/components/auth/password-field'
+import { PasswordField, Username } from '@/components/auth/password-field'
 import { RobotCheck } from '@/components/auth/robot-check'
 import { giveAdminPassword, giveAppCode, giveSetupCode } from '@/lib/auth/actions'
 
@@ -27,8 +27,7 @@ export function AdminPasswordForm({
   return (
     <ActionForm action={action} state={state} pending={pending} help={help}>
       <Next next={next} />
-      {/* Tells a password manager which password to fill in. The server takes the address from the session. */}
-      <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />
+      <Username email={email} />
       <PasswordField label="Password" fault={state.faults?.password} autoFocus />
       <RobotCheck state={state} />
       <SubmitButton pending={pending} busy="Checking">

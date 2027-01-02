@@ -44,6 +44,8 @@ export default async function CustomersPage({ searchParams }: PageProps<'/admin/
             label="Search customers"
             name="q"
             type="search"
+            // Sent empty, it clears the list.
+            required={false}
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
@@ -63,7 +65,8 @@ export default async function CustomersPage({ searchParams }: PageProps<'/admin/
       {found.length > 0 && (
         <>
           <p className="text-muted-foreground max-w-prose">
-            First make sure that it is really them, for example by calling a number you knew before.
+            First make sure that it is really them, for example by calling a number you knew before, never one
+            given in the request.
           </p>
           <ResponsiveTable
             caption="Customers"

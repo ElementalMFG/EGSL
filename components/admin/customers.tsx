@@ -2,8 +2,7 @@
 
 import { useActionState } from 'react'
 import Link from 'next/link'
-import { ActionForm, SubmitButton } from '@/components/auth/action-form'
-import { Outcome } from '@/components/auth/my-account'
+import { ActionForm, Outcome, SubmitButton } from '@/components/auth/action-form'
 import { TextField } from '@/components/auth/text-field'
 import { buttonVariants } from '@/components/ui/button'
 import { changeCustomerEmail, sendResetEmail } from '@/lib/auth/actions'

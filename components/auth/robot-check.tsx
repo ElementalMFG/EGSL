@@ -56,6 +56,8 @@ function Widget({ answer }: { answer: FormState }) {
       <Script
         src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
         onReady={() => setReady(true)}
+        // For a second check that comes while the script still loads: that one never hears onReady.
+        onLoad={() => setReady(true)}
       />
     </>
   )

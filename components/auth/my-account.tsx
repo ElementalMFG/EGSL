@@ -1,28 +1,15 @@
 'use client'
 
 import { useActionState } from 'react'
-import Link from 'next/link'
-import { CircleCheckIcon } from 'lucide-react'
-import { OwnAppCode, Username } from '@/components/auth/account-forms'
-import { ActionForm, SubmitButton } from '@/components/auth/action-form'
+import { OwnAppCode } from '@/components/auth/account-forms'
+import { ActionForm, Outcome, SubmitButton } from '@/components/auth/action-form'
 import { NewPasswordField } from '@/components/auth/new-password-field'
-import { PasswordField } from '@/components/auth/password-field'
+import { PasswordField, Username } from '@/components/auth/password-field'
 import { TextField } from '@/components/auth/text-field'
+import { TextLink } from '@/components/auth/text-link'
 import { changePassword, saveName, signOutElsewhere } from '@/lib/auth/actions'
 
 // The forms of the account page.
-
-/** What came of a form. Always there, or a screen reader would not say what comes into it (WCAG 4.1.3). */
-export const Outcome = ({ children }: { children?: string | false }) => (
-  <p role="status" className="text-success flex items-start gap-2 font-medium empty:absolute">
-    {children && (
-      <>
-        <CircleCheckIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-        <span className="min-w-0 wrap-anywhere">{children}</span>
-      </>
-    )}
-  </p>
-)
 
 export function NameForm({ name }: { name: string }) {
   const [state, action, pending] = useActionState(saveName, {})
@@ -57,13 +44,7 @@ export function ChangePasswordForm({ email, hasApps }: { email: string; hasApps:
         <SubmitButton variant="outline" pending={pending} busy="Saving">
           Change Password
         </SubmitButton>
-        <Link
-          href="/reset-password?next=/customer"
-          prefetch={false}
-          className="text-brand hover:text-foreground inline-flex min-h-11 items-center underline underline-offset-4"
-        >
-          Forgot password?
-        </Link>
+        <TextLink href="/reset-password?next=/customer">Forgot password?</TextLink>
       </div>
     </ActionForm>
   )

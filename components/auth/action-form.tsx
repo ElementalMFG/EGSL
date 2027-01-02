@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react'
 import { cn } from 'cn'
-import { Loader2Icon } from 'lucide-react'
+import { CircleCheckIcon, Loader2Icon } from 'lucide-react'
 import { Notice } from '@/components/blocks/notice'
 import { Button } from '@/components/ui/button'
 import type { FormState } from '@/lib/auth/form-state'
@@ -62,6 +62,18 @@ export function ActionForm({
     </form>
   )
 }
+
+/** What came of a form. Always there, or a screen reader would not say what comes into it (WCAG 4.1.3). */
+export const Outcome = ({ children }: { children?: string | false }) => (
+  <p role="status" className="text-success flex items-start gap-2 font-medium empty:absolute">
+    {children && (
+      <>
+        <CircleCheckIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+        <span className="min-w-0 wrap-anywhere">{children}</span>
+      </>
+    )}
+  </p>
+)
 
 /**
  * The button that sends the form. While the form is on its way it says so, and keeps the focus. Of two buttons only

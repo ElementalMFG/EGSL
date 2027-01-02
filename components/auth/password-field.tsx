@@ -4,6 +4,11 @@ import { useState } from 'react'
 import { EyeIcon, EyeOffIcon } from 'lucide-react'
 import { emptyWhenHidden, TextField, type TextFieldProps } from '@/components/auth/text-field'
 
+/** Tells a password manager whose password it keeps. The server takes the address from elsewhere. */
+export const Username = ({ email }: { email: string }) => (
+  <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />
+)
+
 /** A password, typed once, that can be shown. */
 export function PasswordField({
   autoComplete = 'current-password',

@@ -6,6 +6,7 @@ import { BLOCKED, sendsNoCookies } from '@/components/auth/blocked-cookies'
 import { SignInHelp } from '@/components/auth/help'
 import { LeadOn } from '@/components/auth/lead-on'
 import { NoEmail } from '@/components/auth/no-email'
+import { TextLink } from '@/components/auth/text-link'
 import { Notice } from '@/components/blocks/notice'
 import { AuthFrame } from '@/components/shell/auth-frame'
 import { buttonVariants } from '@/components/ui/button'
@@ -35,7 +36,14 @@ export default async function SignUpPage({ searchParams }: PageProps<'/signup'>)
     const onward = pageAfter(access, next, site)
     if (step !== 'known') return <LeadOn to={onward} />
     return (
-      <AuthFrame title="Welcome back">
+      <AuthFrame
+        title="Welcome back"
+        description={
+          <>
+            You are signed in as <span className="text-foreground wrap-anywhere">{person.email}</span>.
+          </>
+        }
+      >
         <Notice kind="info" title={SAYS.hadAccount} />
         <Link href={onward} className={buttonVariants({ size: 'lg' })}>
           Continue
@@ -76,13 +84,7 @@ export default async function SignUpPage({ searchParams }: PageProps<'/signup'>)
       />
       <p className="text-muted-foreground flex flex-wrap items-center justify-center gap-x-2">
         Already have an account?
-        <Link
-          href={signInAddress('/login', next ?? null, site)}
-          prefetch={false}
-          className="text-brand hover:text-foreground inline-flex min-h-11 items-center underline underline-offset-4"
-        >
-          Sign In
-        </Link>
+        <TextLink href={signInAddress('/login', next ?? null, site)}>Sign In</TextLink>
       </p>
     </AuthFrame>
   )

@@ -5,6 +5,7 @@ import { ActionForm, SubmitButton } from '@/components/auth/action-form'
 import { CheckField } from '@/components/auth/check-field'
 import { CodeField } from '@/components/auth/code-field'
 import { NewPasswordField } from '@/components/auth/new-password-field'
+import { Username } from '@/components/auth/password-field'
 import { RobotCheck } from '@/components/auth/robot-check'
 import { TextField } from '@/components/auth/text-field'
 import { askToReset, askToSignUp, giveResetCode, register, setNewPassword } from '@/lib/auth/actions'
@@ -16,11 +17,6 @@ type Help = {
   /** Stands below a message that belongs to no field. */
   help: ReactNode
 }
-
-/** Tells a password manager whose password it keeps. The server takes the address from elsewhere. */
-export const Username = ({ email }: { email: string }) => (
-  <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />
-)
 
 /** The first part of both: the address that gets an email. */
 export function AskEmailForm({
