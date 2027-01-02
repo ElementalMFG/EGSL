@@ -91,6 +91,10 @@ export function SignOutEverywhereForm({ token, help }: Help & { token: string })
   return (
     <ActionForm action={action} state={state} pending={pending} help={help}>
       <input type="hidden" name="token" value={token} />
+      {/* Here and not in the frame, because it is over after the press. */}
+      <p className="text-muted-foreground text-center text-pretty">
+        Was it not you? One press signs out your account on all devices. Then you set a new password.
+      </p>
       <SubmitButton pending={pending} busy="Signing out">
         Sign out everywhere
       </SubmitButton>

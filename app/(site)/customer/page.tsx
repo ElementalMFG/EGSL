@@ -82,7 +82,7 @@ function Account({ email, account }: { email: string; account: MyAccount }) {
         </Panel>
       </div>
       <div className="flex min-w-0 flex-col gap-5 lg:col-span-3">
-        {signIns.length > 0 && (
+        {signIns.length > 0 ? (
           <>
             <ResponsiveTable
               compact
@@ -99,6 +99,13 @@ function Account({ email, account }: { email: string; account: MyAccount }) {
               Was one of them not you? Sign out everywhere else, then set a new password.
             </p>
           </>
+        ) : (
+          <section aria-labelledby="sign-ins" className="flex flex-col gap-2">
+            <h2 id="sign-ins" className="text-2xl">
+              Your last sign-ins
+            </h2>
+            <p className="text-muted-foreground">None in the last 90 days.</p>
+          </section>
         )}
         <SignOutElsewhere />
       </div>

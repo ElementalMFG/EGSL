@@ -33,10 +33,7 @@ export default async function SignedOutEverywherePage({
     )
   }
   return (
-    <AuthFrame
-      title="Sign out everywhere"
-      description="Was it not you? One press signs out your account on all devices. Then you set a new password."
-    >
+    <AuthFrame title="Sign out everywhere">
       <SignOutEverywhereForm token={token} help={<SignInHelp />} />
     </AuthFrame>
   )
