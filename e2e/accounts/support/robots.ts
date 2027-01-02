@@ -34,71 +34,24 @@ export const robotCheck = (page: Page, button: string): Locator =>
     .filter({ has: page.getByRole('button', { name: button, exact: true }) })
     .locator('input[name="cf-turnstile-response"]')
 
-type Options = Record<string, unknown>
-type Widget = { box: HTMLElement; input: HTMLInputElement; options: Options }
-
-/** Runs in the page: the part of Cloudflare's script that a form can use, drawn by itself or by call. */
+/** Runs in the page: what components/auth/robot-check.tsx uses of Cloudflare's script. */
 function widgets(robots: string) {
-  const all = new Map<string, Widget>()
-  const query = new URL((document.currentScript as HTMLScriptElement).src).searchParams
-  const call = (given: unknown, ...values: unknown[]) => {
-    const work = typeof given === 'string' ? (window as unknown as Options)[given] : given
-    if (typeof work === 'function') (work as (...values: unknown[]) => void)(...values)
-  }
-  const find = (id?: string) => (id ? all.get(id) : all.values().next().value)
-  const solve = ({ input, options }: Widget) => {
-    input.value = `${robots}.${crypto.randomUUID()}`
-    call(options.callback, input.value)
-  }
-
-  const api = {
-    ready: (work: () => void) => work(),
-    render(place: string | HTMLElement, options: Options = {}) {
-      const box = typeof place === 'string' ? document.querySelector<HTMLElement>(place) : place
-      if (!box) return undefined
-      const id = `cf-chl-widget-${all.size}`
-      const input = document.createElement('input')
-      input.type = 'hidden'
-      input.name = String(options['response-field-name'] ?? 'cf-turnstile-response')
+  const boxes = new Map<string, HTMLElement>()
+  const turnstile = {
+    render(box: HTMLElement) {
       const words = document.createElement('p')
       words.textContent = 'Stand-in for the robot check'
-      box.append(words)
-      if (options['response-field'] !== false) box.append(input)
-      const widget = { box, input, options }
-      all.set(id, widget)
-      setTimeout(() => solve(widget))
+      const input = document.createElement('input')
+      input.type = 'hidden'
+      input.name = 'cf-turnstile-response'
+      box.append(words, input)
+      // The token comes a little later, as from the real one.
+      setTimeout(() => (input.value = `${robots}.${crypto.randomUUID()}`))
+      const id = crypto.randomUUID()
+      boxes.set(id, box)
       return id
     },
-    reset(id?: string) {
-      const widget = find(id)
-      if (!widget) return
-      widget.input.value = ''
-      setTimeout(() => solve(widget))
-    },
-    remove(id: string) {
-      all.get(id)?.box.replaceChildren()
-      all.delete(id)
-    },
-    getResponse: (id?: string) => find(id)?.input.value,
-    isExpired: () => false,
-    execute: () => {},
+    remove: (id: string) => boxes.get(id)?.replaceChildren(),
   }
-  Object.assign(window, { turnstile: api })
-
-  const drawAll = () => {
-    for (const box of document.querySelectorAll<HTMLElement>('.cf-turnstile')) {
-      if (box.childElementCount > 0) continue
-      const { callback, responseFieldName, responseField } = box.dataset
-      api.render(box, {
-        callback,
-        ...(responseFieldName ? { 'response-field-name': responseFieldName } : {}),
-        ...(responseField === 'false' ? { 'response-field': false } : {}),
-      })
-    }
-  }
-  if (query.get('render') !== 'explicit') {
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', drawAll)
-    else drawAll()
-  }
-  call(query.get('onload'))
+  Object.assign(window, { turnstile })
 }

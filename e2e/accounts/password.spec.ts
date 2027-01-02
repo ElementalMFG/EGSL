@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { codeApp, wrongCode } from './support/apps.ts'
 import { bringSession, forgetSession, sessionIn } from './support/browser.ts'
@@ -32,7 +31,7 @@ import {
   press,
   SAYS,
 } from './support/pages.ts'
-import { asServer, makeAdmin, makePerson, newEmail, signIn } from './support/people.ts'
+import { asServer, goodPassword, makeAdmin, makePerson, newEmail, opens, signIn } from './support/people.ts'
 import { expect, test } from './support/test.ts'
 
 // 006 T034: accounts with a password (User Story 3, scenarios 1 to 6, 8 and 9; US7 scenarios 2 and 3; FR-008 to
@@ -42,8 +41,6 @@ import { expect, test } from './support/test.ts'
 test.use({ contextOptions: { reducedMotion: 'reduce' }, actionTimeout: 10_000 })
 test.describe.configure({ timeout: 60_000 })
 
-/** Words of small letters only: no kind of character is asked for. */
-const goodPassword = () => `violet harbour ${randomUUID().replace(/[\d-]/g, '')} teapot`
 const FAULTS = {
   short: 'Use at least 12 characters.',
   long: 'This password is too long. Use a shorter one.',
@@ -86,15 +83,6 @@ async function customer(email: string) {
 const sinceYesterday = (email: string) =>
   sql(
     `update auth.users set email_confirmed_at = email_confirmed_at - interval '1 day' where email = '${email}'`,
-  )
-/** Whether this password opens the account, asked of the service itself. */
-const opens = (email: string, password: string) =>
-  signIn({ email, password }).then(
-    () => true,
-    (error: { code?: string }) => {
-      expect(error.code).toBe('invalid_credentials')
-      return false
-    },
   )
 
 async function setNewPassword(page: Page, password: string) {

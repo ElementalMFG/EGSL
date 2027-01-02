@@ -104,6 +104,18 @@ export async function signIn({ email, password }: Pick<Person, 'email' | 'passwo
   return { session: data.session, client: signedIn }
 }
 
+/** Whether this password opens the account, asked of the service itself. */
+export const opens = (email: string, password: string): Promise<boolean> =>
+  signIn({ email, password }).then(
+    () => true,
+    (error: { code?: string }) => {
+      if (error.code !== 'invalid_credentials') throw error
+      return false
+    },
+  )
+/** Words of small letters only: no kind of character is asked for. */
+export const goodPassword = () => `violet harbour ${randomUUID().replace(/[\d-]/g, '')} teapot`
+
 /** With the public key and the token of this person, as anybody can who has signed in. For the database only. */
 export const withToken = (accessToken: string) =>
   createClient<Database>(localStack().API_URL, localStack().PUBLISHABLE_KEY, {

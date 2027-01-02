@@ -18,7 +18,16 @@ import {
   says,
   signInAsAdmin,
 } from './support/pages.ts'
-import { linkSession, makeAdmin, makePerson, newEmail, type Person, signIn } from './support/people.ts'
+import {
+  goodPassword,
+  linkSession,
+  makeAdmin,
+  makePerson,
+  newEmail,
+  opens,
+  type Person,
+  signIn,
+} from './support/people.ts'
 import { expect, test } from './support/test.ts'
 
 // 006 T038: the account page (User Story 7 scenarios 2 and 4, User Story 6 scenario 4, User Story 3 scenario 7;
@@ -35,15 +44,6 @@ const staffSent = (address: string) =>
 
 /** As a text of SQL, whatever it holds. */
 const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`
-const goodPassword = () => `violet harbour ${randomUUID().replace(/[\d-]/g, '')} teapot`
-const opens = (email: string, password: string) =>
-  signIn({ email, password }).then(
-    () => true,
-    (error: { code?: string }) => {
-      expect(error.code).toBe('invalid_credentials')
-      return false
-    },
-  )
 
 /** Somebody who chose a password some time ago: for an account made from outside, the database cannot know that. */
 async function personWithPassword(): Promise<Person> {
