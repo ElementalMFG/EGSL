@@ -91,7 +91,10 @@ export default async function CustomersPage({ searchParams }: PageProps<'/admin/
                     scroll={false}
                     prefetch={false}
                     aria-describedby={`email-${id}`}
-                    className={buttonVariants({ variant: 'outline', className: 'md:h-11' })}
+                    className={buttonVariants({
+                      variant: 'outline',
+                      className: 'h-auto min-h-11 max-w-full py-1 whitespace-normal md:h-auto',
+                    })}
                   >
                     Change email
                   </Link>

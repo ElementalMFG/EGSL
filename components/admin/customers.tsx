@@ -22,7 +22,7 @@ export function SendReset({ id, describedBy }: { id: string; /** Whose row it is
         pending={pending}
         busy="Sending"
         aria-describedby={describedBy}
-        className="self-start md:h-11"
+        className="h-auto min-h-11 max-w-full self-start py-1 whitespace-normal md:h-auto"
       >
         Send reset email
       </SubmitButton>

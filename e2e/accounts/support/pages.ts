@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
 import { unreadable } from '../../support/contrast.ts'
-import { expectNoSidewaysScroll } from '../../support/layout.ts'
+import { expectNoSidewaysScroll, layoutFaults } from '../../support/layout.ts'
 import type { App } from './apps.ts'
 import type { Person } from './people.ts'
 import { expect } from './test.ts'
@@ -64,9 +64,17 @@ export async function expectFault(
   if (scripts) await expect(input).toBeFocused()
 }
 
-/** WCAG 2.2 AA at both widths, and nothing wider than the window (SC-007, FR-026). */
+/** Nothing is wider than the window, cut off or on top of something else (FR-026). */
+export async function expectFits(page: Page, size: { width: number; height: number }) {
+  await page.setViewportSize(size)
+  await expectNoSidewaysScroll(page)
+  expect(await layoutFaults(main(page)), `at ${size.width} by ${size.height}`).toEqual([])
+}
+
+/** WCAG 2.2 AA at both widths, and everything to be seen also on the narrowest screen (SC-007, FR-026). */
 export async function expectAccessible(page: Page) {
   const before = page.viewportSize()
+  await expectFits(page, { width: 320, height: 640 })
   for (const size of [PHONE, DESKTOP]) {
     await page.setViewportSize(size)
     await expectNoSidewaysScroll(page)
