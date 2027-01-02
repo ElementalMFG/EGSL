@@ -1,7 +1,6 @@
 'use client'
 
 import { useId } from 'react'
-import { cn } from 'cn'
 import { CheckIcon } from 'lucide-react'
 import { FieldError } from '@/components/ui/field'
 
@@ -14,17 +13,15 @@ export function CheckField({
   name,
   checked,
   fault,
-  className,
 }: {
   label: string
   name: string
   checked?: boolean
   fault?: string
-  className?: string
 }) {
   const id = useId()
   return (
-    <div className={cn('flex flex-col gap-1', className)}>
+    <div className="flex flex-col gap-1">
       <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 font-medium">
         <span className="relative flex size-6 shrink-0">
           <input

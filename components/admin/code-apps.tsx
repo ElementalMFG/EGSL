@@ -5,7 +5,6 @@ import { SmartphoneIcon } from 'lucide-react'
 import { AskLink, ChangeForm } from '@/components/admin/change-form'
 import { Notice } from '@/components/blocks/notice'
 import { removeOwnApp } from '@/lib/auth/actions'
-import type { RemoveAppState } from '@/lib/auth/form-state'
 
 export type CodeApp = { id: string; name: string; added: string }
 
@@ -14,15 +13,13 @@ export function CodeApps({
   apps,
   titleId,
   asked,
-  initial = {},
 }: {
   apps: CodeApp[]
   titleId: string
   /** The app that the address asks to remove. */
   asked: string | null
-  initial?: RemoveAppState
 }) {
-  const [state, action, pending] = useActionState(removeOwnApp, initial)
+  const [state, action, pending] = useActionState(removeOwnApp, {})
   const canRemove = apps.length > 1
 
   return (

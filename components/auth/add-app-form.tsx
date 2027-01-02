@@ -10,7 +10,7 @@ import { TextField } from '@/components/auth/text-field'
 import { Notice } from '@/components/blocks/notice'
 import { Button } from '@/components/ui/button'
 import { addOwnApp, addSetupApp } from '@/lib/auth/actions'
-import type { AddAppState, NewApp } from '@/lib/auth/form-state'
+import type { NewApp } from '@/lib/auth/form-state'
 
 /** Copies the key. Without scripts it is not there. */
 function CopyKey({ secret }: { secret: string }) {
@@ -84,17 +84,15 @@ export function AddAppForm({
   setup,
   next,
   help,
-  initial = {},
   ...props
 }: {
   /** Which app of the set-up it is. */
   setup?: 'first' | 'second'
   next?: string
   help?: ReactNode
-  initial?: AddAppState
   'aria-labelledby'?: string
 }) {
-  const [state, action, pending] = useActionState(setup ? addSetupApp : addOwnApp, initial)
+  const [state, action, pending] = useActionState(setup ? addSetupApp : addOwnApp, {})
   const { app, faults } = state
 
   return (

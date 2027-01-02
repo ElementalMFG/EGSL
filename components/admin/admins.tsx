@@ -12,7 +12,7 @@ import { ResponsiveTable } from '@/components/blocks/responsive-table'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { addAdmin, changeAdmin } from '@/lib/auth/actions'
-import { type AdminChange, type AdminState, SAYS } from '@/lib/auth/form-state'
+import { type AdminChange, SAYS } from '@/lib/auth/form-state'
 
 export type AdminRow = {
   id: string
@@ -78,15 +78,7 @@ function Done({ change }: { change: AdminChange }) {
 }
 
 /** The admins, and the question about a change to one of them right below. */
-export function Admins({
-  rows,
-  asked,
-  initial,
-}: {
-  rows: AdminRow[]
-  asked: Asked | null
-  initial?: AdminState
-}) {
+export function Admins({ rows, asked }: { rows: AdminRow[]; asked: Asked | null }) {
   // Each press asks anew, also about the person who was asked about last: nothing of an old answer may stay.
   const [presses, setPresses] = useState(0)
   const ask = () => setPresses(presses + 1)
@@ -139,7 +131,6 @@ export function Admins({
           key={`${asked.what}-${asked.id}-${presses}`}
           what={asked.what}
           person={offered ? person : undefined}
-          initial={initial}
         />
       )}
       {finished.length === 1 && (
@@ -155,14 +146,12 @@ export function Admins({
 function Question({
   what,
   person,
-  initial = {},
 }: {
   what: Asked['what']
   /** Nobody, when the change is not possible, or not any more. */
   person?: AdminRow
-  initial?: AdminState
 }) {
-  const [state, action, pending] = useActionState(changeAdmin, initial)
+  const [state, action, pending] = useActionState(changeAdmin, {})
   if (state.done) return <Done change={state.done} />
   if (!person) return null
 
@@ -197,13 +186,11 @@ function Question({
 export function AddAdminForm({
   titleId,
   person,
-  initial = {},
 }: {
   titleId: string
   /** The id of the admin who is signed in. */ person: string
-  initial?: AdminState
 }) {
-  const [state, action, pending] = useActionState(addAdmin, initial)
+  const [state, action, pending] = useActionState(addAdmin, {})
   return (
     <div className="flex flex-col gap-5">
       {state.done && <Done change={state.done} />}
