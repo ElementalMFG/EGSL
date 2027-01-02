@@ -39,6 +39,16 @@ async function screen(page: Page, email: string) {
     cookies: cookies.map(({ name, value }) => [name, value.length]).sort(),
   }
 }
+/**
+ * What comes only once scripts run has to be there before the screens are compared: the robot check, due from the third
+ * request or the third wrong password on, and the hint of "Send again".
+ */
+async function expectComplete(page: Page, { check, hint = false }: { check: boolean; hint?: boolean }) {
+  if (hint) await expect(main(page).getByText('You can send it again after a minute.')).toBeVisible()
+  const token = main(page).locator('input[name="cf-turnstile-response"]')
+  if (check) await expect(token).toHaveValue(/^pass\./)
+  else await expect(token).toHaveCount(0)
+}
 type Screen = Awaited<ReturnType<typeof screen>>
 
 /** Everybody a stranger can ask about. All addresses are equally long. */
@@ -91,6 +101,7 @@ for (const scripts of [true, false]) {
             await expect(main(page)).toContainText(
               tries <= 5 ? 'Email or password is not right.' : 'Too many tries.',
             )
+            if (scripts) await expectComplete(page, { check: tries >= 3 })
             await see()
           }
         },
@@ -108,6 +119,7 @@ for (const scripts of [true, false]) {
               await page.goto(`${path}?next=/contact`)
               await askForEmail(page, email, path)
               await expectSent(page, email)
+              if (scripts) await expectComplete(page, { check: times >= 3, hint: true })
               await see()
             }
             for (let tries = 1; tries <= 6; tries++) {
@@ -124,6 +136,7 @@ for (const scripts of [true, false]) {
                 tries <= 5 ? 'That code is not right or too old.' : 'Too many tries.',
               )
               await expect(page).toHaveURL((url) => url.pathname === AFTER[path])
+              if (scripts) await expectComplete(page, { check: true, hint: true })
               await see()
             }
           },

@@ -36,7 +36,10 @@ globalThis.fetch = async function fetch(input, init) {
     ? await request.json()
     : Object.fromEntries(await request.formData())
   if (!String(fields.response).startsWith('hang.')) return judge(fields)
+  // The caller's own signal: that of the copy above can be garbage-collected, and then nobody hears of the abort.
+  const signal = init?.signal ?? input.signal
   return new Promise((_, reject) => {
-    request.signal.addEventListener('abort', () => reject(request.signal.reason), { once: true })
+    if (signal.aborted) reject(signal.reason)
+    else signal.addEventListener('abort', () => reject(signal.reason), { once: true })
   })
 }

@@ -70,6 +70,8 @@ export async function expectAccessible(page: Page) {
   for (const size of [PHONE, DESKTOP]) {
     await page.setViewportSize(size)
     await expectNoSidewaysScroll(page)
+    // Further down, the header that stays in place lies over a field, and axe cannot judge what is covered.
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
     const { violations, incomplete } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       // Base UI puts these around what is open, to pass the focus on.
