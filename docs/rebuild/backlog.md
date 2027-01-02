@@ -57,8 +57,6 @@ From 001 (data foundation):
   shows the id of a retired item. Give the storage buckets size and file-type limits.
 - **005, 010:** uploads use generated file names. Private-file links refuse any character outside
   `A-Z a-z 0-9 . _ -` in a path segment.
-- **006:** turn on email confirmation and TOTP; `proxy.ts` refreshes the session and applies the cache
-  headers from `setAll`; add a way to remove an admin.
 - **007:** decide what loading the inventory file may do once admins can edit items. Today it overwrites
   their edits, retires items that are not in the file and does not bring retired units back.
 - **008:** a retired item keeps units marked `available`, so check the item's status too. Add a
@@ -71,7 +69,7 @@ From 001 (data foundation):
 
 From 002 (design system and shell). The full rules are in `specs/002-design-system-and-shell/contracts/`.
 
-- **003, 004, 005, 006, 007, 011:** every new page adds its address to `e2e/support/pages.ts`, which the browser
+- **003, 004, 005, 007, 011:** every new page adds its address to `e2e/support/pages.ts`, which the browser
   checks use. A new main section or sub-page also goes into `lib/navigation/site-nav.ts`, and the menu and the footer
   then show it. A tile or card becomes a link, and a button appears, only when its page exists.
 - **Every later feature:** a changed look needs a new approved picture
@@ -96,20 +94,30 @@ From 002 (design system and shell). The full rules are in `specs/002-design-syst
   `components/blocks/equipment-type-badge.tsx` differ. Add the audio and lighting versions of the button
   (`design-guide.md`).
 - **005:** add the inquiry form to `/contact`, and the address and opening hours once the owner supplies them.
-- **005, 006, 007:** `<AdminFrame nav>` stands once, in the layout of the admin area, and each page puts its content in
-  `<AdminPage title actions?>`. No admin page exists before the sign-in of 006 protects it. The start page is the
+- **005, 007:** `<AdminFrame nav>` stands once, in the layout of the admin area, and each page puts its content in
+  `<AdminPage title actions?>`. The start page is the
   first entry of the menu, because a page that is in no section marks that entry.
-- **006:** fill the header's `accountSlot` ("Sign In", "Get Started") and use `<AuthFrame>` for the sign-in pages. On
-  phones the "EG" tile shows twice there: once in the header and once in the card. Decide whether one goes.
-- **006:** a check in the admin layout alone protects nothing. Check who is calling in `proxy.ts`, in every page or where
-  it reads its data, and in every action, and also in the layout. The admin area needs its own `error.tsx` and
-  `loading.tsx`.
-- **006:** fill `accountSlot` in `app/(site)/layout.tsx` and in `app/not-found.tsx`. It is drawn twice, so it has no fixed
-  ids, and reading the session stands in its own `<Suspense>`. In a long admin menu, a page low in the list that is
-  opened directly must show its own entry.
-- **006, 011:** without scripts the phone menu does not open, so the footer needs a plain link to the account page and
-  to the basket. The contract says what moves into the phone menu when the header row is full.
+- **007 and every later admin page:** a check in the admin layout alone protects nothing. Check who is calling in every
+  page or where it reads its data, and in every action.
+- **011:** without scripts the phone menu does not open, so the footer needs a plain link to the basket, as it has one
+  to the account page. The contract says what moves into the phone menu when the header row is full.
 - **011:** the basket is kept when a person signs in or sets a new password (R-345, R-350); 006 keeps only the page.
+
+From 006 (sign-in and accounts, with 033). The reasons are in `specs/006-auth-and-access/research.md`.
+
+- **033, later:** a list of a customer's devices with remote sign-out (R-121, R-347), a second factor for customers
+  (R-131), and figures about password resets (R-352). Apple sign-in waits until after launch (see below).
+- **010, 014:** do not receive mail through Resend: received emails use up the same 100 a day as sent ones.
+- **015:** the screen of failed jobs uses `retry_job()`. Warn before repeating a job older than 24 hours, because Resend
+  no longer recognises a second copy then. Emails with a code are not in the list: "Send again" is their retry.
+- **016:** the settings of sign-in may only be made stricter on the screen, and the end dates of the provider keys belong
+  there (`auth.provider_key_ends`), or nobody is warned.
+- **017:** a privacy notice about accounts, linked on `/signup`. Its text is `TODO(owner)`.
+- **018:** everything in "Before launch" of `specs/006-auth-and-access/quickstart.md`, and also: the limits of the hosted
+  sign-in service for guessed codes; the free Cloudflare keys for our addresses only (without them the stricter limits
+  count); a strict content policy must allow `challenges.cloudflare.com`; the emails in real Gmail, Outlook and Apple
+  Mail, with tracking off at Resend; way 2 and way 3 of `docs/runbooks/admin-lockout.md` once on the live database, with
+  a person and a clock; and changing the encryption key only with the password notice switched off for that moment.
 - **015:** the operator gets one email after the last failed try of a job, with the list of failed jobs (R-548).
 - **014:** the old home page greets a signed-in customer ("Welcome Back!", "Go to Dashboard"). Decide what ours shows.
 - **007:** on phones `ResponsiveTable` may read the name of a column twice to a screen reader. Check this with a real
