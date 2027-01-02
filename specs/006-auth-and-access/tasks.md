@@ -88,7 +88,7 @@
 
 ## Phase 8: Finish
 
-- [ ] T044 [P] Add every new page to `e2e/support/pages.ts` for the checks of 002 (accessibility, widths, keyboard, reduced motion, links), with stand-in answers in `e2e/support/settings-server.mjs`; fix what they find (FR-026, SC-007)
+- [x] T044 [P] Add every new page to `e2e/support/pages.ts` for the checks of 002 (accessibility, widths, keyboard, reduced motion, links), with stand-in answers in `e2e/support/settings-server.mjs`; fix what they find (FR-026, SC-007)
 - [x] T045 Compare the new pages side by side with the old app's `/login`, `/signup`, `/reset-password`, `/customer` and `/admin`, write the result into `specs/006-auth-and-access/legacy-parity.md`, and fix what is worse
 - [x] T046 Measure: the steps of SC-001, and answers under 1 second at the 95th percentile with the wait of research R7, in `e2e/accounts/speed.spec.ts`; and guessing of emailed codes from many IPv6 addresses by direct calls (research R1)
 - [ ] T047 Add the part `accounts` (with `npm run test:db:parallel` in front) to `.github/workflows/ci.yml` (owner's unlock; delete the unlock afterwards)
