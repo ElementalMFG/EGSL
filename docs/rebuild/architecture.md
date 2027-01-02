@@ -31,7 +31,8 @@ built on the server and arrive complete; only interactive parts load scripts.
 | Group           | Records                                                                                                                                                                        |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Exists (001)    | equipment, categories, single units, kits and their items, business settings, admins, audit log                                                                                |
-| People          | customers, addresses, organisations and their members, staff roles, preferences, consents                                                                                      |
+| Exists (006)    | customers, code apps and sessions of admins, sign-in log, known browsers, jobs, email log                                                                                      |
+| People          | addresses, organisations and their members, staff roles, preferences, consents                                                                                                 |
 | Booking         | baskets, bookings, booking lines, **reservations** (holds and borrowed quantities included), unit assignments, closed days, deliveries, check-outs, returns, condition reports |
 | Money           | price rules, received Stripe events, payments, refunds, invoices, card holds, fees, waivers, disputes, tax settings; later tiers, promotions, subscriptions                    |
 | Sales           | leads, activities, tasks, quotes and versions, quote questions, agreements and acceptances                                                                                     |
@@ -140,9 +141,9 @@ Checked on 2026-12-31; reasons, sizes and sources are in `legacy-review/technolo
 | Motion                   | CSS and scroll animations, React view transitions; Motion 15 for drag and basket effects | from 002    |
 | Database, files, sign-in | Supabase with Postgres 17                                                                | in use      |
 | Payments                 | Stripe Checkout, invoices, customer portal                                               | 011, 012    |
-| Jobs                     | one `jobs` table, Supabase Cron, one protected route                                     | 033, 015    |
+| Jobs                     | one `jobs` table, Supabase Cron, one protected route                                     | in use, 015 |
 | Watching                 | Sentry: errors, one job monitor, one uptime monitor                                      | 018         |
-| Email                    | Resend with react-email 6                                                                | 033         |
+| Email                    | Resend with react-email 6                                                                | in use      |
 | Dates                    | shadcn Calendar with react-day-picker 10                                                 | 008, 011    |
 | Charts                   | Recharts, admin area only                                                                | 023         |
 | Papers and quotes        | print pages that save as PDF; a PDF library only if a file must be attached              | 013, 016    |
@@ -157,6 +158,8 @@ A library is added only by the feature that needs it, after its current version 
 - Admins need a second factor, on two devices (R-552). Every admin change is written to the audit log, without private
   columns such as access codes.
 - Forms and sign-in have bot protection and rate limits.
+- **Sign-in:** no page calls the sign-in service itself; our server does, for every visitor, and sends the emails
+  itself. An admin session counts only once our server has registered it (006, `specs/006-auth-and-access/research.md`).
 - **Jobs:** the job row is written in the same database step as the booking. Supabase Cron calls one protected route every
   5 minutes; it takes what is due and retries with growing pauses. Urgent mail is also tried at once. A service outside
   the platform raises the alarm when the tick stops (R-548, R-550). The secret key is also used by the
