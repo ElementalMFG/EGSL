@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test'
 import { askForEmail, type Asks, ASKS, expectSent, giveCode } from './support/customer-pages.ts'
+import { readForm } from './support/forms.ts'
 import { mailCount } from './support/mail.ts'
 import { expectAt, givePassword, main } from './support/pages.ts'
 import { forgetEmails, makeAdmin, makePerson, newEmail } from './support/people.ts'
@@ -170,19 +171,7 @@ const median = (times: number[]) => {
 
 /** Sends a form as a browser without scripts does, with what the page put into it, and says how long it took. */
 async function prepare(page: Page, button: string) {
-  const form = main(page)
-    .locator('form')
-    .filter({ has: page.getByRole('button', { name: button, exact: true }) })
-  const sent = await form.evaluate((element, name) => {
-    const { action, elements } = element as HTMLFormElement
-    const fields = Array.from(elements).flatMap((part) => {
-      if (part instanceof HTMLInputElement) return part.type === 'checkbox' ? [] : [[part.name, part.value]]
-      const chosen = part instanceof HTMLButtonElement && part.textContent?.trim() === name && part.name
-      return chosen ? [[part.name, part.value]] : []
-    })
-    return { action, fields: Object.fromEntries(fields) as Record<string, string> }
-  }, button)
-
+  const sent = await readForm(page, button)
   return async (context: BrowserContext, typed: Record<string, string>) => {
     const multipart = { ...sent.fields, ...typed }
     for (const name of Object.keys(typed)) expect(Object.keys(sent.fields)).toContain(name)
