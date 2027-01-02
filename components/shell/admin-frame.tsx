@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { ArrowLeftIcon, LogOutIcon, type LucideIcon } from 'lucide-react'
+import { SignOutForm } from '@/components/auth/sign-out-form'
 import { Logo } from '@/components/blocks/logo'
 import { AdminMenu, AdminNav } from '@/components/shell/admin-nav'
 import { RememberEarlyPress } from '@/components/shell/early-press'
@@ -20,8 +21,8 @@ export function AdminFrame({
   children,
 }: {
   nav: readonly { label: string; href: string; icon: LucideIcon }[]
-  /** Where a form is sent to sign out. Left out, there is no button for it. */
-  signOut?: string
+  /** Whether there is a button to sign out. */
+  signOut?: boolean
   children: ReactNode
 }) {
   // Drawn here, because a component cannot be handed to the browser's part of the menu.
@@ -37,12 +38,12 @@ export function AdminFrame({
         Back to website
       </Link>
       {signOut && (
-        <form action={signOut} method="post">
+        <SignOutForm>
           <button type="submit" className={ENTRY}>
             <LogOutIcon aria-hidden="true" className="size-5 shrink-0" />
             Sign out
           </button>
-        </form>
+        </SignOutForm>
       )}
     </div>
   )

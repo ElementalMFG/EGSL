@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRightIcon, UsersIcon } from 'lucide-react'
+import { UserSearchIcon, UsersIcon } from 'lucide-react'
+import { LinkCard } from '@/components/blocks/link-card'
 import { Notice } from '@/components/blocks/notice'
 import { AdminPage } from '@/components/shell/admin-frame'
 import { requireAdmin } from '@/lib/auth/access'
@@ -25,16 +26,12 @@ export default async function DashboardPage() {
         </Notice>
       )}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <Link href="/admin/team" className="card-glow flex items-start gap-4 rounded-md p-6">
-          <UsersIcon aria-hidden="true" className="text-brand mt-1 size-7 shrink-0" />
-          <span className="flex flex-1 flex-col gap-1">
-            <span className="text-xl font-bold">Team</span>
-            <span className="text-muted-foreground">
-              Who can open this area, your code apps, and new devices.
-            </span>
-          </span>
-          <ArrowRightIcon aria-hidden="true" className="text-brand mt-1 size-5 shrink-0" />
-        </Link>
+        <LinkCard href="/admin/team" title="Team" icon={UsersIcon}>
+          Who can open this area, your code apps, and new devices.
+        </LinkCard>
+        <LinkCard href="/admin/customers" title="Customers" icon={UserSearchIcon}>
+          Find somebody who needs help with signing in.
+        </LinkCard>
       </div>
     </AdminPage>
   )

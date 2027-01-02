@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import type { Metadata } from 'next'
 import { AddAdminForm, Admins, type AdminRow } from '@/components/admin/admins'
 import { CodeApps } from '@/components/admin/code-apps'
@@ -6,6 +5,7 @@ import { NewestChange } from '@/components/admin/newest-change'
 import { AddAppForm } from '@/components/auth/add-app-form'
 import { NewEachVisit } from '@/components/auth/new-each-visit'
 import { Notice } from '@/components/blocks/notice'
+import { Panel } from '@/components/blocks/panel'
 import { ResponsiveTable } from '@/components/blocks/responsive-table'
 import { AdminPage } from '@/components/shell/admin-frame'
 import { Badge } from '@/components/ui/badge'
@@ -126,33 +126,6 @@ async function readTeam(me: string) {
       when: when(event.at),
     })),
   }
-}
-
-function Panel({
-  id,
-  title,
-  lead,
-  children,
-}: {
-  id: string
-  title: string
-  lead: string
-  children: ReactNode
-}) {
-  return (
-    <section
-      aria-labelledby={id}
-      className="bg-card border-neon-green/30 shadow-card flex min-w-0 flex-col gap-5 rounded-md border-2 p-5 md:p-6"
-    >
-      <div className="flex flex-col gap-2">
-        <h2 id={id} className="text-2xl">
-          {title}
-        </h2>
-        <p className="text-muted-foreground text-pretty">{lead}</p>
-      </div>
-      {children}
-    </section>
-  )
 }
 
 const EVENTS_TITLE = 'New devices and pauses'
