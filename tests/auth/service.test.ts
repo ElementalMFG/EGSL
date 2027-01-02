@@ -995,6 +995,25 @@ describe('providers', () => {
     },
   )
 
+  // The cookie only says with whom it began. Somebody can go on to the other provider by hand.
+  const google = { provider: 'google', identity_data: {} }
+  it.each([
+    ['google', 'only Microsoft', microsoft(true), false],
+    ['google', 'Google, and Microsoft without proof', [google, ...microsoft(undefined)], false],
+    ['azure', 'only Google', [google], false],
+    ['azure', 'nothing', [], false],
+    ['google', 'Google', [google], true],
+    ['google', 'Google, and Microsoft with proof', [google, ...microsoft(true)], true],
+  ] as const)('started with %s and came back with %s', async (provider, _, identities, ok) => {
+    const { startProvider, finishProvider } = await load()
+    await startProvider(provider, { next: '/', stay: false })
+    back({ identities, created_at: '2026-01-01T00:00:00Z' })
+    expect(await finishProvider({ code: 'auth-code' })).toMatchObject(
+      ok ? { ok } : { ok, reason: 'unconfirmed' },
+    )
+    expect(savedSession() !== undefined).toBe(ok)
+  })
+
   it.each([
     ['has another way in', { identities: [...microsoft(undefined), { provider: 'email' }] }],
     ['is older', { identities: microsoft(undefined), created_at: '2026-01-01T00:00:00Z' }],

@@ -67,7 +67,8 @@ export async function passedRobotCheck(form: FormData): Promise<boolean> {
 
 /**
  * For an action that sends an email: whether the full limits count, because the check was not due or was passed. It is
- * decided here at the press, so leaving the token out helps nobody. When nobody can say, it counts as due.
+ * decided here at the press, and when nobody can say, it counts as due. Of many requests at the same moment each can
+ * hear that it is not due, also without a token: those have the full limits, which the database holds, and no more.
  */
 export async function robotCheckSettled(form: FormData): Promise<boolean> {
   return (await passedRobotCheck(form)) || (await isDue()) === false

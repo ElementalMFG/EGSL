@@ -149,14 +149,20 @@ const OLD_PROVIDER_CODE = [
 
 /**
  * Microsoft lets a company write any address into its accounts. `xms_edov` says that it owns the domain; the
- * service takes an answer without it for confirmed, we do not (research R9).
+ * service takes an answer without it for confirmed, we do not (research R9). `provider` is only the one that it began
+ * with, and somebody can go on to the other by hand: so it must be among the identities, and each of Microsoft proven.
  */
 function vouchesFor(
   provider: Provider,
-  identities: { provider: string; identity_data?: Record<string, unknown> }[] | undefined,
+  identities: { provider: string; identity_data?: Record<string, unknown> }[] = [],
 ): boolean {
-  if (provider !== 'azure') return true
-  const data = identities?.find((identity) => identity.provider === 'azure')?.identity_data
+  return (
+    identities.some((identity) => identity.provider === provider) &&
+    identities.every((identity) => identity.provider !== 'azure' || isProven(identity.identity_data))
+  )
+}
+
+function isProven(data: unknown): boolean {
   const claims = z.object({ custom_claims: z.object({ xms_edov: z.unknown() }) }).safeParse(data)
   return claims.success && [true, 'true', '1'].some((yes) => yes === claims.data.custom_claims.xms_edov)
 }
