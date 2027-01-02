@@ -92,7 +92,7 @@
 - [x] T045 Compare the new pages side by side with the old app's `/login`, `/signup`, `/reset-password`, `/customer` and `/admin`, write the result into `specs/006-auth-and-access/legacy-parity.md`, and fix what is worse
 - [x] T046 Measure: the steps of SC-001, and answers under 1 second at the 95th percentile with the wait of research R7, in `e2e/accounts/speed.spec.ts`; and guessing of emailed codes from many IPv6 addresses by direct calls (research R1)
 - [ ] T047 Add the part `accounts` (with `npm run test:db:parallel` in front) to `.github/workflows/ci.yml` (owner's unlock; delete the unlock afterwards)
-- [ ] T048 Carry out the three ways back of US5 by the written text with a clock and note the result in `docs/runbooks/admin-lockout.md` (SC-005); run quickstart.md from start to finish
+- [x] T048 Carry out the three ways back of US5 by the written text with a clock and note the result in `docs/runbooks/admin-lockout.md` (SC-005); run quickstart.md from start to finish
 - [ ] T049 Take the approved pictures of the new pages from CI after the owner has seen them; update `docs/rebuild/backlog.md` ("From 006") and `docs/rebuild/architecture.md`
 
 ## Dependencies
