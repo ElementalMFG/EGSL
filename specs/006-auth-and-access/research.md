@@ -13,6 +13,8 @@ Broad evidence, with sources: `.specify/assessments/006-auth-and-access/research
 | Direct change of address by a signed-in person                    | accepted by the service, stays unconfirmed, and nothing is sent (R2). The answer `email_exists` tells a signed-in customer that an address has an account. The service offers no way to close this; told to the owner |
 | Visitor addresses through `sb-forwarded-for` with the secret key  | visitor A is stopped at try 32, visitor B has a count of their own                                                                                                                                                    |
 
+**Guessing of emailed codes, measured (T046, 2027-01-01):** 100 wrong codes sent straight to the service took 0.12 s, and the right one still worked afterwards. The service counts each full IPv6 address separately, so somebody with very many addresses is not stopped. At the local speed that is about 3% an hour for one account while a code is waiting. An admin account also needs the password and an app code. The owner was told, was offered ten digits (the service's maximum, 100 times harder), and **decided on 2027-01-01 to keep eight**. 018 measures the limits of the hosted service.
+
 **Open until production exists:** the same trial on the hosted service, where forwarding and the robot check are switched on by hand. 018 repeats it. The Supabase command line cannot switch forwarding on locally, so locally only our own limits count per visitor.
 
 ## R2: We send every email; the service only makes the code
