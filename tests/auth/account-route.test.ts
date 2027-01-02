@@ -12,27 +12,17 @@ const { GET } = await import('@/app/auth/account/route')
 
 const person = { id: '1', sessionId: '2', email: 'person@example.test' }
 
-// What everybody knows who is signed in. `byLink` goes as soon as the header reads `note`.
-const plain = { isAdmin: false, note: null, byLink: false }
+// What everybody knows who is signed in.
+const plain = { isAdmin: false, note: null }
 
 it.each([
   ['nobody', { access: 'none', person: null }, undefined, null],
   ['nobody, whatever just happened', { access: 'none', person: null }, 'registered', null],
   ['nobody, when the service is down', { access: 'down', person: null }, undefined, null],
   ['a customer', { access: 'customer', person }, undefined, plain],
-  ['who came by a link', { access: 'customer', person }, 'link', { ...plain, note: 'link', byLink: true }],
-  [
-    'who registered',
-    { access: 'customer', person },
-    'registered',
-    { ...plain, note: 'registered', byLink: true },
-  ],
-  [
-    'who has a new password',
-    { access: 'customer', person },
-    'password',
-    { ...plain, note: 'password', byLink: true },
-  ],
+  ['who came by a link', { access: 'customer', person }, 'link', { ...plain, note: 'link' }],
+  ['who registered', { access: 'customer', person }, 'registered', { ...plain, note: 'registered' }],
+  ['who has a new password', { access: 'customer', person }, 'password', { ...plain, note: 'password' }],
   ['who wrote the cookie by hand', { access: 'customer', person }, 'toString', plain],
   ['an admin before the app code', { access: 'admin_code', person }, undefined, { ...plain, isAdmin: true }],
 ])('tells %s only the own address, and keeps it nowhere', async (_, access, note, told) => {

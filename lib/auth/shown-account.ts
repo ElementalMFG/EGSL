@@ -9,18 +9,14 @@ export type ShownAccount = {
   isAdmin: boolean
   /** What happened a moment ago, for one line on the next page. */
   note: Note | null
-  /** The same as yes or no, until the header reads `note`. */
-  byLink: boolean
 }
 
 export async function readShownAccount(): Promise<ShownAccount | null> {
   const { access, person } = await readAccess()
   if (!person) return null
-  const note = noteOf((await cookies()).get(NOTE_COOKIE)?.value)
   return {
     email: person.email,
     isAdmin: access !== 'customer',
-    note,
-    byLink: note !== null,
+    note: noteOf((await cookies()).get(NOTE_COOKIE)?.value),
   }
 }
