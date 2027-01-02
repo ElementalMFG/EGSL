@@ -11,10 +11,21 @@ import { changePassword, saveName, signOutElsewhere } from '@/lib/auth/actions'
 
 // The forms of the account page.
 
-export function NameForm({ name }: { name: string }) {
+export function NameForm({
+  person,
+  name,
+}: {
+  /** Whose name it is: the id. */ person: string
+  name: string
+}) {
   const [state, action, pending] = useActionState(saveName, {})
   return (
-    <ActionForm action={action} state={state} pending={pending} keep={{ name: 'my-name', fields: ['name'] }}>
+    <ActionForm
+      action={action}
+      state={state}
+      pending={pending}
+      keep={{ name: 'my-name', fields: ['name'], person }}
+    >
       <TextField
         label="Name"
         name="name"

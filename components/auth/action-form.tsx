@@ -26,17 +26,22 @@ export function ActionForm({
   /** Stands below `state.problem`: whom to ask. */
   help?: ReactNode
   /** What is typed there again when the session had ended, and the person comes back after signing in. */
-  keep?: { /** Stands for this form on the whole site. */ name: string; fields: readonly string[] }
+  keep?: {
+    /** Stands for this form on the whole site. */ name: string
+    fields: readonly string[]
+    /** The id of who is signed in: nobody else gets it back. */ person: string
+  }
 }) {
   const form = useRef<HTMLFormElement>(null)
   const unanswered = useRef(state)
   const name = keep?.name
   const fields = keep?.fields.join()
+  const person = keep?.person
   useEffect(() => {
     if (!name || !fields || !form.current) return
-    if (state === unanswered.current) putBack(name, fields.split(','), form.current)
+    if (state === unanswered.current) putBack(name, fields.split(','), form.current, person)
     else dropKept(name)
-  }, [state, name, fields])
+  }, [state, name, fields, person])
   useEffect(() => {
     form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   }, [state])
@@ -48,7 +53,7 @@ export function ActionForm({
       aria-busy={pending}
       onSubmit={(event) => {
         if (pending) return event.preventDefault()
-        if (keep) keepTyped(keep.name, keep.fields, event.currentTarget)
+        if (keep) keepTyped(keep.name, keep.fields, event.currentTarget, keep.person)
       }}
       className={cn('flex flex-col gap-5', className)}
       {...props}

@@ -34,7 +34,7 @@ function FirstSteps() {
   )
 }
 
-function Account({ email, account }: { email: string; account: MyAccount }) {
+function Account({ id, email, account }: { id: string; email: string; account: MyAccount }) {
   const { name, hasPassword, needsAppCode, ways, signIns } = account
   return (
     <div className="grid items-start gap-8 lg:grid-cols-3">
@@ -44,7 +44,7 @@ function Account({ email, account }: { email: string; account: MyAccount }) {
           title="Your name"
           lead={name ? undefined : 'Please tell us your name, so that we know who we talk to.'}
         >
-          <NameForm name={name ?? ''} />
+          <NameForm person={id} name={name ?? ''} />
         </Panel>
         <Panel
           id="my-password"
@@ -135,7 +135,7 @@ export default async function AccountPage() {
         </SignOutForm>
       </div>
       {account ? (
-        <Account email={me.email} account={account} />
+        <Account id={me.id} email={me.email} account={account} />
       ) : (
         <Notice kind="error" title={SAYS.tryLater} />
       )}

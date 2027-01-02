@@ -37,7 +37,7 @@ export default async function ConfirmPage() {
   if (link.kind === 'new_address') {
     return (
       <AuthFrame title="Confirm your address">
-        <NewAddressForm link={link.link} help={<SignInHelp />} />
+        <NewAddressForm link={link.link} address={link.newEmail} help={<SignInHelp />} />
       </AuthFrame>
     )
   }

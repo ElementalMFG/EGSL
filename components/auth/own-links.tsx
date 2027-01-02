@@ -26,7 +26,14 @@ function Done({ title, children }: { title: string; children?: ReactNode }) {
 }
 
 /** The press in the new mailbox, which proves it. */
-export function NewAddressForm({ link, help }: Help & { /** Which link this page shows. */ link: string }) {
+export function NewAddressForm({
+  link,
+  address,
+  help,
+}: Help & {
+  /** Which link this page shows. */ link: string
+  /** Null: the link is old. */ address: string | null
+}) {
   const [state, action, pending] = useActionState(confirmAddress, {})
   if (state.done) {
     return (
@@ -38,9 +45,9 @@ export function NewAddressForm({ link, help }: Help & { /** Which link this page
       </>
     )
   }
-  if (state.old) {
+  if (state.old || !address) {
     return (
-      <OldLink takesFocus why="It works for one hour. Please ask us to send you a new one.">
+      <OldLink takesFocus={state.old} why="It works for one hour. Please ask us to send you a new one.">
         {help}
       </OldLink>
     )
@@ -49,7 +56,8 @@ export function NewAddressForm({ link, help }: Help & { /** Which link this page
     <ActionForm action={action} state={state} pending={pending} help={help}>
       <input type="hidden" name="link" value={link} />
       <p className="text-muted-foreground text-center text-pretty">
-        One press, and your account has this email address. All devices are signed out, and you sign in again.
+        Your account gets the address <span className="text-foreground wrap-anywhere">{address}</span>. All
+        devices are signed out, and you sign in again. Only press if you asked us for this.
       </p>
       <SubmitButton pending={pending} busy="Confirming">
         Confirm

@@ -184,7 +184,7 @@ export default async function TeamPage({ searchParams }: PageProps<'/admin/team'
               title="Add an admin"
               lead="They need an account with a confirmed email address first. You then get a set-up code to tell them."
             >
-              <AddAdminForm titleId="add-admin" />
+              <AddAdminForm titleId="add-admin" person={me.id} />
             </Panel>
             <Panel
               id="own-apps"

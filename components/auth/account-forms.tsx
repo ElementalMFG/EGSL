@@ -119,16 +119,18 @@ export const OwnAppCode = ({ fault }: { fault?: string }) => (
 
 /** The last part of it. */
 export function SetPasswordForm({
-  email,
+  person: { id, email },
   next,
   hasApps,
   help,
-}: Help & { email: string; next?: string; hasApps: boolean }) {
+}: Help & { person: { id: string; email: string }; next?: string; hasApps: boolean }) {
   const [state, action, pending] = useActionState(setNewPassword, {})
   const { faults } = state
   return (
     <ActionForm action={action} state={state} pending={pending} help={help}>
       {next && <input type="hidden" name="next" value={next} />}
+      {/* An old tab can name somebody who has signed out. */}
+      <input type="hidden" name="person" value={id} />
       <Username email={email} />
       <NewPasswordField label="New Password" email={email} fault={faults?.password} autoFocus />
       {(hasApps || faults?.appCode) && <OwnAppCode fault={faults?.appCode} />}

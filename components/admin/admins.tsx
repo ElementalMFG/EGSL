@@ -194,7 +194,15 @@ function Question({
 }
 
 /** Adds somebody who has an account already. */
-export function AddAdminForm({ titleId, initial = {} }: { titleId: string; initial?: AdminState }) {
+export function AddAdminForm({
+  titleId,
+  person,
+  initial = {},
+}: {
+  titleId: string
+  /** The id of the admin who is signed in. */ person: string
+  initial?: AdminState
+}) {
   const [state, action, pending] = useActionState(addAdmin, initial)
   return (
     <div className="flex flex-col gap-5">
@@ -204,7 +212,7 @@ export function AddAdminForm({ titleId, initial = {} }: { titleId: string; initi
         action={action}
         state={state}
         pending={pending}
-        keep={{ name: 'add-admin', fields: ['email'] }}
+        keep={{ name: 'add-admin', fields: ['email'], person }}
       >
         <TextField
           label="Email"

@@ -2,7 +2,6 @@ import type { Metadata } from 'next'
 import { io } from 'next/cache'
 import Link from 'next/link'
 import { AskEmailForm, ResetCodeForm, SetPasswordForm } from '@/components/auth/account-forms'
-import { BLOCKED, sendsNoCookies } from '@/components/auth/blocked-cookies'
 import { SignInHelp } from '@/components/auth/help'
 import { LeadOn } from '@/components/auth/lead-on'
 import { NoEmail } from '@/components/auth/no-email'
@@ -11,6 +10,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { readAccess } from '@/lib/auth/access'
 import { addedApps } from '@/lib/auth/added-apps'
 import { askedAddress } from '@/lib/auth/asked-address'
+import { BLOCKED, sendsNoCookies } from '@/lib/auth/blocked-cookies'
 import { emailAsked, SAYS } from '@/lib/auth/form-state'
 import { showsRobotCheck } from '@/lib/auth/robots'
 import { signInAddress } from '@/lib/auth/sign-in-pages'
@@ -46,7 +46,7 @@ export default async function ResetPasswordPage({ searchParams }: PageProps<'/re
         }
       >
         <SetPasswordForm
-          email={person.email}
+          person={person}
           next={next}
           // Without an answer the field comes as soon as the server asks for it.
           hasApps={((await addedApps()) ?? 0) > 0}
