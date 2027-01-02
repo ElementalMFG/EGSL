@@ -31,6 +31,7 @@ The buttons "Continue with Google" and "Continue with Microsoft" stand on `/logi
 - Errors beside the field with `aria-describedby`; focus goes to the first; typed text stays, except passwords and codes.
 - Buttons show that they work and cannot be pressed twice.
 - The address travels between the steps in a short-lived `HttpOnly` cookie, sealed with `AUTH_HASH_KEY`, never in the page address.
+- What just happened (`link`, `registered` or `password`) travels for one minute in the cookie `eg-note`. It is the only cookie of signing in that scripts may read, because "Close" on the note must clear it. It holds nothing about the person, and every other value counts as none, so writing it can do no more than choose one of the fixed sentences.
 - `next` travels as a hidden field and is checked again on the server.
 
 ## Fixed sentences

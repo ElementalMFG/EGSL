@@ -109,8 +109,9 @@ function nextPart(page: '/signup' | '/reset-password', part: 'code' | 'new' | 'k
   const address = signInPage(page, next)
   return `${address}${address.includes('?') ? '&' : '?'}step=${part}`
 }
-/** The next page says it once. */
-const leaveNote = async (note: Note) => (await cookies()).set(NOTE_COOKIE, note, privateCookie(NOTE_SECONDS))
+/** The next page says it once. "Close" clears it there, so scripts may reach it: it only picks a fixed sentence. */
+const leaveNote = async (note: Note) =>
+  (await cookies()).set(NOTE_COOKIE, note, { ...privateCookie(NOTE_SECONDS), httpOnly: false })
 const goOn = (access: SignedIn, next: unknown): never => redirect(pageAfter(access, next, SITE))
 
 /** When the session does not fit the form any more, its page knows the right step. */

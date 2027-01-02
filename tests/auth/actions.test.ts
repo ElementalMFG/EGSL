@@ -111,7 +111,8 @@ const no = (reason: string) => ({ ok: false, reason })
 const noted = () =>
   setCookie.mock.calls.flatMap(([name, value, options]) => {
     if (name !== 'eg-note') return []
-    expect(options).toMatchObject({ httpOnly: true, maxAge: 60 })
+    // "Close" in the browser clears it, so scripts may reach it. The rest is as for every cookie of signing in.
+    expect(options).toEqual({ path: '/', sameSite: 'lax', secure: false, httpOnly: false, maxAge: 60 })
     return [value as string]
   })
 const yes = (access: string) => ({ ok: true, access })
