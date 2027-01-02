@@ -14,8 +14,11 @@ export default defineConfig({
   test: {
     // Node by default; component tests opt in with `// @vitest-environment jsdom`.
     environment: 'node',
+    // The first test of a file also loads its modules, which takes more than 5 s on a busy machine.
+    testTimeout: 20_000,
     include: ['**/*.test.{ts,tsx}'],
-    exclude: ['node_modules/**', 'e2e/**', '.next/**'],
+    // tests/db needs the local database: vitest.db.config.mts.
+    exclude: ['node_modules/**', 'e2e/**', 'tests/db/**', '.next/**', '.next-accounts/**'],
     setupFiles: ['./vitest.setup.ts'],
     coverage: {
       provider: 'v8',

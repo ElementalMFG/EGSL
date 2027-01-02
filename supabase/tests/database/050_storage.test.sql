@@ -5,6 +5,7 @@
 -- storage.allow_delete_query, which is what the Storage API does before it deletes as the caller.
 -- It is set here so that the row-level policies, not that trigger, decide each delete below.
 begin;
+\ir support/sign_in.psql
 select plan(53);
 set local storage.allow_delete_query = 'true';
 
@@ -20,7 +21,7 @@ select is((select public from storage.buckets where id = 'private-files'), false
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-000000005001', 'member-050@example.com'),
   ('00000000-0000-4000-8000-000000005002', 'outsider-050@example.com');
-insert into public.admin_users (user_id) values ('00000000-0000-4000-8000-000000005001');
+select tests.make_admin('00000000-0000-4000-8000-000000005001');
 
 -- A third bucket, standing for any bucket these admin policies must not reach.
 insert into storage.buckets (id, name) values ('zz050-other', 'zz050-other');
@@ -101,9 +102,7 @@ reset role;
 
 -- An admin without MFA ---------------------------------------------------------------------------
 
-set local role authenticated;
-select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-4000-8000-000000005001","role":"authenticated","aal":"aal1"}', true);
+select tests.as_admin('00000000-0000-4000-8000-000000005001', 'aal1');
 select pg_temp.refusals('an aal1 admin');
 reset role;
 
@@ -113,9 +112,7 @@ select results_eq('select bucket_id, name from seeded',
 
 -- An admin with MFA ------------------------------------------------------------------------------
 
-set local role authenticated;
-select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-4000-8000-000000005001","role":"authenticated","aal":"aal2"}', true);
+select tests.as_admin('00000000-0000-4000-8000-000000005001');
 
 select is(
   pg_temp.outcome(format(

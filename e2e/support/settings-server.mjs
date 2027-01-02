@@ -50,6 +50,13 @@ export function createSettingsServer() {
         response.end(JSON.stringify(rows))
         return
       }
+      // Whoever brings a session is a customer, for proxy.ts (e2e/hidden-admin.spec.ts). Pages check the signature.
+      case 'POST /rest/v1/rpc/my_access':
+        response.writeHead(200, { 'content-type': 'application/json' }).end('"customer"')
+        return
+      case 'POST /rest/v1/rpc/touch_admin_session':
+        response.writeHead(200, { 'content-type': 'application/json' }).end('false')
+        return
       case 'PUT /__test/settings':
         try {
           change(await text(request))

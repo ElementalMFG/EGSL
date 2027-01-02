@@ -30,6 +30,8 @@ function configure(reference: string) {
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'publishable-fake')
   vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'http://localhost:3000')
   vi.stubEnv('SUPABASE_SECRET_KEY', 'server-fake')
+  vi.stubEnv('AUTH_HASH_KEY', 'hash-fake-'.repeat(4))
+  vi.stubEnv('JOBS_SECRET', 'jobs-fake-'.repeat(4))
   vi.stubEnv('ENABLE_REFERENCE_PAGE', reference)
 }
 

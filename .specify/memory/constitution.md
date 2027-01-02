@@ -59,8 +59,9 @@ owner's rules. An amount sent by the browser is never trusted.
 - Admin checks go through `is_admin()`, keyed on `admin_users.user_id` → `auth.users`.
 - Admin access requires MFA (the `aal2` claim) in both `proxy.ts` and RLS.
 - Server code authenticates with `getClaims()`, never `getSession()`.
-- The Supabase secret key is used only by the webhook and admin server actions, never in client code
-  or `NEXT_PUBLIC_*`.
+- The Supabase secret key is used only on the server, and only in these places: the payment webhook,
+  admin server actions, the sign-in module, the route that runs timed jobs, and the payment return
+  page. It is never in client code or `NEXT_PUBLIC_*`. A check fails when it is used anywhere else.
 - Every server action and route handler checks who is calling, and validates input with Zod.
 - Restricted gear is quote-only: Class 4 lasers, CO2/cryo, lifts, domes, stages, and anything that
   needs crew. First-time renters and bookings over the owner's threshold go through a vetting queue.
@@ -172,4 +173,4 @@ Amend by PR with `/speckit-constitution`, and the owner approves. Versions follo
 - MINOR: a principle is added.
 - PATCH: wording changes only.
 
-**Version**: 3.0.0 | **Ratified**: 2026-12-24 (owner approved by merging PR #1) | **Last Amended**: 2026-12-31
+**Version**: 4.0.0 | **Ratified**: 2026-12-24 (owner approved by merging PR #1) | **Last Amended**: 2027-01-01

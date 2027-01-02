@@ -1,0 +1,82 @@
+-- Acting as a signed-in person. Include it after `begin;`, so that the rollback removes it again:
+--   \ir support/sign_in.psql
+-- Not named .sql, because the runner takes every .sql file for a test.
+-- Both functions may be called in any role; `reset role` goes back to the owner.
+create schema tests;
+grant usage on schema tests to anon, authenticated, service_role;
+
+-- Opens a session for the person, as the sign-in service does, and goes on as that person. Returns the
+-- session's id. With an id of an open session it goes back to that one.
+create function tests.sign_in(person uuid, aal text default 'aal1', session uuid default gen_random_uuid())
+returns uuid
+language plpgsql as $$
+begin
+  perform set_config('role', 'none', true);
+  insert into auth.sessions (id, user_id, created_at, updated_at, aal)
+  values (session, person, now(), now(), aal::auth.aal_level)
+  on conflict (id) do nothing;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', person, 'role', 'authenticated', 'aal', aal, 'session_id', session)::text,
+    true);
+  perform set_config('role', 'authenticated', true);
+  return session;
+end;
+$$;
+
+-- Goes on as our server with the secret key: no person, no session.
+create function tests.as_server() returns void
+language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'service_role', true);
+end;
+$$;
+
+-- Gives an admin one more code app, as if it had been added on our page. Returns its factor.
+create function tests.add_app(person uuid, name text default 'Phone') returns uuid
+language plpgsql as $$
+declare
+  factor uuid := gen_random_uuid();
+begin
+  insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
+  values (factor, person, factor::text, 'totp', 'verified', now(), now(), 'x');
+  insert into public.admin_apps (factor_id, user_id, name) values (factor, person, name);
+  return factor;
+end;
+$$;
+
+-- Makes the person an admin whose set-up is finished, with two code apps. Nothing happens the second time.
+create function tests.make_admin(person uuid) returns void
+language plpgsql as $$
+begin
+  perform set_config('role', 'none', true);
+  -- The fixtures are nobody's change in the audit log.
+  perform set_config('request.jwt.claims', '', true);
+  insert into public.admin_users (user_id) values (person) on conflict do nothing;
+  for i in 1 .. 2 - (select count(*) from public.admin_apps a where a.user_id = person) loop
+    perform tests.add_app(person, 'App ' || i);
+  end loop;
+  update public.admin_users a set setup_done_at = now() where a.user_id = person and a.setup_done_at is null;
+end;
+$$;
+
+-- Goes on as an admin who has just signed in with password and app code: a registered session. With 'aal1'
+-- the token is the one from before the code, of the same session. Returns the session's id.
+create function tests.as_admin(person uuid, aal text default 'aal2') returns uuid
+language plpgsql as $$
+declare
+  session uuid := gen_random_uuid();
+  factor uuid;
+begin
+  perform tests.make_admin(person);
+  select a.factor_id into factor from public.admin_apps a where a.user_id = person order by a.name limit 1;
+  insert into auth.sessions (id, user_id, created_at, updated_at, aal, factor_id)
+  values (session, person, now(), now(), 'aal2', factor);
+  insert into auth.mfa_amr_claims (id, session_id, created_at, updated_at, authentication_method)
+  select gen_random_uuid(), session, now(), now(), method from unnest(array['password', 'totp']) as method;
+  if not public.register_admin_session(person, session, factor) then
+    raise exception 'the session of the test admin was not registered';
+  end if;
+  return tests.sign_in(person, aal, session);
+end;
+$$;

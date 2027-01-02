@@ -5,6 +5,7 @@ node_modules/
 
 # next.js
 .next/
+.next-accounts/
 out/
 build/
 next-env.d.ts
@@ -13,6 +14,7 @@ next-env.d.ts
 coverage/
 playwright-report/
 test-results/
+test-results-accounts/
 blob-report/
 reports/mutation/
 .stryker-tmp/

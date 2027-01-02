@@ -416,7 +416,7 @@ Path limits are enforced by a `hooks: PreToolUse` block inside each agent file. 
 
 - RLS on every table.
 - Admin check: `is_admin()` keyed on `auth.uid()` via `admin_users.user_id` (a foreign key to `auth.users`). This avoids the legacy id/email mismatch.
-- The secret key is used only in the webhook and admin server actions.
+- The secret key is used only on the server, in the places that constitution VII names; a check fails anywhere else.
 - Server auth: `supabase.auth.getClaims()` in `proxy.ts` and server code (Supabase's current guide). Never `getSession()` on the server.
 
 **Schema**

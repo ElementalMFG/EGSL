@@ -30,6 +30,8 @@ Seeded keys (from `docs/rebuild/business-facts.md`):
 - **set, public:** `business.name`, `business.tagline`, `business.mission`, `business.vision`, `business.value`, `social.facebook`, `social.instagram`
 - **todo_owner:** `contact.phone`, `contact.email`, `contact.address`, `business.service_area`, `business.timezone`, `hours.weekly`, `alerts.recipients`, `business.years_in_business`, and the rental policy values of FR-012 (owner inputs O5, O6; used by 009 to 012): `policy.deposit`, `policy.damage_waiver`, `policy.late_fee`, `policy.cancellation`, `policy.pickup_return`, `policy.delivery`, `policy.vetting_threshold`, `policy.id_insurance`
 
+`business.timezone` is public from the start (006: the times on a customer's account page), so `public_settings()` gives it out as soon as the owner has set it.
+
 ## equipment_categories
 
 | Column     | Type        | Rules                                     |

@@ -45,14 +45,14 @@ payment code in the browser.
 
 ## 3. Sign-in
 
-- **Customers:** Google, Apple, Microsoft, email and password, or an email link. All through Supabase Auth. The
+- **Customers:** Google, Microsoft (Apple after launch), email and password, or an email link. All through Supabase Auth. The
   same verified email always leads to the same account.
 - **Guests** can browse, ask for a quote and book without an account. The booking joins the account that later signs in
   with the same verified email.
 - **Admins:** password plus authenticator code, set up on two devices, with a tested way back.
-- **Apple** uses its own sign-in script, which needs no six-month key. 033 proves this first; if it fails, the redirect way
-  with the key and a warning 30 days ahead is used. Microsoft's secret also expires and gets the same warning. Each
-  provider needs a one-time setup under the owner's account.
+- **Apple** waits until after launch (owner, 2027-01-01): it costs $99 a year and cannot be proven without the
+  membership. Google and Microsoft need a one-time setup under the owner's account; Microsoft's secret expires, and
+  every admin gets a warning 30 days ahead.
 
 ## 4. Email and calendar
 

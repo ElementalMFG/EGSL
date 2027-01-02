@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { inspect } from 'node:util'
@@ -12,7 +13,7 @@ const REQUIRED_PUBLIC = [
   'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
   'NEXT_PUBLIC_SITE_URL',
 ] as const
-const REQUIRED = [...REQUIRED_PUBLIC, 'SUPABASE_SECRET_KEY'] as const
+const REQUIRED = [...REQUIRED_PUBLIC, 'SUPABASE_SECRET_KEY', 'AUTH_HASH_KEY', 'JOBS_SECRET'] as const
 const OPTIONAL = [
   'NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY',
   'STRIPE_SECRET_KEY',
@@ -21,8 +22,12 @@ const OPTIONAL = [
   'EMAIL_FROM',
   'OWNER_ALERT_EMAIL',
   'ENABLE_REFERENCE_PAGE',
+  'MAILPIT_URL',
+  'NEXT_PUBLIC_TURNSTILE_SITE_KEY',
+  'TURNSTILE_SECRET_KEY',
+  'TRUST_PROXY_HEADER',
 ] as const
-const ALL_KEYS = [...REQUIRED, ...OPTIONAL]
+const ALL_KEYS = [...REQUIRED, ...OPTIONAL, 'AUTH_PROVIDERS']
 const SENTINEL = 'leak-me-123'
 
 // Prefixed keys are joined at run time so the commit's secret scan stays quiet.
@@ -38,6 +43,8 @@ const required: EnvSource = {
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'publishable-fake',
   SUPABASE_SECRET_KEY: 'server-fake',
   NEXT_PUBLIC_SITE_URL: 'http://localhost:3000',
+  AUTH_HASH_KEY: 'hash-fake-'.repeat(4),
+  JOBS_SECRET: 'jobs-fake-'.repeat(4),
 }
 
 const full: EnvSource = {
@@ -49,6 +56,10 @@ const full: EnvSource = {
   EMAIL_FROM: 'bookings@example.com',
   OWNER_ALERT_EMAIL: 'alerts@example.com',
   ENABLE_REFERENCE_PAGE: '1',
+  MAILPIT_URL: 'http://127.0.0.1:54324',
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: 'site-fake',
+  TURNSTILE_SECRET_KEY: 'robots-fake',
+  TRUST_PROXY_HEADER: '1',
 }
 
 /** Sets every known key, so neither the shell nor `.env.local` can leak into a test. */
@@ -128,6 +139,11 @@ describe('parseEnv', () => {
     'EMAIL_FROM',
     'OWNER_ALERT_EMAIL',
     'ENABLE_REFERENCE_PAGE',
+    'AUTH_HASH_KEY',
+    'JOBS_SECRET',
+    'MAILPIT_URL',
+    'AUTH_PROVIDERS',
+    'TRUST_PROXY_HEADER',
   ])('refuses a malformed %s without printing the value', async (key) => {
     const parseEnv = await load()
     const error = thrownBy(() => parseEnv({ ...full, [key]: SENTINEL }))
@@ -178,6 +194,207 @@ describe('ENABLE_REFERENCE_PAGE', () => {
   it('never reaches the client environment', async () => {
     const { parseClientEnv } = await load()
     expect(parseClientEnv(full)).not.toHaveProperty('ENABLE_REFERENCE_PAGE')
+  })
+})
+
+// specs/006-auth-and-access/contracts/env.md.
+describe('the settings of sign-in', () => {
+  const load = async () => await import('@/lib/env/schema')
+  const messageOf = async (source: EnvSource) => {
+    const { parseEnv } = await load()
+    return thrownBy(() => parseEnv(source)).message
+  }
+  /** Looks like a real secret; made here, so the commit's secret scan stays quiet. */
+  const random = (seed: string) => createHash('sha256').update(seed).digest('hex')
+  /** The live site: `https`, real emails, secrets of its own, no mail catcher. */
+  const live: EnvSource = {
+    ...required,
+    NEXT_PUBLIC_SITE_URL: 'https://example.com',
+    RESEND_API_KEY: fake('re'),
+    EMAIL_FROM: 'bookings@example.com',
+    AUTH_HASH_KEY: random('hash'),
+    JOBS_SECRET: random('jobs'),
+    TRUST_PROXY_HEADER: '1',
+  }
+
+  it.each(['AUTH_HASH_KEY', 'JOBS_SECRET'])('wants at least 32 characters in %s', async (key) => {
+    const { parseEnv } = await load()
+    expect(await messageOf({ ...required, [key]: 'x'.repeat(31) })).toBe(
+      `Invalid configuration: ${key}: must have at least 32 characters`,
+    )
+    expect(parseEnv({ ...required, [key]: 'x'.repeat(32) })).toMatchObject({ [key]: 'x'.repeat(32) })
+  })
+
+  it.each(['AUTH_HASH_KEY', 'JOBS_SECRET'])('does not count spaces around %s', async (key) => {
+    const { parseEnv } = await load()
+    expect(await messageOf({ ...required, [key]: ` ${'x'.repeat(31)} ` })).toMatch(names(key))
+    expect(parseEnv({ ...required, [key]: ` ${'x'.repeat(32)}\n` })).toMatchObject({ [key]: 'x'.repeat(32) })
+  })
+
+  it('refuses one secret for both on a live site', async () => {
+    const both = { AUTH_HASH_KEY: random('same'), JOBS_SECRET: ` ${random('same')}` }
+    expect(await messageOf({ ...live, ...both })).toBe(
+      'Invalid configuration: JOBS_SECRET: must differ from AUTH_HASH_KEY when NEXT_PUBLIC_SITE_URL is https',
+    )
+  })
+
+  // The values committed in playwright.config.ts and playwright.accounts.config.ts.
+  it.each(['placeholder-', 'accounts-hash-', 'accounts-jobs-'])(
+    'refuses the committed secret of %j on a live site only',
+    async (part) => {
+      const { parseEnv } = await load()
+      for (const key of ['AUTH_HASH_KEY', 'JOBS_SECRET']) {
+        const value = { [key]: part.repeat(3) }
+        expect(await messageOf({ ...live, ...value })).toBe(
+          `Invalid configuration: ${key}: must not be a placeholder when NEXT_PUBLIC_SITE_URL is https`,
+        )
+        expect(() => parseEnv({ ...required, ...value })).not.toThrow()
+      }
+    },
+  )
+
+  // Cloudflare's published test keys: https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+  it.each([
+    ['NEXT_PUBLIC_TURNSTILE_SITE_KEY', '1x', 20, 'AA'],
+    ['NEXT_PUBLIC_TURNSTILE_SITE_KEY', '2x', 20, 'AB'],
+    ['NEXT_PUBLIC_TURNSTILE_SITE_KEY', '3x', 20, 'FF'],
+    ['TURNSTILE_SECRET_KEY', '1x', 31, 'AA'],
+    ['TURNSTILE_SECRET_KEY', '2x', 31, 'AA'],
+    ['TURNSTILE_SECRET_KEY', '3x', 31, 'AA'],
+  ])("refuses Cloudflare's test key in %s (%s) on a live site only", async (key, start, zeros, end) => {
+    const { parseEnv } = await load()
+    const keys = {
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: '0x4-site-fake',
+      TURNSTILE_SECRET_KEY: '0x4-robots-fake',
+    }
+    expect(() => parseEnv({ ...live, ...keys })).not.toThrow()
+    const withTestKey = { ...keys, [key]: `${start}${'0'.repeat(zeros)}${end}` }
+    expect(await messageOf({ ...live, ...withTestKey })).toBe(
+      `Invalid configuration: ${key}: must not be a test key when NEXT_PUBLIC_SITE_URL is https`,
+    )
+    expect(() => parseEnv({ ...required, ...withTestKey })).not.toThrow()
+  })
+
+  it('accepts a live site', async () => {
+    const { parseEnv } = await load()
+    expect(parseEnv(live)).toMatchObject(live)
+  })
+
+  it('refuses the mail catcher on a live site', async () => {
+    expect(await messageOf({ ...live, MAILPIT_URL: 'http://127.0.0.1:54324' })).toBe(
+      'Invalid configuration: MAILPIT_URL: must be unset when NEXT_PUBLIC_SITE_URL is https',
+    )
+  })
+
+  it.each(['RESEND_API_KEY', 'EMAIL_FROM'])('needs %s on a live site', async (key) => {
+    const rule = `Invalid configuration: ${key}: is required when NEXT_PUBLIC_SITE_URL is https`
+    expect(await messageOf({ ...live, [key]: undefined })).toBe(rule)
+    expect(await messageOf({ ...live, [key]: '' })).toBe(rule)
+  })
+
+  it.each([
+    ' https://example.com',
+    '\thttps://example.com\n',
+    // A byte order mark, a no-break space, an ideographic space, a line separator.
+    '\uFEFFhttps://example.com',
+    '\u00A0https://example.com',
+    '\u3000https://example.com',
+    'https://example.com\u2028',
+  ])('knows a live site at %j', async (address) => {
+    const catcher = { MAILPIT_URL: 'http://127.0.0.1:54324' }
+    const message = await messageOf({ ...required, ...catcher, NEXT_PUBLIC_SITE_URL: address })
+    for (const key of ['MAILPIT_URL', 'RESEND_API_KEY', 'EMAIL_FROM']) expect(message).toMatch(names(key))
+  })
+
+  it('knows a live site however its address is written', async () => {
+    expect(await messageOf({ ...live, NEXT_PUBLIC_SITE_URL: 'HTTPS://example.com', EMAIL_FROM: '' })).toMatch(
+      names('EMAIL_FROM'),
+    )
+  })
+
+  it.each([
+    [undefined, []],
+    ['', []],
+    ['google', ['google']],
+    ['google,azure', ['google', 'azure']],
+    ['google, azure', ['google', 'azure']],
+    ['google,azure,google', ['google', 'azure']],
+  ])('reads AUTH_PROVIDERS %j as %j', async (value, expected) => {
+    const { parseEnv } = await load()
+    expect(parseEnv({ ...required, AUTH_PROVIDERS: value }).AUTH_PROVIDERS).toEqual(expected)
+  })
+
+  it.each(['github', 'apple', 'google,github', 'google,', 'Google'])(
+    'refuses AUTH_PROVIDERS %j',
+    async (value) => {
+      expect(await messageOf({ ...required, AUTH_PROVIDERS: value })).toBe(
+        'Invalid configuration: AUTH_PROVIDERS: must be a comma-separated list of google, azure',
+      )
+    },
+  )
+
+  it.each([
+    ['NEXT_PUBLIC_TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'],
+    ['TURNSTILE_SECRET_KEY', 'NEXT_PUBLIC_TURNSTILE_SITE_KEY'],
+  ])('refuses %s without %s', async (given, missing) => {
+    expect(await messageOf({ ...required, [given]: 'fake' })).toBe(
+      `Invalid configuration: ${missing}: is required with ${given}`,
+    )
+  })
+
+  it.each(['true', '0'])('refuses TRUST_PROXY_HEADER %j', async (value) => {
+    expect(await messageOf({ ...required, TRUST_PROXY_HEADER: value })).toBe(
+      'Invalid configuration: TRUST_PROXY_HEADER: must be 1 or unset',
+    )
+  })
+
+  it('refuses TRUST_PROXY_HEADER on Vercel, which has a header of its own', async () => {
+    const { parseEnv } = await load()
+    const trusting = { ...required, TRUST_PROXY_HEADER: '1' }
+    expect(await messageOf({ ...trusting, VERCEL: '1' })).toBe(
+      'Invalid configuration: TRUST_PROXY_HEADER: must be unset on Vercel',
+    )
+    expect(() => parseEnv({ ...required, VERCEL: '1' })).not.toThrow()
+  })
+
+  it('wants an https site to know its visitors, or all of them share one count', async () => {
+    const { parseEnv } = await load()
+    const unknown = { ...live, TRUST_PROXY_HEADER: '', VERCEL: '' }
+    expect(await messageOf(unknown)).toBe(
+      'Invalid configuration: TRUST_PROXY_HEADER: is required when NEXT_PUBLIC_SITE_URL is https and the site is not on Vercel',
+    )
+    expect(() => parseEnv({ ...unknown, TRUST_PROXY_HEADER: '1' })).not.toThrow()
+    expect(() => parseEnv({ ...unknown, VERCEL: '1' })).not.toThrow()
+    expect(() => parseEnv({ ...required, TRUST_PROXY_HEADER: '' })).not.toThrow()
+  })
+
+  it('names a broken rule between two keys beside a broken key', async () => {
+    const message = await messageOf({ ...live, AUTH_HASH_KEY: '', RESEND_API_KEY: '' })
+    expect(message).toMatch(names('AUTH_HASH_KEY'))
+    expect(message).toMatch(names('RESEND_API_KEY'))
+  })
+
+  it('gives the browser the public key of the robot check and none of the others', async () => {
+    const { parseClientEnv } = await load()
+    const parsed = parseClientEnv({ ...full, AUTH_PROVIDERS: 'google' })
+    expect(parsed).toMatchObject({
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: full.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
+    })
+    for (const key of [
+      'AUTH_HASH_KEY',
+      'JOBS_SECRET',
+      'TURNSTILE_SECRET_KEY',
+      'MAILPIT_URL',
+      'AUTH_PROVIDERS',
+      'TRUST_PROXY_HEADER',
+    ]) {
+      expect(parsed).not.toHaveProperty(key)
+    }
+  })
+
+  it('lists every setting in .env.example', () => {
+    const listed = [...read('.env.example').matchAll(/^([A-Z0-9_]+)=/gm)].map(([, key]) => key)
+    expect(listed).toEqual(expect.arrayContaining(ALL_KEYS))
   })
 })
 
@@ -292,7 +509,7 @@ describe('lib/env/client.ts', () => {
   })
 
   // Next.js inlines only literal `process.env.NEXT_PUBLIC_X` reads into the browser bundle.
-  it.each([...REQUIRED_PUBLIC, 'NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY'])('reads %s explicitly', (key) => {
+  it.each(ALL_KEYS.filter((key) => key.startsWith('NEXT_PUBLIC_')))('reads %s explicitly', (key) => {
     expect(read('lib/env/client.ts')).toContain(`process.env.${key}`)
   })
 })
@@ -301,6 +518,12 @@ describe('next.config.ts', () => {
   it('loads with a valid environment', async () => {
     stubEnv(required)
     await expect(import('../../next.config')).resolves.toHaveProperty('default')
+  })
+
+  it('keeps the state of forms out of the development log: app keys and set-up codes', async () => {
+    stubEnv(required)
+    const { default: config } = await import('../../next.config')
+    expect(config.logging).toEqual({ serverFunctions: false })
   })
 
   it('stops the build when SUPABASE_SECRET_KEY is missing', async () => {

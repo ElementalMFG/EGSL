@@ -17,14 +17,23 @@ const SCRIPT = new URL('../../scripts/admin-grant.ts', import.meta.url)
 const EMAIL = 'owner@example.com'
 const MASKED = 'o***@example.com'
 const OTHER = 'second@example.com'
+const CODE = 'ACDEFGHJKMNP'
+const ID = '00000000-0000-0000-0000-000000000001'
 
-type RpcResult = { error: { message: string } | null }
+type RpcResult = {
+  data: { user_id: string; setup_code: string | null }[] | null
+  error: { message: string } | null
+}
+const granted = (setup_code: string | null): RpcResult => ({
+  data: [{ user_id: ID, setup_code }],
+  error: null,
+})
 
 const load = async () => (await import('@/scripts/admin-grant')).runAdminGrant
 
 async function run(
   argv: string[],
-  rpcImpl: (email: string) => Promise<RpcResult> = async () => ({ error: null }),
+  rpcImpl: (email: string) => Promise<RpcResult> = async () => granted(CODE),
 ) {
   const runAdminGrant = await load()
   const rpc = vi.fn(rpcImpl)
@@ -73,6 +82,34 @@ describe('runAdminGrant: one email', () => {
   })
 })
 
+describe('runAdminGrant: the set-up code', () => {
+  it('prints it once, on a line of its own', async () => {
+    const { out, err } = await run([EMAIL])
+    expect(out.split('\n').filter((line) => line.includes(CODE))).toEqual([CODE])
+    expect(err).toBe('')
+  })
+
+  it('says so when a finished admin gets none', async () => {
+    const { code, out, err, all } = await run([EMAIL], async () => granted(null))
+    expect(code).toBe(0)
+    expect(out).toContain(`${MASKED} is an admin already`)
+    expect(out).not.toContain('Granted')
+    expect(out).not.toContain('null')
+    expect(err).toBe('')
+    expect(all).not.toContain(EMAIL)
+  })
+
+  it.each([
+    ['no row', []],
+    ['nothing', null],
+  ])('returns 1 when the database answers with %s', async (_label, data) => {
+    const { code, out, err } = await run([EMAIL], async () => ({ data, error: null }))
+    expect(code).toBe(1)
+    expect(out).toBe('')
+    expect(err).not.toBe('')
+  })
+})
+
 describe('runAdminGrant: bad arguments', () => {
   it.each([
     ['no argument', []],
@@ -109,7 +146,7 @@ describe('the command it teaches', () => {
 })
 
 describe('runAdminGrant: rpc returns an error', () => {
-  const failWith = (message: string) => async () => ({ error: { message } })
+  const failWith = (message: string) => async () => ({ data: null, error: { message } })
 
   it('returns 1 and prints the message', async () => {
     const { code, rpc, out, err, all } = await run([EMAIL], failWith('no auth user with that email'))
@@ -133,6 +170,18 @@ describe('runAdminGrant: rpc returns an error', () => {
     expect(code).toBe(1)
     expect(all.toLowerCase()).not.toContain(EMAIL)
     expect(all).toContain('Key (email)=(')
+  })
+
+  // The terminal can have an older Node.js than the project, without RegExp.escape().
+  it('masks and keeps the message in Node 22 too', async () => {
+    const own = Object.getOwnPropertyDescriptor(RegExp, 'escape')
+    Reflect.deleteProperty(RegExp, 'escape')
+    try {
+      const { all } = await run(['own.er+tag@example.com'], failWith('cannot grant OWN.er+tag@example.com'))
+      expect(all).toBe(`cannot grant ${MASKED}`)
+    } finally {
+      if (own) Object.defineProperty(RegExp, 'escape', own)
+    }
   })
 
   it('masks an address that holds pattern characters', async () => {
@@ -237,16 +286,19 @@ describe('running the script directly', () => {
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'publishable-fake',
     NEXT_PUBLIC_SITE_URL: 'http://localhost:3000',
     SUPABASE_SECRET_KEY: 'server-fake',
+    AUTH_HASH_KEY: 'hash-fake-'.repeat(4),
+    JOBS_SECRET: 'jobs-fake-'.repeat(4),
   })
 
   const script = fileURLToPath(SCRIPT)
 
   it('calls grant_admin with the secret key and exits 0', async () => {
-    const { result, seen } = await withApi(200, '00000000-0000-0000-0000-000000000001', (url) =>
+    const { result, seen } = await withApi(200, [{ user_id: ID, setup_code: CODE }], (url) =>
       node([script, EMAIL], env(url)),
     )
     expect(result.code, result.output).toBe(0)
     expect(result.output).toContain(MASKED)
+    expect(result.output.split('\n')).toContain(CODE)
     expect(result.output).not.toContain(EMAIL)
     expect(seen).toHaveLength(1)
     expect(seen[0]).toMatchObject({ method: 'POST', url: '/rest/v1/rpc/grant_admin' })

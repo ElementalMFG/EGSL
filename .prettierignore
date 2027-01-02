@@ -1,8 +1,10 @@
 .next
+.next-accounts
 node_modules
 coverage
 playwright-report
 test-results
+test-results-accounts
 reports
 .stryker-tmp
 supabase/.temp

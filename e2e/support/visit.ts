@@ -5,7 +5,8 @@ export async function visit(page: Page, path: string, size?: { width: number; he
   if (size) await page.setViewportSize(size)
   expect((await page.goto(path))?.status(), `the answer for ${path}`).toBe(200)
   await page.waitForFunction(() => {
-    const controls = [...document.querySelectorAll('a, button, input')]
+    // Not the hidden fields that a form carries for visitors without scripts: React leaves them alone.
+    const controls = [...document.querySelectorAll('a, button, input:not([type="hidden"])')]
     // A page that is still empty has none.
     return (
       controls.length > 0 &&

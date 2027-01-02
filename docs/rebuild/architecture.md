@@ -5,12 +5,12 @@ feature's own plan gives the exact tables, screens and tests; this file fixes wh
 
 ## 1. One application, four areas
 
-| Area     | Who             | Sign-in                                          | Contents                                                                                                             |
-| -------- | --------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| Public   | everyone        | none                                             | home, services, structures and domes, events, projects, brands, about, catalog, quote, contact, help, policies, blog |
-| Booking  | everyone        | none; the address is checked for typing mistakes | basket, dates, delivery, agreement, payment, confirmation                                                            |
-| Customer | renters         | Google, Apple, Microsoft, password or email link | dashboard, rentals, quotes, invoices, saved items, addresses, preferences, support                                   |
-| Admin    | owner and staff | password plus authenticator code                 | today, bookings, calendar, leads and quotes, equipment, projects, customers, marketing, reports, AI, settings        |
+| Area     | Who             | Sign-in                                                        | Contents                                                                                                             |
+| -------- | --------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Public   | everyone        | none                                                           | home, services, structures and domes, events, projects, brands, about, catalog, quote, contact, help, policies, blog |
+| Booking  | everyone        | none; the address is checked for typing mistakes               | basket, dates, delivery, agreement, payment, confirmation                                                            |
+| Customer | renters         | Google, Microsoft, password or email link (Apple after launch) | dashboard, rentals, quotes, invoices, saved items, addresses, preferences, support                                   |
+| Admin    | owner and staff | password plus authenticator code                               | today, bookings, calendar, leads and quotes, equipment, projects, customers, marketing, reports, AI, settings        |
 
 All four are one Next.js 16 application with one database, one set of design parts and one test suite. Pages are
 built on the server and arrive complete; only interactive parts load scripts.
@@ -31,7 +31,8 @@ built on the server and arrive complete; only interactive parts load scripts.
 | Group           | Records                                                                                                                                                                        |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Exists (001)    | equipment, categories, single units, kits and their items, business settings, admins, audit log                                                                                |
-| People          | customers, addresses, organisations and their members, staff roles, preferences, consents                                                                                      |
+| Exists (006)    | customers, code apps and sessions of admins, sign-in log, known browsers, jobs, email log                                                                                      |
+| People          | addresses, organisations and their members, staff roles, preferences, consents                                                                                                 |
 | Booking         | baskets, bookings, booking lines, **reservations** (holds and borrowed quantities included), unit assignments, closed days, deliveries, check-outs, returns, condition reports |
 | Money           | price rules, received Stripe events, payments, refunds, invoices, card holds, fees, waivers, disputes, tax settings; later tiers, promotions, subscriptions                    |
 | Sales           | leads, activities, tasks, quotes and versions, quote questions, agreements and acceptances                                                                                     |
@@ -131,23 +132,23 @@ a quote.
 
 Checked on 2026-12-31; reasons, sizes and sources are in `legacy-review/technology.md`.
 
-| Need                     | Choice                                                                                   | When        |
-| ------------------------ | ---------------------------------------------------------------------------------------- | ----------- |
-| Application              | Next.js 16.5, React 19, TypeScript 6.0, Node 26                                          | in use      |
-| Styling and parts        | Tailwind 4, shadcn/ui on Base UI, own neon theme                                         | in use      |
-| 3D sparkle               | own small WebGL effect; three.js if the owner prefers it                                 | 002         |
-| Larger 3D (dome)         | three.js with React Three Fiber 9                                                        | dome viewer |
-| Motion                   | CSS and scroll animations, React view transitions; Motion 15 for drag and basket effects | from 002    |
-| Database, files, sign-in | Supabase with Postgres 17                                                                | in use      |
-| Payments                 | Stripe Checkout, invoices, customer portal                                               | 011, 012    |
-| Jobs                     | one `jobs` table, Supabase Cron, one protected route                                     | 033, 015    |
-| Watching                 | Sentry: errors, one job monitor, one uptime monitor                                      | 018         |
-| Email                    | Resend with react-email 6                                                                | 033         |
-| Dates                    | shadcn Calendar with react-day-picker 10                                                 | 008, 011    |
-| Charts                   | Recharts, admin area only                                                                | 023         |
-| Papers and quotes        | print pages that save as PDF; a PDF library only if a file must be attached              | 013, 016    |
-| AI                       | Vercel AI SDK 7                                                                          | 027         |
-| Tests                    | Vitest 5, Playwright with axe, fast-check, pgTAP                                         | in use      |
+| Need                     | Choice                                                                                   | When                          |
+| ------------------------ | ---------------------------------------------------------------------------------------- | ----------------------------- |
+| Application              | Next.js 16.5, React 19, TypeScript 6.0, Node 26                                          | in use                        |
+| Styling and parts        | Tailwind 4, shadcn/ui on Base UI, own neon theme                                         | in use                        |
+| 3D sparkle               | own small WebGL effect; three.js if the owner prefers it                                 | 002                           |
+| Larger 3D (dome)         | three.js with React Three Fiber 9                                                        | dome viewer                   |
+| Motion                   | CSS and scroll animations, React view transitions; Motion 15 for drag and basket effects | from 002                      |
+| Database, files, sign-in | Supabase with Postgres 17                                                                | in use                        |
+| Payments                 | Stripe Checkout, invoices, customer portal                                               | 011, 012                      |
+| Jobs                     | one `jobs` table, Supabase Cron, one protected route                                     | in use; clock 018, screen 015 |
+| Watching                 | Sentry: errors, one job monitor, one uptime monitor                                      | 018                           |
+| Email                    | Resend with react-email 6                                                                | in use                        |
+| Dates                    | shadcn Calendar with react-day-picker 10                                                 | 008, 011                      |
+| Charts                   | Recharts, admin area only                                                                | 023                           |
+| Papers and quotes        | print pages that save as PDF; a PDF library only if a file must be attached              | 013, 016                      |
+| AI                       | Vercel AI SDK 7                                                                          | 027                           |
+| Tests                    | Vitest 5, Playwright with axe, fast-check, pgTAP                                         | in use                        |
 
 A library is added only by the feature that needs it, after its current version and documents are checked again.
 
@@ -157,10 +158,12 @@ A library is added only by the feature that needs it, after its current version 
 - Admins need a second factor, on two devices (R-552). Every admin change is written to the audit log, without private
   columns such as access codes.
 - Forms and sign-in have bot protection and rate limits.
+- **Sign-in:** no page calls the sign-in service itself; our server does, for every visitor, and sends the emails
+  itself. An admin session counts only once our server has registered it (006, `specs/006-auth-and-access/research.md`).
 - **Jobs:** the job row is written in the same database step as the booking. Supabase Cron calls one protected route every
   5 minutes; it takes what is due and retries with growing pauses. Urgent mail is also tried at once. A service outside
-  the platform raises the alarm when the tick stops (R-548, R-550). _Needs the owner's approval of the amendment of
-  constitution VII: the secret key is also used by the job route and the payment return page, on the server only._
+  the platform raises the alarm when the tick stops (R-548, R-550). The secret key is also used by the
+  job route and the payment return page, on the server only (constitution VII, approved 2027-01-01).
 - Launch needs backups with a tested restore and a stated limit of loss (R-557), error alerts, a runbook and speed
   budgets (018).
 - Every requirement has a test that fails without it. Screens are checked in three browsers, at phone, tablet

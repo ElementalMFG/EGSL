@@ -22,11 +22,13 @@ export function SiteHeader({
   nav,
   settings: result,
   accountSlot,
+  accountInMenu = accountSlot,
   basketSlot,
 }: {
   nav: readonly NavEntry[]
   settings: PublicSettingsResult
   accountSlot?: ReactNode
+  accountInMenu?: ReactNode
   basketSlot?: ReactNode
 }) {
   const settings = result.ok ? result.settings : null
@@ -77,7 +79,7 @@ export function SiteHeader({
           </noscript>
           <MobileNav
             nav={nav}
-            accountSlot={accountSlot}
+            accountSlot={accountInMenu}
             basketSlot={basketSlot}
             className="-mr-2 group-has-[noscript>a]/header:hidden xl:hidden"
           />

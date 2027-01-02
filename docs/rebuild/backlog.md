@@ -57,8 +57,6 @@ From 001 (data foundation):
   shows the id of a retired item. Give the storage buckets size and file-type limits.
 - **005, 010:** uploads use generated file names. Private-file links refuse any character outside
   `A-Z a-z 0-9 . _ -` in a path segment.
-- **006:** turn on email confirmation and TOTP; `proxy.ts` refreshes the session and applies the cache
-  headers from `setAll`; add a way to remove an admin.
 - **007:** decide what loading the inventory file may do once admins can edit items. Today it overwrites
   their edits, retires items that are not in the file and does not bring retired units back.
 - **008:** a retired item keeps units marked `available`, so check the item's status too. Add a
@@ -71,7 +69,7 @@ From 001 (data foundation):
 
 From 002 (design system and shell). The full rules are in `specs/002-design-system-and-shell/contracts/`.
 
-- **003, 004, 005, 006, 007, 011:** every new page adds its address to `e2e/support/pages.ts`, which the browser
+- **003, 004, 005, 007, 011:** every new page adds its address to `e2e/support/pages.ts`, which the browser
   checks use. A new main section or sub-page also goes into `lib/navigation/site-nav.ts`, and the menu and the footer
   then show it. A tile or card becomes a link, and a button appears, only when its page exists.
 - **Every later feature:** a changed look needs a new approved picture
@@ -96,19 +94,36 @@ From 002 (design system and shell). The full rules are in `specs/002-design-syst
   `components/blocks/equipment-type-badge.tsx` differ. Add the audio and lighting versions of the button
   (`design-guide.md`).
 - **005:** add the inquiry form to `/contact`, and the address and opening hours once the owner supplies them.
-- **005, 006, 007:** `<AdminFrame nav>` stands once, in the layout of the admin area, and each page puts its content in
-  `<AdminPage title actions?>`. No admin page exists before the sign-in of 006 protects it. The start page is the
+- **005, 007:** `<AdminFrame nav>` stands once, in the layout of the admin area, and each page puts its content in
+  `<AdminPage title actions?>`. The start page is the
   first entry of the menu, because a page that is in no section marks that entry.
-- **006:** fill the header's `accountSlot` ("Sign In", "Get Started") and use `<AuthFrame>` for the sign-in pages. On
-  phones the "EG" tile shows twice there: once in the header and once in the card. Decide whether one goes.
-- **006:** a check in the admin layout alone protects nothing. Check who is calling in `proxy.ts`, in every page or where
-  it reads its data, and in every action, and also in the layout. The admin area needs its own `error.tsx` and
-  `loading.tsx`.
-- **006:** fill `accountSlot` in `app/(site)/layout.tsx` and in `app/not-found.tsx`. It is drawn twice, so it has no fixed
-  ids, and reading the session stands in its own `<Suspense>`. In a long admin menu, a page low in the list that is
-  opened directly must show its own entry.
-- **006, 011:** without scripts the phone menu does not open, so the footer needs a plain link to the account page and
-  to the basket. The contract says what moves into the phone menu when the header row is full.
+- **007 and every later admin page:** a check in the admin layout alone protects nothing. Check who is calling in every
+  page or where it reads its data, and in every action.
+- **011:** without scripts the phone menu does not open, so the footer needs a plain link to the basket, as it has one
+  to the account page. The contract says what moves into the phone menu when the header row is full.
+- **011:** the basket is kept when a person signs in or sets a new password (R-345, R-350); 006 keeps only the page.
+
+From 006 (sign-in and accounts, with 033). The reasons are in `specs/006-auth-and-access/research.md`.
+
+- **033, later:** a list of a customer's devices with remote sign-out (R-121, R-347), a second factor for customers
+  (R-131), and figures about password resets (R-352). Apple sign-in waits until after launch (see below).
+- **010, 014:** do not receive mail through Resend: received emails use up the same 100 a day as sent ones.
+- **015:** the screen of failed jobs uses `retry_job()`. Warn before repeating a job older than 24 hours, because Resend
+  no longer recognises a second copy then. Emails with a code are not in the list: "Send again" is their retry.
+- **016:** the settings of sign-in may only be made stricter on the screen, and the end dates of the provider keys belong
+  there (`auth.provider_key_ends`), or nobody is warned.
+- **Waiting for the owner, in the constitution:** principle VII does not name the two admin commands (`admin:grant`,
+  `admin:reset`), which use the secret key on the owner's computer, and the line "Auth" still names Apple.
+- **018:** does Resend free an idempotency key after a fault of its own (5xx)? If not, a repeat would send nothing.
+- **Before Google or Microsoft is switched on (018):** a daily limit for the `welcome` email. One person with an own
+  Microsoft organisation can create many accounts, and each sends one outside the limits of `email_gate()`.
+- **017:** a privacy notice about accounts, linked on `/signup`. Its text is `TODO(owner)`.
+- **018:** everything in "Before launch" of `specs/006-auth-and-access/quickstart.md`, and also: the limits of the hosted
+  sign-in service for guessed codes; the free Cloudflare keys for our addresses only (without them the stricter limits
+  count); a strict content policy must allow `challenges.cloudflare.com`; the emails in real Gmail, Outlook and Apple
+  Mail, with tracking off at Resend; way 2 and way 3 of `docs/runbooks/admin-lockout.md` once on the live database, with
+  a person and a clock; and changing the encryption key only with the password notice switched off for that moment.
+- **015:** the operator gets one email after the last failed try of a job, with the list of failed jobs (R-548).
 - **014:** the old home page greets a signed-in customer ("Welcome Back!", "Go to Dashboard"). Decide what ours shows.
 - **007:** on phones `ResponsiveTable` may read the name of a column twice to a screen reader. Check this with a real
   screen reader before the shared admin table builds on it.
@@ -179,7 +194,7 @@ Home, events, **domes (rental and purchase)**, **art installations**, structures
 
 ### `006-auth-and-access`
 
-`proxy.ts` and `getClaims()`; customer sign-in by an email with a link and a six-digit code; admin password plus TOTP (aal2) on two devices, with a tested way back; separate public, customer and admin areas; return addresses after sign-in; sign-in limits, lock and new-device alert (the alert email goes out with 033).
+`proxy.ts` and `getClaims()`; customer sign-in by an email with a link and an eight-digit code; admin password plus TOTP (aal2) on two devices, with a tested way back; separate public, customer and admin areas; return addresses after sign-in; sign-in limits, lock and new-device alert (the alert email goes out with 033).
 
 - **Simplest complete version:** Supabase Auth for email links, codes, TOTP and rate limits; we build the sign-in pages, the route guard and the screen that adds or removes an admin.
 - **R-ids:** R-120, R-137, R-138, R-141, R-552
@@ -189,9 +204,9 @@ Home, events, **domes (rental and purchase)**, **art installations**, structures
 
 ### `033-customer-passwords-and-social-login`
 
-Email and password, email verification, reset and recovery; Google, Apple and Microsoft sign-in; the same verified email always leads to the same account; no disclosure of existing accounts; session length, sign-in history and alerts, welcome and first steps; device list with remote sign-out, customer second factor and reset figures. Apple through its own script, so that no six-month key is needed; a short trial proves it first, else the redirect way with a key. Warns 30 days before a provider secret expires. Introduces the email base that 005 and 015 use: Resend client, base react-email layout, send log, and the `jobs` table with its 5-minute tick.
+Email and password, email verification, reset and recovery; Google and Microsoft sign-in (Apple after launch, see "Left out or replaced"); the same verified email always leads to the same account; no disclosure of existing accounts; session length, sign-in history and alerts, welcome and first steps; device list with remote sign-out, customer second factor and reset figures. Warns 30 days before a provider secret expires. Introduces the email base that 005 and 015 use: Resend client, base react-email layout, send log, and the `jobs` table with its 5-minute tick.
 
-- **Simplest complete version:** Supabase Auth does passwords, verification, reset, the three providers, account linking, sessions and TOTP, and sends through Resend; we build the forms, the branded emails, the history list and the alerts.
+- **Simplest complete version:** Supabase Auth does passwords, verification, reset, the two providers, account linking, sessions and TOTP, and sends through Resend; we build the forms, the branded emails, the history list and the alerts.
 - **R-ids:** R-117–R-119, R-121, R-131, R-342–R-353
 - **F-ids:** F-27, F-29, F-41, F-42
 - **Also builds part of:** R-120 (new-device email), F-28 (more ways to sign in), R-548 (job table and tick)
@@ -787,6 +802,12 @@ added to "Carried over from finished features", so that it is not lost.
 Nothing is parked any more. These are the only things not built as the old project wrote them, agreed with the master
 plan on 2026-12-31.
 
+**Postponed by the owner**
+
+- **Sign in with Apple** (part of R-118 and R-345), on 2027-01-01, until after launch: it needs Apple's membership ($99 a year), is the most
+  complicated of the three and cannot be proven without it. Google, Microsoft, a password and an email link stay. What
+  was built and what it must fulfil: `specs/006-auth-and-access/research.md` R9.
+
 **Old features that are not functions for users**
 
 | F-id                     | Reason                                                                          |
@@ -856,8 +877,8 @@ plan on 2026-12-31.
 | Production hosting and cost. Owner prefers free tiers, but Vercel Hobby forbids commercial use and Supabase Free pauses and has no backups (PLAN §9: about $45/mo at launch). Options: pay for Vercel Pro + Supabase Pro; or free-tier alternatives evaluated in 018. Development stays free (local Supabase, GitHub Actions on a public repo). | O13 (new) | 018                                            |
 | What each instant-quote package contains, by event type and size; labor rates and minimum margin (kept in the database, never in git).                                                                                                                                                                                                          | new       | 013                                            |
 | Email and calendar: which service the operator uses (Google Workspace, Gmail or another), and who can change the domain's settings.                                                                                                                                                                                                             |
-| Admin sign-in with Google plus the authenticator code (R-227, R-482, now in 039) at launch: needs an amendment of constitution VII, which asks for a password. Proposed with the spec of 006.                                                                                                                                                   |
-| Sign-in accounts under the owner's name: Google Cloud, Microsoft Entra, Apple Developer ($99 a year). Whether passwords need character types or only length.                                                                                                                                                                                    | new       | 033                                            |
+| Admin sign-in with Google plus the authenticator code (R-227, R-482, now in 039) at launch: needs an amendment of constitution VII, which asks for a password. The spec of 006 advises against it at launch, because the Google account would become a key to the whole business; it stays in 039.                                              |
+| Sign-in accounts under the owner's name: Google Cloud, Microsoft Entra. Whether passwords need character types or only length.                                                                                                                                                                                                                  | new       | 033                                            |
 | Promotions, volume steps, loyalty rewards, credit for businesses.                                                                                                                                                                                                                                                                               | new       | 024, 037, 038                                  |
 | Paid services, each optional: SMS, shipping rates, address check, call tracking, AI use.                                                                                                                                                                                                                                                        | new       | 025, 035, 011, 045, 027                        |
 | What is for sale and at what price, and the return policy.                                                                                                                                                                                                                                                                                      | new       | 034, 035                                       |
@@ -871,7 +892,7 @@ plan on 2026-12-31.
 | Model, colours and motion      | The old app, its neon colours and motion, a subtle 3D sparkle on the home page, no stage or beams (002).                                                               |
 | Scope and order                | Everything the old project aimed for, in stages A to H.                                                                                                                |
 | Sell equipment online (was D5) | Yes, with cart and shipping, in stage F (034, 035). Restricted gear stays quote-only.                                                                                  |
-| Customer sign-in               | Google, Apple, Microsoft, email and password, or an email link (006, 033).                                                                                             |
+| Customer sign-in               | Google, Microsoft, email and password, or an email link (006, 033); Apple after launch.                                                                                |
 | Editing website content        | Before launch, in stage D (056).                                                                                                                                       |
 | How it is built                | Full function in the simplest reliable way, run by one person (`operating-model.md`).                                                                                  |
 | Payments                       | Stripe is the only payment service. Money received outside it is recorded as a Stripe invoice marked "paid outside" (012).                                             |

@@ -1,5 +1,7 @@
 -- Business settings. Values marked 'set' are copied verbatim from docs/rebuild/business-facts.md
--- (owner facts). 'todo_owner' rows are questions still open with the owner.
+-- (owner facts). 'todo_owner' rows are questions still open with the owner. The times and limits at the end
+-- are the ones the owner approved with specs/006-auth-and-access; public.sign_in_setting() has the same ones
+-- for a row that is missing or unusable.
 -- Re-run: existing keys are skipped, so a value an admin has edited is never overwritten. A changed
 -- value in this file therefore does not reach a database that already has the key.
 
@@ -24,7 +26,7 @@ values
   ('contact.address', to_jsonb('TODO(owner)'::text), 'todo_owner', false, 'Street address'),
   ('business.service_area', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
    'Cities or region served'),
-  ('business.timezone', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
+  ('business.timezone', to_jsonb('TODO(owner)'::text), 'todo_owner', true,
    'Time zone for rental periods'),
   ('hours.weekly', to_jsonb('TODO(owner)'::text), 'todo_owner', false, 'Weekly opening hours'),
   ('alerts.recipients', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
@@ -46,5 +48,21 @@ values
   ('policy.vetting_threshold', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
    'Owner to supply: which bookings need renter vetting'),
   ('policy.id_insurance', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
-   'Owner to supply: the ID and insurance a renter must provide')
+   'Owner to supply: the ID and insurance a renter must provide'),
+  ('auth.admin_max_hours', to_jsonb(12), 'set', false,
+   'Admins sign in again after this many hours. At most 12: a larger number counts as 12'),
+  ('auth.admin_idle_minutes', to_jsonb(120), 'set', false,
+   'Admins sign in again after this many minutes without using the admin area. From 5 to 120: a number outside counts as the nearest of the two'),
+  ('auth.customer_idle_days', to_jsonb(30), 'set', false,
+   'Customers sign in again after this many days without a visit. At most 30: a larger number counts as 30'),
+  ('auth.password_tries', to_jsonb(5), 'set', false,
+   'Wrong passwords or codes by one visitor for one person before a pause. At most 5: a larger number counts as 5'),
+  ('auth.password_tries_per_address', to_jsonb(50), 'set', false,
+   'Wrong passwords or codes for one person in an hour, by everybody together, before a pause. Browsers the person has used before are not paused by it. At most 50: a larger number counts as 50'),
+  ('auth.pause_minutes', to_jsonb(15), 'set', false,
+   'Length of a pause in minutes. Wrong tries count together when they lie within the same time. From 15 to 1440, which is a day: a number outside counts as the nearest of the two'),
+  ('auth.history_days', to_jsonb(90), 'set', false,
+   'Days that the history of sign-ins is kept'),
+  ('email.daily_allowance', to_jsonb(100), 'set', false,
+   'Emails the email service allows in a day. Admins are told at 80%. The last 15 are kept for warnings about pauses and for admins; of less than 20, a quarter is for everybody else')
 on conflict (key) do nothing;

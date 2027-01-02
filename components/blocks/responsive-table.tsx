@@ -16,11 +16,14 @@ export function ResponsiveTable({
   caption,
   columns,
   rows,
+  compact,
   className,
 }: {
   caption: string
   columns: readonly Column[]
   rows: readonly Row[]
+  /** For many short rows: below 640 pixels the first two values share a line, and the others follow, unlabelled. */
+  compact?: boolean
   className?: string
 }) {
   return (
@@ -49,7 +52,15 @@ export function ResponsiveTable({
         </TableHeader>
         <TableBody role="rowgroup" className="border-neon-green/20 max-sm:block max-sm:border-t">
           {rows.map((row) => (
-            <TableRow key={row.id} role="row" className="max-sm:block max-sm:py-3">
+            <TableRow
+              key={row.id}
+              role="row"
+              className={
+                compact
+                  ? 'max-sm:flex max-sm:flex-wrap max-sm:gap-x-3 max-sm:px-4 max-sm:py-3'
+                  : 'max-sm:block max-sm:py-3'
+              }
+            >
               {columns.map(({ key, label }, index) => {
                 const Cell = index === 0 ? 'th' : 'td'
                 return (
@@ -58,7 +69,12 @@ export function ResponsiveTable({
                     data-slot="table-cell"
                     data-label={label}
                     {...(index === 0 ? { role: 'rowheader', scope: 'row' } : { role: 'cell' })}
-                    className="max-sm:column-name px-4 py-3 text-left align-middle font-normal first:font-medium max-sm:grid max-sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] max-sm:items-baseline max-sm:gap-3 max-sm:py-1.5"
+                    className={cn(
+                      'px-4 py-3 text-left align-middle font-normal first:font-medium',
+                      compact
+                        ? 'max-sm:text-muted-foreground max-sm:first:text-foreground max-sm:p-0 max-sm:text-sm max-sm:first:w-[calc(100%-7rem)] max-sm:first:text-base max-sm:nth-2:w-25 max-sm:nth-2:text-right'
+                        : 'max-sm:column-name max-sm:grid max-sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] max-sm:items-baseline max-sm:gap-3 max-sm:py-1.5',
+                    )}
                   >
                     {/* One box, so that the value stays in one column of the grid. */}
                     <div className="max-sm:wrap-anywhere">{row[key]}</div>

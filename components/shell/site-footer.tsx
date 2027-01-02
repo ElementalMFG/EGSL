@@ -33,7 +33,7 @@ function Column({ title, id, children }: { title: string; id?: string; children:
   )
 }
 
-function NavList({ entries }: { entries: readonly NavEntry[] }) {
+function NavList({ entries, children }: { entries: readonly NavEntry[]; children?: ReactNode }) {
   return (
     <ul className="text-muted-foreground">
       {entries.map(({ href, label }) => (
@@ -43,9 +43,19 @@ function NavList({ entries }: { entries: readonly NavEntry[] }) {
           </Link>
         </li>
       ))}
+      {children}
     </ul>
   )
 }
+
+/** Also the way to the account without scripts, where the header has no menu. It leads by way of signing in. */
+const AccountLink = () => (
+  <li>
+    <Link href="/customer" prefetch={false} className={LINK}>
+      My account
+    </Link>
+  </li>
+)
 
 function ContactLine({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
@@ -64,7 +74,7 @@ async function Year() {
 
 /**
  * The public footer (FR-006) in the original's columns and bottom line: the confirmed facts, and a plain
- * link to every section and sub-page.
+ * link to every section and sub-page, and to the account.
  */
 export function SiteFooter({
   nav,
@@ -81,7 +91,7 @@ export function SiteFooter({
     ...nav.flatMap(({ href, label, children }) =>
       children ? [{ key: href, title: label, entries: children }] : [],
     ),
-    ...(single.length > 0 ? [{ key: 'menu', title: 'Menu', entries: single }] : []),
+    { key: 'menu', title: 'Menu', entries: single },
   ]
 
   return (
@@ -108,7 +118,7 @@ export function SiteFooter({
         <nav aria-label="Footer" className="contents">
           {columns.map(({ key, title, entries }, i) => (
             <Column key={key} title={title} id={i === 0 ? FOOTER_MENU_ID : undefined}>
-              <NavList entries={entries} />
+              <NavList entries={entries}>{key === 'menu' && <AccountLink />}</NavList>
             </Column>
           ))}
         </nav>
