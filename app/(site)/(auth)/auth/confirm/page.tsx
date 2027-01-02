@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { io } from 'next/cache'
 import { LinkForm, OldLink, SignInLink } from '@/components/auth/email-form'
 import { SignInHelp } from '@/components/auth/help'
+import { NewAddressForm } from '@/components/auth/own-links'
 import { AuthFrame } from '@/components/shell/auth-frame'
 import { openedLink } from '@/lib/auth/email-link'
 
@@ -30,6 +31,13 @@ export default async function ConfirmPage() {
         <OldLink>
           <SignInLink />
         </OldLink>
+      </AuthFrame>
+    )
+  }
+  if (link.kind === 'new_address') {
+    return (
+      <AuthFrame title="Confirm your address">
+        <NewAddressForm link={link.link} help={<SignInHelp />} />
       </AuthFrame>
     )
   }

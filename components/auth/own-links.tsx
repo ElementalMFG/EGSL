@@ -1,0 +1,99 @@
+'use client'
+
+import { useActionState, useEffect, useRef, type ReactNode } from 'react'
+import Link from 'next/link'
+import { ActionForm, SubmitButton } from '@/components/auth/action-form'
+import { OldLink, SignInLink } from '@/components/auth/email-form'
+import { Notice } from '@/components/blocks/notice'
+import { buttonVariants } from '@/components/ui/button'
+import { confirmAddress, signOutByLink } from '@/lib/auth/actions'
+
+// The pages of the two links that sign nobody in: a new address that staff began, and signing out everywhere.
+
+type Help = { /** Whom to ask. */ help: ReactNode }
+
+/** What came of the press. It takes the focus, as the button is gone. */
+function Done({ title, children }: { title: string; children?: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => box.current?.focus(), [])
+  return (
+    <div ref={box} tabIndex={-1} className="outline-none">
+      <Notice kind="success" title={title}>
+        {children}
+      </Notice>
+    </div>
+  )
+}
+
+/** The press in the new mailbox, which proves it. */
+export function NewAddressForm({ link, help }: Help & { /** Which link this page shows. */ link: string }) {
+  const [state, action, pending] = useActionState(confirmAddress, {})
+  if (state.done) {
+    return (
+      <>
+        <Done title="Your address is confirmed.">
+          <p className="wrap-anywhere">From now on you sign in with {state.done}.</p>
+        </Done>
+        <SignInLink />
+      </>
+    )
+  }
+  if (state.old) {
+    return (
+      <OldLink takesFocus why="It works for one hour. Please ask us to send you a new one.">
+        {help}
+      </OldLink>
+    )
+  }
+  return (
+    <ActionForm action={action} state={state} pending={pending} help={help}>
+      <input type="hidden" name="link" value={link} />
+      <p className="text-muted-foreground text-center text-pretty">
+        One press, and your account has this email address. All devices are signed out, and you sign in again.
+      </p>
+      <SubmitButton pending={pending} busy="Confirming">
+        Confirm
+      </SubmitButton>
+    </ActionForm>
+  )
+}
+
+const NewPasswordLink = () => (
+  <Link href="/reset-password" prefetch={false} className={buttonVariants({ size: 'lg' })}>
+    Set a new password
+  </Link>
+)
+
+/** The link is damaged, or its seven days are over. */
+export const OldSignOutLink = ({ takesFocus }: { takesFocus?: boolean }) => (
+  <OldLink
+    takesFocus={takesFocus}
+    why="It works for seven days. A new password also signs out all other devices."
+  >
+    <NewPasswordLink />
+  </OldLink>
+)
+
+/** One press ends every session of the person whom the email was about. The page names nobody. */
+export function SignOutEverywhereForm({ token, help }: Help & { token: string }) {
+  const [state, action, pending] = useActionState(signOutByLink, {})
+  if (state.done) {
+    return (
+      <>
+        <Done title="All devices are signed out.">
+          If somebody else was in your account, they may know your password. Please set a new one now.
+        </Done>
+        <NewPasswordLink />
+      </>
+    )
+  }
+  if (state.old) return <OldSignOutLink takesFocus />
+  return (
+    <ActionForm action={action} state={state} pending={pending} help={help}>
+      <input type="hidden" name="token" value={token} />
+      <SubmitButton pending={pending} busy="Signing out">
+        Sign out everywhere
+      </SubmitButton>
+    </ActionForm>
+  )
+}
