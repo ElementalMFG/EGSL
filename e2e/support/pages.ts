@@ -5,8 +5,13 @@ export const PAGES: readonly { path: string; reference: boolean }[] = [
   { path: '/contact', reference: false },
   // With nobody signed in. What an admin sees needs the real service: e2e/accounts/ checks it.
   { path: '/login', reference: false },
-  // Without a link it says that the link is old. /login/code needs somebody who asked for an email.
+  { path: '/signup', reference: false },
+  { path: '/reset-password', reference: false },
+  // Without a link these two say that the link is old.
   { path: '/auth/confirm', reference: false },
+  { path: '/auth/signed-out-everywhere', reference: false },
+  // What needs a session or an email that was asked for is looked at in e2e/accounts/: each step by
+  // expectAccessible() in the flow that reaches it, the rest in signed-in-pages.spec.ts.
   { path: '/design', reference: true },
   { path: '/design/frame', reference: true },
   { path: '/design/frame/filled', reference: true },
