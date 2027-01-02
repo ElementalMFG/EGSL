@@ -28,6 +28,11 @@ const PUBLIC: Record<string, string> = {
     'the way in, after an email: shows the address of the sealed cookie only',
   'app/(site)/(auth)/auth/confirm/page.tsx':
     'the way in, by a link: shows nothing about it and uses nothing up',
+  'app/(site)/(auth)/signup/page.tsx': 'registering; shows the address of the sealed cookie only',
+  'app/(site)/(auth)/reset-password/page.tsx':
+    'a forgotten password; shows the address of the sealed cookie, or the own one of who is signed in',
+  'app/(site)/(auth)/auth/signed-out-everywhere/page.tsx':
+    'a sealed link: shows nothing about it, and opening does nothing',
   'lib/auth/actions.ts signIn': 'the way in',
   'lib/auth/actions.ts giveEmailCode': 'the way in: a code, for the address of the sealed cookie',
   'lib/auth/actions.ts sendCodeAgain':
