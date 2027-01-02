@@ -112,6 +112,9 @@ From 006 (sign-in and accounts, with 033). The reasons are in `specs/006-auth-an
   no longer recognises a second copy then. Emails with a code are not in the list: "Send again" is their retry.
 - **016:** the settings of sign-in may only be made stricter on the screen, and the end dates of the provider keys belong
   there (`auth.provider_key_ends`), or nobody is warned.
+- **Waiting for the owner, in the constitution:** principle VII does not name the two admin commands (`admin:grant`,
+  `admin:reset`), which use the secret key on the owner's computer, and the line "Auth" still names Apple.
+- **018:** does Resend free an idempotency key after a fault of its own (5xx)? If not, a repeat would send nothing.
 - **Before Google or Microsoft is switched on (018):** a daily limit for the `welcome` email. One person with an own
   Microsoft organisation can create many accounts, and each sends one outside the limits of `email_gate()`.
 - **017:** a privacy notice about accounts, linked on `/signup`. Its text is `TODO(owner)`.
