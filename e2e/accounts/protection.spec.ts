@@ -153,11 +153,16 @@ test('SC-004: of 20 wrong passwords at the same moment, five are looked at', asy
     return answer.text()
   }
   const answers = await Promise.all(Array.from({ length: 20 }, () => send(WRONG)))
+  const textOf = (html: string) =>
+    html
+      .slice(Math.max(0, html.indexOf('<main')))
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .slice(0, 300)
   // Each answer by its sentence, so that a wrong count says what the others were.
   const sentences = [SAYS.wrongPassword, SAYS.paused, TELLS.down]
   const said = answers.map(
-    (html) =>
-      sentences.find((sentence) => html.includes(sentence)) ?? `something else: ${html.slice(0, 300)}`,
+    (html) => sentences.find((sentence) => html.includes(sentence)) ?? `something else: ${textOf(html)}`,
   )
   const count = (sentence: string) => said.filter((one) => one === sentence).length
   const all = [...new Set(said)].map((sentence) => `${count(sentence)} x ${sentence}`).join('\n')
