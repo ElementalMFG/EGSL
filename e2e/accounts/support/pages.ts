@@ -41,7 +41,7 @@ export const press = (place: Page | Locator, name: string) =>
 export const heading = (page: Page) => page.getByRole('heading', { level: 1 })
 
 /** This sentence somewhere in a text. Unlike with RegExp.escape(), a failure shows it as it is read. */
-export const says = (sentence: string) => new RegExp(sentence.replace(/[.?()]/g, '\\$&'))
+export const says = (sentence: string) => new RegExp(sentence.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
 
 /** The address shown now is this page, and leads back to `next` after signing in. */
 export async function expectAt(page: Page, path: string, next?: string) {

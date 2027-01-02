@@ -23,6 +23,8 @@ const WRONG = 'not the password of anybody'
 async function screen(page: Page, email: string) {
   // The answer is there: the button no longer says that it works.
   await expect(main(page).locator('form[aria-busy="true"]')).toHaveCount(0)
+  // While one page takes the place of another, there is no title for a moment.
+  await expect(page).toHaveTitle(/./)
   const cookies = await page.context().cookies()
   return {
     address: page.url().replace(SITE_URL, ''),

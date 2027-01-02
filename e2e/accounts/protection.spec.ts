@@ -425,7 +425,7 @@ test('nobody sees the robot check before there is a reason, and nothing of Cloud
 }) => {
   const asked: string[] = []
   page.on('request', (request) => {
-    if (new URL(request.url()).hostname.endsWith('cloudflare.com')) asked.push(request.url())
+    if (/(^|\.)cloudflare\.com$/.test(new URL(request.url()).hostname)) asked.push(request.url())
   })
   // One short of the three that count, and more that are older than an hour.
   await askedBefore(address, 2)

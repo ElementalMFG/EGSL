@@ -61,7 +61,7 @@ beforeEach(() => {
     'fetch',
     vi.fn<typeof fetch>(async (input, init) => {
       const url = input instanceof Request ? input.url : String(input)
-      if (!new URL(url).hostname.endsWith('cloudflare.com')) return service.fetch(input, init)
+      if (new URL(url).hostname !== new URL(CHECK).hostname) return service.fetch(input, init)
       const request = new Request(input, init)
       asked.push({ url, method: request.method, fields: await fieldsOf(request) })
       const { signal } = request

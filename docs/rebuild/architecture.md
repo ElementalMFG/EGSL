@@ -132,23 +132,23 @@ a quote.
 
 Checked on 2026-12-31; reasons, sizes and sources are in `legacy-review/technology.md`.
 
-| Need                     | Choice                                                                                   | When        |
-| ------------------------ | ---------------------------------------------------------------------------------------- | ----------- |
-| Application              | Next.js 16.5, React 19, TypeScript 6.0, Node 26                                          | in use      |
-| Styling and parts        | Tailwind 4, shadcn/ui on Base UI, own neon theme                                         | in use      |
-| 3D sparkle               | own small WebGL effect; three.js if the owner prefers it                                 | 002         |
-| Larger 3D (dome)         | three.js with React Three Fiber 9                                                        | dome viewer |
-| Motion                   | CSS and scroll animations, React view transitions; Motion 15 for drag and basket effects | from 002    |
-| Database, files, sign-in | Supabase with Postgres 17                                                                | in use      |
-| Payments                 | Stripe Checkout, invoices, customer portal                                               | 011, 012    |
-| Jobs                     | one `jobs` table, Supabase Cron, one protected route                                     | in use, 015 |
-| Watching                 | Sentry: errors, one job monitor, one uptime monitor                                      | 018         |
-| Email                    | Resend with react-email 6                                                                | in use      |
-| Dates                    | shadcn Calendar with react-day-picker 10                                                 | 008, 011    |
-| Charts                   | Recharts, admin area only                                                                | 023         |
-| Papers and quotes        | print pages that save as PDF; a PDF library only if a file must be attached              | 013, 016    |
-| AI                       | Vercel AI SDK 7                                                                          | 027         |
-| Tests                    | Vitest 5, Playwright with axe, fast-check, pgTAP                                         | in use      |
+| Need                     | Choice                                                                                   | When                          |
+| ------------------------ | ---------------------------------------------------------------------------------------- | ----------------------------- |
+| Application              | Next.js 16.5, React 19, TypeScript 6.0, Node 26                                          | in use                        |
+| Styling and parts        | Tailwind 4, shadcn/ui on Base UI, own neon theme                                         | in use                        |
+| 3D sparkle               | own small WebGL effect; three.js if the owner prefers it                                 | 002                           |
+| Larger 3D (dome)         | three.js with React Three Fiber 9                                                        | dome viewer                   |
+| Motion                   | CSS and scroll animations, React view transitions; Motion 15 for drag and basket effects | from 002                      |
+| Database, files, sign-in | Supabase with Postgres 17                                                                | in use                        |
+| Payments                 | Stripe Checkout, invoices, customer portal                                               | 011, 012                      |
+| Jobs                     | one `jobs` table, Supabase Cron, one protected route                                     | in use; clock 018, screen 015 |
+| Watching                 | Sentry: errors, one job monitor, one uptime monitor                                      | 018                           |
+| Email                    | Resend with react-email 6                                                                | in use                        |
+| Dates                    | shadcn Calendar with react-day-picker 10                                                 | 008, 011                      |
+| Charts                   | Recharts, admin area only                                                                | 023                           |
+| Papers and quotes        | print pages that save as PDF; a PDF library only if a file must be attached              | 013, 016                      |
+| AI                       | Vercel AI SDK 7                                                                          | 027                           |
+| Tests                    | Vitest 5, Playwright with axe, fast-check, pgTAP                                         | in use                        |
 
 A library is added only by the feature that needs it, after its current version and documents are checked again.
 
