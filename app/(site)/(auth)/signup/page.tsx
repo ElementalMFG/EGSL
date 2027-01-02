@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { io } from 'next/cache'
 import Link from 'next/link'
 import { AskEmailForm, RegisterForm } from '@/components/auth/account-forms'
+import { EmailAsked } from '@/components/auth/email-asked'
 import { SignInHelp } from '@/components/auth/help'
 import { LeadOn } from '@/components/auth/lead-on'
 import { NoEmail } from '@/components/auth/no-email'
@@ -13,7 +14,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { readAccess } from '@/lib/auth/access'
 import { askedAddress } from '@/lib/auth/asked-address'
 import { BLOCKED, sendsNoCookies } from '@/lib/auth/blocked-cookies'
-import { emailAsked, SAYS } from '@/lib/auth/form-state'
+import { SAYS } from '@/lib/auth/form-state'
 import { showsRobotCheck } from '@/lib/auth/robots'
 import { pageAfter, signInAddress } from '@/lib/auth/sign-in-pages'
 import { clientEnv } from '@/lib/env/client'
@@ -58,7 +59,7 @@ export default async function SignUpPage({ searchParams }: PageProps<'/signup'>)
     const asked = await askedAddress('sign_up')
     if (asked) {
       return (
-        <AuthFrame title={TITLE} description={<span className="wrap-anywhere">{emailAsked(asked.email)}</span>}>
+        <AuthFrame title={TITLE} description={<EmailAsked address={asked.email} />}>
           <RegisterForm email={asked.email} help={<SignInHelp />} />
           <NoEmail kind="sign_up" page="/signup" asked={asked} />
         </AuthFrame>
