@@ -1,6 +1,6 @@
 -- 006 T043 (US4 scenario 2): the email about a new way to sign in, by Google or Microsoft.
 begin;
-select plan(13);
+select plan(15);
 
 select results_eq(
   $$ select p.prosecdef, 'search_path=""' = any (p.proconfig), p.proacl::text ~ '(^\{|,)(anon|authenticated|service_role)?='
@@ -54,6 +54,11 @@ select is(pg_temp.told(2), '', 'a new account is not told');
 select is((select count(*) from public.jobs where key = 'welcome:' || pg_temp.person(2)), 1::bigint, 'but welcomed');
 insert into auth.identities (provider_id, user_id, provider, identity_data) values ('e1', pg_temp.person(1), 'google', '{}');
 select is(pg_temp.told(1), 'google,azure,google', 'an emptied identity is no way in');
+-- Somebody with a company at Microsoft can have any number of accounts with the same address.
+select pg_temp.identity(1, 'azure') from generate_series(1, 3);
+select is(pg_temp.told(1), 'google,azure,google', 'a fourth way on one day is not told');
+select is((select count(*) from auth.identities where user_id = pg_temp.person(1) and provider = 'azure'), 4::bigint,
+  'but works');
 
 -- A fault in telling.
 alter table public.jobs add constraint broken check (kind <> 'provider_added') not valid;

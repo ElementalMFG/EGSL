@@ -740,6 +740,35 @@ describe('jobs and emails', () => {
   })
 })
 
+describe('emails about the own account', () => {
+  // As many as the person causes at once: three are told, and the history has all.
+  it.each(['new_device', 'password_changed', 'provider_added'])(
+    'tells of %s three times a day',
+    async (kind) => {
+      const id = await makePerson()
+      const statements: Record<string, (n: number) => string | Promise<string>> = {
+        new_device: async (n) => {
+          const [event] = await owner.query(`select event_id from public.sign_in_gate('password',
+          sha256('${id}'), '${id}', '192.0.2.77', null)`)
+          return `select public.sign_in_result(${event}, 'ok', '${id}', 'parallel', sha256('${id} ${n}'))`
+        },
+        password_changed: (n) => `update auth.users set encrypted_password = '${n}' where id = '${id}'`,
+        provider_added: (n) => `insert into auth.identities (provider_id, user_id, provider, identity_data)
+        values ('${id} ${n}', '${id}', 'google', '{"email": "x@${DOMAIN}", "email_verified": true}')`,
+      }
+      const pool = connections(8)
+      const all: [Connection, string][] = []
+      for (const [n, connection] of pool.entries()) all.push([connection, await statements[kind]!(n)])
+      const results = await atOnce(all)
+      expect(results.filter(({ status }) => status === 'rejected')).toEqual([])
+      expect(
+        await owner.query(`select count(*) from public.jobs
+        where kind = '${kind}' and payload ->> 'user_id' = '${id}'`),
+      ).toEqual(['3'])
+    },
+  )
+})
+
 describe('emails that strangers ask for', () => {
   it('keeps the last fifteen of the day when 20 visitors ask at once', async () => {
     // Up to 80 of the 100 that the seed allows, with what is there already.

@@ -2,7 +2,7 @@
 -- the limits and pauses, the alerts and the clean-up. Tries at the same moment: tests/db (T013).
 begin;
 \ir support/sign_in.psql
-select plan(305);
+select plan(318);
 
 -- Objects and rights -------------------------------------------------------------------------------
 
@@ -37,7 +37,8 @@ select results_eq(
               'public.business_day(timestamptz)', 'public.emails_sent_today(timestamptz)',
               'public.email_passes_gate(text)', 'public.email_requests_today()',
               'public.email_day(timestamptz)', 'public.follow_password()',
-              'public.lock_person(uuid)', 'public.forget_browsers(uuid)'
+              'public.lock_person(uuid)', 'public.forget_browsers(uuid)',
+              'public.tell_person(text, text, jsonb)'
             ]) with ordinality as f(name, position)
       order by f.position $$,
   $$ values ('public.sign_in_gate(text, bytea, uuid, inet, bytea, boolean)', false, false, true, false),
@@ -55,7 +56,8 @@ select results_eq(
             ('public.email_day(timestamptz)', false, false, false, false),
             ('public.follow_password()', false, false, false, false),
             ('public.lock_person(uuid)', false, false, false, false),
-            ('public.forget_browsers(uuid)', false, false, false, false) $$,
+            ('public.forget_browsers(uuid)', false, false, false, false),
+            ('public.tell_person(text, text, jsonb)', false, false, false, false) $$,
   'the server calls the gates, the sign-in service only its hook, and nobody the parts');
 
 -- The send-email hook ------------------------------------------------------------------------------
@@ -725,6 +727,37 @@ select is(pg_temp.try('ann', 11), 'paused', 'and fifty pause everybody, whatever
 delete from public.business_settings where key in (select key from seeded);
 insert into public.business_settings (key, value, status) select key, value, 'set' from seeded;
 
+-- Emails that people cause themselves --------------------------------------------------------------
+
+-- Three of a kind a day, or one account could use up the emails of everybody.
+create function pg_temp.told(who text, what text) returns bigint language sql as $$
+  select count(*) from public.jobs where kind = what and payload ->> 'user_id' = pg_temp.person(who)::text;
+$$;
+select pg_temp.start_over();
+select count(pg_temp.try('ann', 1, 'ok', 'own', 'password'));
+select count(pg_temp.try('ann', v, 'ok', 'new' || v, 'password')) from generate_series(2, 4) v;
+select is(pg_temp.told('ann', 'new_device'), 3::bigint, 'the third new browser of a day is told');
+update public.jobs set state = 'done', done_at = now() where key = (select min(key) from public.jobs where kind = 'new_device');
+update public.jobs set state = 'failed' where key = (select max(key) from public.jobs where kind = 'new_device');
+select count(pg_temp.try('ann', 5, 'ok', 'new5', 'password'));
+select is(current_setting('t.new'), 'true', 'the fourth is a new browser');
+select is((select count(*) from public.sign_in_events where new_device and user_id = pg_temp.person('ann')), 4::bigint,
+  'and in the history');
+select is(pg_temp.told('ann', 'new_device'), 3::bigint, 'but not told, whatever became of the three');
+select count(pg_temp.try('ben', v, 'ok', 'new' || v, 'password')) from generate_series(1, 2) v;
+select is(pg_temp.told('ben', 'new_device'), 2::bigint, 'another person has their own count');
+select pg_temp.set_password('ann', 'day' || n) from generate_series(1, 3) n;
+select is(pg_temp.told('ann', 'password_changed'), 3::bigint, 'so has another kind');
+select pg_temp.set_password('ann', 'day4');
+select is(pg_temp.told('ann', 'password_changed'), 3::bigint, 'the fourth new password of a day is not told');
+select is((select count(*) from public.browser_marks where user_id = pg_temp.person('ann')), 0::bigint,
+  'but ends the marks as always');
+update public.jobs set created_at = (public.email_day(now())).starts_at - interval '1 microsecond';
+select count(pg_temp.try('ann', 6, 'ok', 'new6', 'password'));
+select is(pg_temp.told('ann', 'new_device'), 4::bigint, 'the next day a new browser is told again');
+select pg_temp.set_password('ann', 'day5');
+select is(pg_temp.told('ann', 'password_changed'), 4::bigint, 'and a new password');
+
 -- Emails that strangers can ask for ----------------------------------------------------------------
 
 create function pg_temp.ask(who text, visitor int, strict boolean default false, kind text default 'sign_in',
@@ -809,6 +842,14 @@ select is(pg_temp.ask('ann', 1), 'used_up', 'which is said first, so it tells no
 select is(pg_temp.ask('adi', 3), 'used_up', 'not even that it is an admin''s');
 select is((select count(*) from public.sign_in_events where result = 'refused'), 4::bigint,
   'these requests are written too');
+delete from public.email_log;
+select pg_temp.start_over();
+insert into public.email_log (kind, result) select 'welcome', 'sent' from generate_series(1, 64);
+select is(pg_temp.ask('ann', 1, true), 'ok', 'without a passed check the 65th may go');
+select is(pg_temp.ask('ben', 2, true) || ' ' || pg_temp.ask('ben', 2, null), 'used_up used_up',
+  'then 20 are left that only the others can use');
+select is(pg_temp.ask('ben', 2), 'ok', 'and they can');
+insert into public.email_log (kind, result) select 'welcome', 'sent' from generate_series(1, 30);
 select pg_temp.setting('email.daily_allowance', '200');
 select is(pg_temp.ask('nobody', 2), 'ok', 'a higher allowance counts at once');
 select pg_temp.setting('email.daily_allowance', '100');

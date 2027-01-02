@@ -499,6 +499,9 @@ isOneToOne: false
 "tell_admins":
 { Args: { "p_about": string,"p_by": string,"p_change"?: string,"p_kind": string }; Returns: undefined
                            },
+"tell_person":
+{ Args: { "p_key": string,"p_kind": string,"p_payload": Json }; Returns: undefined
+                           },
 "touch_admin_session":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
