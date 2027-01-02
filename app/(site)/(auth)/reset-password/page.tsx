@@ -52,7 +52,12 @@ export default async function ResetPasswordPage({ searchParams }: PageProps<'/re
           hasApps={((await addedApps()) ?? 0) > 0}
           help={<SignInHelp />}
         />
-        <Link href={signInAddress('/reset-password', next ?? null, site)} prefetch={false} className={LINK}>
+        {/* Without /customer, which would fill in who is signed in by then. It is where they end up anyway. */}
+        <Link
+          href={signInAddress('/reset-password', next === '/customer' ? null : (next ?? null), site)}
+          prefetch={false}
+          className={LINK}
+        >
           Ask for a new email
         </Link>
       </AuthFrame>
