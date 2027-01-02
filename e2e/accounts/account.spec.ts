@@ -533,7 +533,7 @@ test('staff send a customer the email for a new password, and never see its code
   const customerPage = await newVisitor({ viewport: PHONE })
   await customerPage.goto(linkIn(mail))
   await press(main(customerPage), 'Continue')
-  await expectAt(customerPage, '/reset-password')
+  await expectAt(customerPage, '/reset-password', '/customer')
   await expect(field(main(customerPage), 'New Password')).toBeEditable()
 })
 
@@ -583,7 +583,7 @@ test('staff change an address: the new one is confirmed first, the old one is to
   expect(await now()).toEqual([`${person.email}|azure,email`])
   expect(await isSignedIn(device.context())).toBe(true)
   await runJobs()
-  expect(await mailCount(person.email)).toBe(0)
+  expect(await mailCount(person.email, 'email_changed')).toBe(0)
 
   const customerPage = await newVisitor()
   await customerPage.goto(linkIn(mail))

@@ -153,8 +153,16 @@ test('SC-004: of 20 wrong passwords at the same moment, five are looked at', asy
     return answer.text()
   }
   const answers = await Promise.all(Array.from({ length: 20 }, () => send(WRONG)))
-  expect(answers.filter((html) => html.includes(SAYS.wrongPassword))).toHaveLength(5)
-  expect(answers.filter((html) => html.includes(SAYS.paused))).toHaveLength(15)
+  // Each answer by its sentence, so that a wrong count says what the others were.
+  const sentences = [SAYS.wrongPassword, SAYS.paused, TELLS.down]
+  const said = answers.map(
+    (html) =>
+      sentences.find((sentence) => html.includes(sentence)) ?? `something else: ${html.slice(0, 300)}`,
+  )
+  const count = (sentence: string) => said.filter((one) => one === sentence).length
+  const all = [...new Set(said)].map((sentence) => `${count(sentence)} x ${sentence}`).join('\n')
+  expect(count(SAYS.wrongPassword), all).toBe(5)
+  expect(count(SAYS.paused), all).toBe(15)
   expect(await send(person.password)).toContain(SAYS.paused)
 })
 
@@ -610,7 +618,8 @@ for (const [who, robots, scripts] of ANSWERS) {
 
     // No check shuts anybody out of their own account.
     await tryPassword(page, person.email, person.password)
-    await expectAt(page, '/customer', undefined)
+    // Our server waits five seconds for Cloudflare.
+    await expect(page).toHaveURL((url) => url.pathname === '/customer', { timeout: 15_000 })
     expect(await isSignedIn(page.context())).toBe(true)
   })
 }

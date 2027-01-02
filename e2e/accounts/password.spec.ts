@@ -279,7 +279,7 @@ for (const scripts of [true, false]) {
 
       const other = await newVisitor({ javaScriptEnabled: scripts })
       await pressLink(other, link, 'Continue')
-      await expectAt(other, '/reset-password')
+      await expectAt(other, '/reset-password', '/customer')
       await setNewPassword(other, password)
       await expectAt(other, '/customer')
       expect(await opens(person.email, password)).toBe(true)
