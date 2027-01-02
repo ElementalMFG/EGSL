@@ -33,7 +33,8 @@ function logFault(step: string, kind: unknown) {
 
 /**
  * For an action: whether Cloudflare vouches for the token of this form. A token counts once and for five minutes, so
- * ask once for each form that was sent.
+ * ask once for each form that was sent. Passwords go by this alone: their limit is ten wrong ones, when the check is
+ * long due, and of many tries at the same moment each would hear that it is not.
  */
 export async function passedRobotCheck(form: FormData): Promise<boolean> {
   const secret = serverEnv.TURNSTILE_SECRET_KEY
@@ -65,11 +66,24 @@ export async function passedRobotCheck(form: FormData): Promise<boolean> {
 }
 
 /**
- * For a page and the answers of its forms: whether they show the check to this visitor. When the database does not say, they do not: without a token
- * the stricter limits count anyway.
+ * For an action that sends an email: whether the full limits count, because the check was not due or was passed. It is
+ * decided here at the press, so leaving the token out helps nobody. When nobody can say, it counts as due.
+ */
+export async function robotCheckSettled(form: FormData): Promise<boolean> {
+  return (await passedRobotCheck(form)) || (await isDue()) === false
+}
+
+/**
+ * For a page and the answers of its forms: whether they show the check to this visitor. When the database does not
+ * say, they do not: without a token the stricter limits count anyway.
  */
 export async function showsRobotCheck(): Promise<boolean> {
-  if (!serverEnv.TURNSTILE_SECRET_KEY) return false
+  return (await isDue()) === true
+}
+
+/** Whether this visitor has to be checked. Null when nobody can say: without keys, or without the database. */
+async function isDue(): Promise<boolean | null> {
+  if (!serverEnv.TURNSTILE_SECRET_KEY) return null
   const ip = addressOf(await headers())
   try {
     const server = asServer(ip)
@@ -87,14 +101,15 @@ export async function showsRobotCheck(): Promise<boolean> {
       recent().eq('kind', 'email_request'),
       server.rpc('email_requests_today'),
     ])
-    for (const { error, status } of [failed, emails, today]) if (error) logFault('counting', status)
-    return (
+    const faults = [failed, emails, today].filter(({ error }) => error)
+    for (const { status } of faults) logFault('counting', status)
+    const due =
       (failed.data?.length ?? 0) >= SUSPICIOUS ||
       (emails.data?.length ?? 0) >= SUSPICIOUS ||
       (today.data ?? 0) >= BUSY_DAY
-    )
+    return due || (faults.length > 0 ? null : false)
   } catch (error) {
     logFault('counting', error)
-    return false
+    return null
   }
 }

@@ -60,7 +60,7 @@ Broad evidence, with sources: `.specify/assessments/006-auth-and-access/research
 
 ## R8: Robots
 
-- **Decision**: two Turnstile keys. One protects the service; no page shows its public half. The other stands on our forms, and only when a visitor looks suspicious: three failed tries or three email requests in an hour, and for everybody once 50 emails were asked for that day, whether or not the address is known. Without scripts there is no widget; then half of the limits count.
+- **Decision**: two Turnstile keys. One protects the service; no page shows its public half. The other stands on our forms, and only when a visitor looks suspicious: three failed tries or three email requests in an hour, and for everybody once 50 emails were asked for that day, whether or not the address is known. Half of the email limits count when the check was due and not passed, as always without scripts, or when nobody can say whether it was due. Our server decides that at the press. The limit of ten wrong passwords counts for everybody without a passed check.
 - Without keys (development, tests) the widget is off and the stricter limits count. Cloudflare publishes test keys for both outcomes; the tests use them, with a stand-in for its answer.
 
 ## R9: Providers

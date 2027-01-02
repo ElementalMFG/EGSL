@@ -45,7 +45,7 @@ import { normalEmail } from '@/lib/auth/normal-email'
 import { PASSWORD_MESSAGES } from '@/lib/auth/password'
 import { startProvider } from '@/lib/auth/providers'
 import { smallQrCode } from '@/lib/auth/qr-picture'
-import { passedRobotCheck, showsRobotCheck } from '@/lib/auth/robots'
+import { passedRobotCheck, robotCheckSettled, showsRobotCheck } from '@/lib/auth/robots'
 import {
   changeAddress,
   confirmNewAddress,
@@ -176,7 +176,7 @@ export async function signIn(_: SignInState, form: FormData): Promise<SignInStat
     const given = z.object({ email }).safeParse(fields)
     if (!given.success) return no({ faults: faultsOf(given.error) })
     const next = nextIn(fields)
-    const checkedForRobots = await passedRobotCheck(form)
+    const checkedForRobots = await robotCheckSettled(form)
     const asked = await requestCode('sign_in', { ...given.data, next, checkedForRobots })
     if (!asked.ok) return no(aboutEmail(asked.reason))
     await keepAddress('sign_in', { ...given.data, next, stay: typed.stay })
@@ -230,7 +230,7 @@ export async function sendCodeAgain(_: SendAgainState, form: FormData): Promise<
   const asked = await askedAddress(kind)
   if (!asked) return askFirst(ASKED_ON[kind])
   const { email: address, next, stay } = asked
-  const checkedForRobots = await passedRobotCheck(form)
+  const checkedForRobots = await robotCheckSettled(form)
   const result = await requestCode(kind, { email: address, next, checkedForRobots })
   if (!result.ok) return { ...aboutEmail(result.reason), ...(await robots()) }
   await keepAddress(kind, { email: address, next, stay })
@@ -258,7 +258,7 @@ export async function confirmLink(_: LinkState, form: FormData): Promise<LinkSta
 /** Another email like the one whose link is old. */
 export async function sendLinkAgain(_: FormState, form: FormData): Promise<FormState> {
   const link = textOf(fieldsOf(form).link)
-  const result = await sendNewLink({ checkedForRobots: await passedRobotCheck(form), link })
+  const result = await sendNewLink({ checkedForRobots: await robotCheckSettled(form), link })
   if (!result.ok) {
     if (result.reason === 'start_again') redirect('/login')
     if (result.reason === 'other_link') return { problem: SAYS.otherLink }
@@ -303,7 +303,7 @@ async function askWith(kind: CodeKind, page: '/signup' | '/reset-password', form
   const given = z.object({ email }).safeParse(fields)
   if (!given.success) return no({ faults: faultsOf(given.error) })
   const next = nextIn(fields)
-  const checkedForRobots = await passedRobotCheck(form)
+  const checkedForRobots = await robotCheckSettled(form)
   const asked = await requestCode(kind, { ...given.data, next, checkedForRobots })
   if (!asked.ok) return no(aboutEmail(asked.reason))
   await keepAddress(kind, { ...given.data, next, stay: false })

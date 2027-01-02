@@ -142,8 +142,8 @@ export function signInWithLink(input: {
 
 /**
  * Sends a code and a link, and answers before it knows anything about the address: `ok` is the same for a known
- * address, an unknown one, and one whose limit is reached. Without a passed check against robots
- * (`checkedForRobots`) half of the limits count.
+ * address, an unknown one, and one whose limit is reached. `checkedForRobots` comes from robotCheckSettled(): when a
+ * check against robots was due and not passed, half of the limits count.
  */
 export function requestCode(
   kind: CodeKind,

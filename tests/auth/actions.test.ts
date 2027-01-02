@@ -28,7 +28,11 @@ const { startProvider } = vi.hoisted(() => ({ startProvider: vi.fn() }))
 vi.mock('@/lib/auth/providers', () => ({ startProvider }))
 const steps = vi.hoisted(() => ({ askedAddress: vi.fn(), keepAddress: vi.fn(), forgetAddress: vi.fn() }))
 vi.mock('@/lib/auth/asked-address', () => steps)
-const robots = vi.hoisted(() => ({ showsRobotCheck: vi.fn(), passedRobotCheck: vi.fn() }))
+const robots = vi.hoisted(() => ({
+  showsRobotCheck: vi.fn(),
+  passedRobotCheck: vi.fn(),
+  robotCheckSettled: vi.fn(),
+}))
 vi.mock('@/lib/auth/robots', () => robots)
 const { openedLink } = vi.hoisted(() => ({ openedLink: vi.fn() }))
 vi.mock('@/lib/auth/email-link', () => ({ openedLink }))
@@ -114,6 +118,7 @@ beforeEach(() => {
   access.requireUser.mockResolvedValue({ id: ME, email: EMAIL })
   robots.showsRobotCheck.mockResolvedValue(false)
   robots.passedRobotCheck.mockResolvedValue(false)
+  robots.robotCheckSettled.mockResolvedValue(false)
   access.readAccess.mockResolvedValue({ access: 'admin_password', person: { id: ME, email: EMAIL } })
   apps.verifyAppCode.mockResolvedValue(yes('admin'))
   apps.startApp.mockResolvedValue({ ok: true, qrCode: APP.qrCode, secret: APP.secret })
@@ -686,8 +691,15 @@ const GOOD = 'violet harbour teapot'
 describe('the check against robots', () => {
   const SENT = { email: EMAIL, password: 'typed', 'cf-turnstile-response': 'token' }
 
-  it('counts in every form that a stranger can send', async () => {
-    robots.passedRobotCheck.mockResolvedValue(true)
+  // An email goes by whether the check was due at all. A password does not: its limit is ten wrong ones, when the
+  // check is long due, and many tries at the same moment would all be told that it is not.
+  it.each([
+    ['passed', { passed: true, settled: true }],
+    ['not due', { passed: false, settled: true }],
+    ['due and not passed, or unknown', { passed: false, settled: false }],
+  ])('counts in every form that a stranger can send: %s', async (_, { passed, settled }) => {
+    robots.passedRobotCheck.mockResolvedValue(passed)
+    robots.robotCheckSettled.mockResolvedValue(settled)
     steps.askedAddress.mockResolvedValue({ email: EMAIL, next: null, stay: false, at: 1 })
     for (const mock of [service.signInWithPassword, service.requestCode, service.sendNewLink])
       mock.mockResolvedValue(no('down'))
@@ -699,12 +711,14 @@ describe('the check against robots', () => {
     await actions.askToReset({}, given)
     await actions.sendCodeAgain({}, given)
     await actions.sendLinkAgain({}, given)
-    const calls = [service.signInWithPassword, service.requestCode, service.sendNewLink].flatMap(
-      (mock) => mock.mock.calls,
-    )
-    expect(calls).toHaveLength(7)
-    for (const call of calls) expect(call.at(-1)).toMatchObject({ checkedForRobots: true })
+    const told = (...mocks: (typeof service.requestCode)[]) =>
+      mocks.flatMap((mock) =>
+        mock.mock.calls.map((call) => (call.at(-1) as { checkedForRobots: boolean }).checkedForRobots),
+      )
+    expect(told(service.signInWithPassword)).toEqual([passed, passed])
+    expect(told(service.requestCode, service.sendNewLink)).toEqual(Array(5).fill(settled))
     expect(robots.passedRobotCheck).toHaveBeenCalledWith(given)
+    expect(robots.robotCheckSettled).toHaveBeenCalledWith(given)
   })
 
   it('appears on the open page, and does not go away with a missing field', async () => {

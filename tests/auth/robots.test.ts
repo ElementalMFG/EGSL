@@ -28,6 +28,8 @@ let cloudflare: () => Response | Promise<Response>
 type Robots = {
   /** Whether Cloudflare vouches for the token of this form. */
   passedRobotCheck(form: FormData): Promise<boolean>
+  /** Whether the full limits of emails count: the check was not due, or it was passed. */
+  robotCheckSettled(form: FormData): Promise<boolean>
   /** Whether the forms show the check to this visitor. */
   showsRobotCheck(): Promise<boolean>
 }
@@ -177,6 +179,67 @@ describe('passedRobotCheck', () => {
     const { passedRobotCheck } = await load()
     expect(await passedRobotCheck(sent(TOKEN))).toBe(false)
     expect(asked).toEqual([])
+  })
+})
+
+describe('robotCheckSettled', () => {
+  const events = (count: number) =>
+    service.on('GET sign_in_events', () => Response.json(Array.from({ length: count }, (_, id) => ({ id }))))
+  const emailsToday = (answer: number) => service.on('POST rpc/email_requests_today', answer)
+  const quiet = () => {
+    events(0)
+    emailsToday(0)
+  }
+
+  it.each<[string, () => void, { noToken: boolean; refused: boolean; passed: boolean }]>([
+    // Nobody was shown a check, so a missing token says nothing.
+    ['not due', quiet, { noToken: true, refused: true, passed: true }],
+    [
+      'due for this visitor',
+      () => {
+        quiet()
+        events(3)
+      },
+      { noToken: false, refused: false, passed: true },
+    ],
+    [
+      'due for everybody',
+      () => {
+        quiet()
+        emailsToday(50)
+      },
+      { noToken: false, refused: false, passed: true },
+    ],
+    [
+      'unknown, as the tries cannot be counted',
+      () => {
+        quiet()
+        service.on('GET sign_in_events', unreachable)
+      },
+      { noToken: false, refused: false, passed: true },
+    ],
+    [
+      'unknown, as the emails of the day cannot be counted',
+      () => {
+        quiet()
+        service.on('POST rpc/email_requests_today', unreachable)
+      },
+      { noToken: false, refused: false, passed: true },
+    ],
+  ])('when the check is %s', async (_, given, settled) => {
+    given()
+    const { robotCheckSettled } = await load()
+    expect(await robotCheckSettled(sent())).toBe(settled.noToken)
+    expect(await robotCheckSettled(sent(TOKEN))).toBe(settled.passed)
+    cloudflare = () => Response.json({ success: false, 'error-codes': ['invalid-input-response'] })
+    expect(await robotCheckSettled(sent(TOKEN))).toBe(settled.refused)
+  })
+
+  it('is no for everybody without keys: nobody can be checked (research R8)', async () => {
+    stubEnvironment()
+    quiet()
+    const { robotCheckSettled } = await load()
+    expect(await robotCheckSettled(sent())).toBe(false)
   })
 })
 
