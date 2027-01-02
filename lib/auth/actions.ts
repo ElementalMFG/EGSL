@@ -43,6 +43,7 @@ import {
 } from '@/lib/auth/form-state'
 import { normalEmail } from '@/lib/auth/normal-email'
 import { PASSWORD_MESSAGES } from '@/lib/auth/password'
+import { startProvider } from '@/lib/auth/providers'
 import { smallQrCode } from '@/lib/auth/qr-picture'
 import { passedRobotCheck, showsRobotCheck } from '@/lib/auth/robots'
 import {
@@ -143,7 +144,26 @@ const aboutEmail = (reason: 'used_up' | 'down') => ({
   problem: reason === 'down' ? SAYS.down : SAYS.usedUp,
 })
 
-/** The form of `/login`, with a button for each way in: the password, or an email with a code (`way=email`). */
+/** Leads to Google or Microsoft, which lead back to /auth/callback. */
+async function leadToProvider(fields: Record<string, unknown>): Promise<FormState> {
+  const provider = z.enum(['google', 'azure']).safeParse(fields.provider)
+  if (!provider.success) return { problem: SAYS.down }
+  const started = await startProvider(provider.data, {
+    next: nextIn(fields),
+    stay: fields.stay !== undefined,
+  })
+  return started.ok ? redirect(started.url) : { problem: SAYS.down }
+}
+
+/** The buttons of Google and Microsoft where they have a form of their own: `provider` says which. */
+export async function continueWith(_: FormState, form: FormData): Promise<FormState> {
+  return leadToProvider(fieldsOf(form))
+}
+
+/**
+ * The form of `/login`, with a button for each way in: the password, an email with a code (`way=email`), or another
+ * account (`provider`).
+ */
 export async function signIn(_: SignInState, form: FormData): Promise<SignInState> {
   const fields = fieldsOf(form)
   const typed = { email: textOf(fields.email), stay: fields.stay !== undefined }
@@ -151,6 +171,7 @@ export async function signIn(_: SignInState, form: FormData): Promise<SignInStat
   const isFirst = await sendsNoCookies()
   const no = async (said: SignInState) => ({ ...typed, ...said, ...(await robots()) })
 
+  if (fields.provider !== undefined) return no(await leadToProvider(fields))
   if (fields.way === 'email') {
     const given = z.object({ email }).safeParse(fields)
     if (!given.success) return no({ faults: faultsOf(given.error) })
@@ -406,7 +427,7 @@ export async function setNewPassword(_: NewPasswordState, form: FormData): Promi
   const { id } = await requireUser()
   const fields = fieldsOf(form)
   // An old tab can still name somebody who has signed out. `person` is whom the page named.
-  if (fields.person !== undefined && fields.person !== id) return { problem: SAYS.otherPerson }
+  if (fields.person !== id) return { problem: SAYS.otherPerson }
   const given = z.object({ password: newPassword }).safeParse(fields)
   if (!given.success) return { faults: faultsOf(given.error) }
   const result = await setPassword({ password: given.data.password, ...appCodeIn(fields) })

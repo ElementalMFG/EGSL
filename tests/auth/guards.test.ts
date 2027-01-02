@@ -34,6 +34,7 @@ const PUBLIC: Record<string, string> = {
   'app/(site)/(auth)/auth/signed-out-everywhere/page.tsx':
     'a sealed link: shows nothing about it, and opening does nothing',
   'lib/auth/actions.ts signIn': 'the way in',
+  'lib/auth/actions.ts continueWith': 'the way in: leads to a provider that is set up',
   'lib/auth/actions.ts giveEmailCode': 'the way in: a code, for the address of the sealed cookie',
   'lib/auth/actions.ts sendCodeAgain':
     'the way in: an email to the address of the sealed cookie, within limits',
@@ -51,6 +52,8 @@ const PUBLIC: Record<string, string> = {
   'lib/auth/actions.ts giveAppCode': 'before an admin is in: admin-apps.ts checks the session and its step',
   'lib/auth/actions.ts addSetupApp': 'before an admin is in: admin-apps.ts checks the session and its step',
   'app/auth/account/route.ts GET': 'tells by readAccess() who is asking, and nobody else',
+  'app/auth/callback/route.ts GET':
+    'the way in: back from a provider, for the browser that holds the sealed cookie of the start',
   'app/auth/cookies/route.ts GET': 'whether cookies come back; leads on by readAccess(), and tells nothing',
   'app/auth/sign-out/route.ts POST': 'signs this browser out, and nothing else',
   'app/api/jobs/tick/route.ts POST': 'the clock, which brings a secret (tests/jobs/tick.test.ts)',
@@ -101,7 +104,7 @@ const SECRET_KEY: Record<string, string[]> = {
   // visit.ts hands out a client with the key; the other two can sign people in and add admins' apps.
   'lib/auth/visit': ['lib/auth/admin-apps.ts', 'lib/auth/providers.ts', 'lib/auth/service.ts'],
   'lib/auth/admin-apps': ['lib/auth/actions.ts', 'lib/auth/service.ts'],
-  'lib/auth/providers': [],
+  'lib/auth/providers': ['app/auth/callback/route.ts', 'lib/auth/actions.ts'],
   'lib/jobs/database': ['lib/email/send.ts', 'lib/jobs/kinds.ts', 'lib/jobs/run.ts'],
 }
 const READS_THE_KEY = ['lib/env/schema.ts', 'lib/supabase/admin.ts', 'lib/auth/service-client.ts']

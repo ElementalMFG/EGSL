@@ -1,10 +1,11 @@
 import 'server-only'
+import { PROVIDER_NAMES } from '@/lib/auth/form-state'
 import { inWords } from '@/lib/settings/moment'
 import { createServerSupabase } from '@/lib/supabase/server'
 
 // What the account page shows (FR-015), read with the token of the person.
 
-const PROVIDERS: Record<string, string> = { google: 'Google', azure: 'Microsoft' }
+const PROVIDERS: Record<string, string> = PROVIDER_NAMES
 const HOW: Record<string, string> = {
   password: 'Password',
   code: 'Code from an email',

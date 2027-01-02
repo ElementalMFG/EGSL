@@ -2,7 +2,6 @@ import 'server-only'
 import { z } from 'zod'
 import { seal, unseal } from '@/lib/auth/seal'
 import { privateCookie } from '@/lib/auth/session-cookies'
-import { returnPath } from '@/lib/auth/sign-in-pages'
 import type { Result, SignedIn } from '@/lib/auth/types'
 import {
   dropSession,
@@ -25,14 +24,14 @@ const PROVIDER_SECONDS = 15 * 60
 
 const providerReturn = z.object({
   provider: z.enum(['google', 'azure']),
-  next: z.string(),
+  next: z.string().nullable(),
   stay: z.boolean(),
 })
 
-/** The address to send the browser to. It comes back to /auth/callback. */
+/** The address to send the browser to. It comes back to /auth/callback. `next` is checked before and after. */
 export function startProvider(
   provider: Provider,
-  input: { next: unknown; stay: boolean },
+  input: { next: string | null; stay: boolean },
 ): Promise<Result<{ url: string }, 'not_offered' | 'down'>> {
   return orDown('starting a provider', async () => {
     if (!serverEnv.AUTH_PROVIDERS.includes(provider)) return no('not_offered')
@@ -49,7 +48,7 @@ export function startProvider(
     if (error) return unanswered('starting a provider', error)
     const value: z.infer<typeof providerReturn> = {
       provider,
-      next: returnPath(input.next, serverEnv.NEXT_PUBLIC_SITE_URL),
+      next: input.next,
       stay: input.stay,
     }
     visit.set(
@@ -62,16 +61,22 @@ export function startProvider(
   })
 }
 
-/** What the provider's answer at /auth/callback brings: `code`, or `error`, `error_code` and `error_description`. */
-export function finishProvider(answer: {
+/**
+ * What the provider's answer at /auth/callback brings: `code`, or `error`, `error_code` and `error_description`. Also
+ * a refusal tells the page that the person wanted.
+ */
+export async function finishProvider(answer: {
   code?: string
   error?: string
   errorCode?: string
   errorDescription?: string
 }): Promise<
-  Result<{ access: SignedIn; next: string }, 'cancelled' | 'unconfirmed' | 'start_again' | 'paused' | 'down'>
+  Result<{ access: SignedIn }, 'cancelled' | 'unconfirmed' | 'start_again' | 'paused' | 'down'> & {
+    next: string | null
+  }
 > {
-  return orDown('coming back from a provider', async () => {
+  let next: string | null = null
+  const result = await orDown('coming back from a provider', async () => {
     const visit = await openVisit()
     const sealed = visit.cookie(PROVIDER_COOKIE)
     const started = unseal(
@@ -80,7 +85,8 @@ export function finishProvider(answer: {
       serverEnv.AUTH_HASH_KEY,
     )
     if (!started) return no('start_again')
-    const { provider, next, stay } = started
+    const { provider, stay } = started
+    next = started.next
 
     if (answer.errorCode === 'provider_email_needs_verification') return no('unconfirmed')
     if (answer.errorDescription === NEW_ONE_REFUSED) {
@@ -96,7 +102,7 @@ export function finishProvider(answer: {
     if (!code) return no('start_again')
 
     visit.drop(PROVIDER_COOKIE)
-    const result = await openSession(
+    return openSession(
       visit,
       provider,
       {},
@@ -118,9 +124,10 @@ export function finishProvider(answer: {
         return { result: 'refused', reason: 'unconfirmed' }
       },
     )
-    return result.ok ? { ...result, next } : result
   })
+  return { ...result, next }
 }
+
 /**
  * The database stores no identity with an unproven address (trigger refuse_unproven_identity), and the service passes
  * that on as a fault of its own, with nothing but its sentence to know it by. A real fault at that step reads the

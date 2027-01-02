@@ -34,7 +34,7 @@ const SECRET_KEY = {
   ],
   'lib/auth/visit': ['lib/auth/admin-apps.ts', 'lib/auth/providers.ts', 'lib/auth/service.ts'],
   'lib/auth/admin-apps': ['lib/auth/actions.ts', 'lib/auth/service.ts'],
-  'lib/auth/providers': [],
+  'lib/auth/providers': ['app/auth/callback/route.ts', 'lib/auth/actions.ts'],
   'lib/jobs/database': ['lib/email/send.ts', 'lib/jobs/kinds.ts', 'lib/jobs/run.ts'],
 }
 /** `folder`: where the importing file lies, which can name its neighbours as `./x`. */

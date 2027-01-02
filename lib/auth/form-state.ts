@@ -14,6 +14,9 @@ export const SAYS = {
   otherLink: 'Another link was opened in this browser. Open the link from your email again.',
   oldLink: 'This link no longer works.',
   noCookies: 'Your browser blocks cookies, which signing in needs.',
+  cancelled: 'Signing in was cancelled.',
+  tookTooLong: 'That took too long. Please try again.',
+  unconfirmed: 'This account has no confirmed email address. Sign in with a link by email instead.',
 
   emailMissing: 'Please enter an email address, like name@example.com.',
   passwordMissing: 'Please enter your password.',
@@ -53,6 +56,20 @@ export const SAYS = {
   noCustomer: 'This customer is not in the list any more.',
   changeFailed: 'That did not work just now. Look at the list, then try again in a few minutes.',
 }
+
+/** The ways in with another account, by their names in AUTH_PROVIDERS. */
+export const PROVIDER_NAMES: Record<'google' | 'azure', string> = { google: 'Google', azure: 'Microsoft' }
+
+/** Why nobody is signed in after Google or Microsoft: /auth/callback puts one of these names into `/login?reason=`. */
+const PROVIDER_REASONS = new Map<unknown, string>([
+  ['cancelled', SAYS.cancelled],
+  ['unconfirmed', SAYS.unconfirmed],
+  ['start_again', SAYS.tookTooLong],
+  ['paused', SAYS.pausedPassword],
+  ['down', SAYS.down],
+])
+/** The sentence for it. Anybody can write an address, so everything else has none. */
+export const providerSaid = (reason: unknown): string | undefined => PROVIDER_REASONS.get(reason)
 
 /** The screen after asking for an email, the same for every address. */
 export const emailAsked = (address: string): string =>

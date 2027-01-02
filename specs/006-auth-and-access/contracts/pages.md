@@ -22,6 +22,8 @@ Frames and parts come from 002. Forms are HTML forms with a Server Action (`useA
 
 The parts of `/signup` and `/reset-password` are told apart by `step` in the address: none for the email address, `code` after the email, `new` for the new password, `known` for an account that was there already.
 
+The buttons "Continue with Google" and "Continue with Microsoft" stand on `/login` and `/signup`, each only when `AUTH_PROVIDERS` names it. On `/login` they belong to the form of the password, so "Stay signed in" counts for them too. They lead to the provider, which leads back to `/auth/callback`. From there a person who is signed in goes on to the page they wanted. Everybody else comes to `/login?reason=`, with the same `next` and one of `cancelled`, `unconfirmed`, `start_again`, `paused`, `down`; the page shows the sentence for it, and nothing for any other word. No text of the provider goes into an address or onto a page.
+
 ## Rules for every form
 
 - One `<h1>` by `<AuthFrame>`; the "EG" tile above the card is hidden below 640 pixels.
@@ -46,6 +48,8 @@ The parts of `/signup` and `/reset-password` are told apart by `step` in the add
 | another link opened meanwhile     | "Another link was opened in this browser. Open the link from your email again."                                                          |
 | email used up                     | "We cannot send email just now. Please use another way to sign in."                                                                      |
 | address not confirmed             | "This account has no confirmed email address. Sign in with a link by email instead."                                                     |
+| provider, cancelled               | "Signing in was cancelled."                                                                                                              |
+| provider, too late or not begun   | "That took too long. Please try again."                                                                                                  |
 | service down                      | "Signing in does not work just now. Please try again in a few minutes." with the contact details                                         |
 | registered already                | "You already had an account, so you are signed in to it. A name and password typed while registering were not used."                     |
 | somebody else signed in meanwhile | "Somebody else has signed in in this browser. Please ask for a new email."                                                               |

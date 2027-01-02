@@ -24,6 +24,8 @@ const service = vi.hoisted(() => ({
   changeAddress: vi.fn(),
 }))
 vi.mock('@/lib/auth/service', () => service)
+const { startProvider } = vi.hoisted(() => ({ startProvider: vi.fn() }))
+vi.mock('@/lib/auth/providers', () => ({ startProvider }))
 const steps = vi.hoisted(() => ({ askedAddress: vi.fn(), keepAddress: vi.fn(), forgetAddress: vi.fn() }))
 vi.mock('@/lib/auth/asked-address', () => steps)
 const robots = vi.hoisted(() => ({ showsRobotCheck: vi.fn(), passedRobotCheck: vi.fn() }))
@@ -115,6 +117,47 @@ beforeEach(() => {
   access.readAccess.mockResolvedValue({ access: 'admin_password', person: { id: ME, email: EMAIL } })
   apps.verifyAppCode.mockResolvedValue(yes('admin'))
   apps.startApp.mockResolvedValue({ ok: true, qrCode: APP.qrCode, secret: APP.secret })
+})
+
+describe('signing in with Google or Microsoft', () => {
+  const AT_PROVIDER = 'http://127.0.0.1:54321/auth/v1/authorize?provider=azure'
+
+  it('leads to the provider from both pages, with the page to return to and "Stay signed in"', async () => {
+    startProvider.mockResolvedValue({ ok: true, url: AT_PROVIDER })
+    for (const send of [actions.signIn, actions.continueWith]) {
+      // The same form holds the fields of the other ways in, and they may be empty.
+      const given = form({ provider: 'azure', next: '/contact', stay: 'on', email: '', password: '' })
+      await expect(send({}, given)).rejects.toThrow(new Error(`to ${AT_PROVIDER}`))
+      expect(startProvider).toHaveBeenLastCalledWith('azure', { next: '/contact', stay: true })
+    }
+    expect(service.signInWithPassword).not.toHaveBeenCalled()
+  })
+
+  it.each([[{}], [{ next: 'https://elsewhere.invalid/' }], [{ next: '/login' }]])(
+    'keeps no page to return to for %j, so that an admin comes to the admin page',
+    async (fields: Record<string, string>) => {
+      startProvider.mockResolvedValue({ ok: true, url: AT_PROVIDER })
+      await expect(actions.continueWith({}, form({ provider: 'google', ...fields }))).rejects.toThrow()
+      expect(startProvider).toHaveBeenCalledWith('google', { next: null, stay: false })
+    },
+  )
+
+  it('refuses every other provider, and asks nobody', async () => {
+    for (const provider of ['', 'apple', 'AZURE']) {
+      expect(await actions.continueWith({}, form({ provider }))).toEqual({ problem: SAYS.down })
+    }
+    expect(await actions.continueWith({}, form({}))).toEqual({ problem: SAYS.down })
+    expect(startProvider).not.toHaveBeenCalled()
+  })
+
+  it.each(['not_offered', 'down'])('says so when it is %s, and keeps what was typed', async (reason) => {
+    startProvider.mockResolvedValue(no(reason))
+    expect(await actions.signIn({}, form({ provider: 'azure', email: EMAIL, stay: 'on' }))).toEqual({
+      email: EMAIL,
+      stay: true,
+      problem: SAYS.down,
+    })
+  })
 })
 
 describe('signing in with a password', () => {
@@ -809,7 +852,7 @@ describe('a new password', () => {
 
   it('leads on to the page, or an admin to their next step', async () => {
     service.setPassword.mockResolvedValue({ ok: true })
-    const given = form({ password: GOOD, appCode: ' 123 456 ', next: '/contact' })
+    const given = form({ person: ME, password: GOOD, appCode: ' 123 456 ', next: '/contact' })
     await expect(actions.setNewPassword({}, given)).rejects.toThrow(
       new Error('to /login/admin?next=%2Fcontact'),
     )
@@ -824,6 +867,7 @@ describe('a new password', () => {
     expect(await actions.setNewPassword({}, given(OTHER))).toEqual({
       problem: 'Somebody else has signed in in this browser. Please ask for a new email.',
     })
+    expect(await actions.setNewPassword({}, form({ password: GOOD }))).toEqual({ problem: SAYS.otherPerson })
     expect(service.setPassword).not.toHaveBeenCalled()
     await expect(actions.setNewPassword({}, given(ME))).rejects.toThrow(/^to /)
   })
@@ -840,7 +884,7 @@ describe('a new password', () => {
     ['down', { problem: SAYS.tryLater }],
   ])('says what "%s" means, here and on the account page', async (reason, said) => {
     service.setPassword.mockResolvedValue(no(reason))
-    const given = form({ current: 'typed', password: GOOD })
+    const given = form({ person: ME, current: 'typed', password: GOOD })
     expect(await actions.changePassword({}, given)).toEqual(said)
     expect(await actions.setNewPassword({}, given)).toEqual(said)
   })

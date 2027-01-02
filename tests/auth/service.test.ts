@@ -984,7 +984,11 @@ describe('providers', () => {
       await startProvider('azure', { next: '/', stay: false })
       back({ identities: microsoft(edov) })
       service.on('DELETE auth/admin/users/:id', {})
-      expect(await finishProvider({ code: 'auth-code' })).toEqual({ ok: false, reason: 'unconfirmed' })
+      expect(await finishProvider({ code: 'auth-code' })).toEqual({
+        ok: false,
+        reason: 'unconfirmed',
+        next: '/',
+      })
       expect(service.whats()).toContain('DELETE auth/admin/users/:id')
       expect(savedSession()).toBeUndefined()
       expect(results()).toEqual(['refused'])
@@ -998,7 +1002,11 @@ describe('providers', () => {
     const { startProvider, finishProvider } = await load()
     await startProvider('azure', { next: '/', stay: false })
     back(fields)
-    expect(await finishProvider({ code: 'auth-code' })).toEqual({ ok: false, reason: 'unconfirmed' })
+    expect(await finishProvider({ code: 'auth-code' })).toEqual({
+      ok: false,
+      reason: 'unconfirmed',
+      next: '/',
+    })
     expect(service.whats()).not.toContain('DELETE auth/admin/users/:id')
     expect(service.whats()).toContain('POST auth/logout')
     expect(savedSession()).toBeUndefined()
@@ -1034,8 +1042,8 @@ describe('providers', () => {
     [{}, 'start_again'],
   ])('comes back with %j as %s', async (answer, reason) => {
     const { startProvider, finishProvider } = await load()
-    await startProvider('azure', { next: '/', stay: false })
-    expect(await finishProvider(answer)).toEqual({ ok: false, reason })
+    await startProvider('azure', { next: '/contact', stay: false })
+    expect(await finishProvider(answer)).toEqual({ ok: false, reason, next: '/contact' })
   })
 
   // Otherwise nobody notices when the service stores the proof in another form and everybody is refused.
@@ -1054,7 +1062,11 @@ describe('providers', () => {
 
   it('takes no answer that this browser did not ask for', async () => {
     const { finishProvider } = await load()
-    expect(await finishProvider({ code: 'auth-code' })).toEqual({ ok: false, reason: 'start_again' })
+    expect(await finishProvider({ code: 'auth-code' })).toEqual({
+      ok: false,
+      reason: 'start_again',
+      next: null,
+    })
     expect(service.calls).toHaveLength(0)
   })
 })
