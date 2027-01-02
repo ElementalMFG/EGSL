@@ -33,22 +33,23 @@ The parts of `/signup` and `/reset-password` are told apart by `step` in the add
 
 ## Fixed sentences
 
-| Case                            | Text                                                                                                                                     |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| email asked for                 | "An email is on its way to {address}. It has a code and a link, valid for one hour. If no new email comes, use the newest one you have." |
-| wrong password, unknown address | "Email or password is not right."                                                                                                        |
-| paused                          | "Too many tries. Wait 15 minutes, or sign in with an email."                                                                             |
-| paused, this visitor            | "Too many tries from this connection. Sign in with an email, or try again in an hour."                                                   |
-| paused, app code or set-up code | "Too many tries. Wait 15 minutes, then try again."                                                                                       |
-| app code used already           | "This code was used already. Please wait for the next one."                                                                              |
-| wrong or old code               | "That code is not right or too old."                                                                                                     |
-| old link                        | "This link no longer works."                                                                                                             |
-| another link opened meanwhile   | "Another link was opened in this browser. Open the link from your email again."                                                          |
-| email used up                   | "We cannot send email just now. Please use another way to sign in."                                                                      |
-| address not confirmed           | "This account has no confirmed email address. Sign in with a link by email instead."                                                     |
-| service down                    | "Signing in does not work just now. Please try again in a few minutes." with the contact details                                         |
-| registered already              | "You already had an account, so you are signed in to it. The name and password you just typed were not used."                            |
-| cookies off                     | "Your browser blocks cookies, which signing in needs."                                                                                   |
+| Case                              | Text                                                                                                                                     |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| email asked for                   | "An email is on its way to {address}. It has a code and a link, valid for one hour. If no new email comes, use the newest one you have." |
+| wrong password, unknown address   | "Email or password is not right."                                                                                                        |
+| paused                            | "Too many tries. Wait 15 minutes, or sign in with an email."                                                                             |
+| paused, this visitor              | "Too many tries from this connection. Sign in with an email, or try again in an hour."                                                   |
+| paused, app code or set-up code   | "Too many tries. Wait 15 minutes, then try again."                                                                                       |
+| app code used already             | "This code was used already. Please wait for the next one."                                                                              |
+| wrong or old code                 | "That code is not right or too old."                                                                                                     |
+| old link                          | "This link no longer works."                                                                                                             |
+| another link opened meanwhile     | "Another link was opened in this browser. Open the link from your email again."                                                          |
+| email used up                     | "We cannot send email just now. Please use another way to sign in."                                                                      |
+| address not confirmed             | "This account has no confirmed email address. Sign in with a link by email instead."                                                     |
+| service down                      | "Signing in does not work just now. Please try again in a few minutes." with the contact details                                         |
+| registered already                | "You already had an account, so you are signed in to it. A name and password typed while registering were not used."                     |
+| somebody else signed in meanwhile | "Somebody else has signed in in this browser. Please ask for a new email."                                                               |
+| cookies off                       | "Your browser blocks cookies, which signing in needs."                                                                                   |
 
 ## Header and footer
 
