@@ -50,6 +50,8 @@ The buttons "Continue with Google" and "Continue with Microsoft" stand on `/logi
 | address not confirmed             | "This account has no confirmed email address. Sign in with a link by email instead."                                                     |
 | provider, cancelled               | "Signing in was cancelled."                                                                                                              |
 | provider, too late or not begun   | "That took too long. Please try again."                                                                                                  |
+| after registering, once           | "Your account was created." with "Signed in as {address}"                                                                                |
+| after a new password, once        | "Your password was changed." with "Signed in as {address}"                                                                               |
 | service down                      | "Signing in does not work just now. Please try again in a few minutes." with the contact details                                         |
 | registered already                | "You already had an account, so you are signed in to it. A name and password typed while registering were not used."                     |
 | somebody else signed in meanwhile | "Somebody else has signed in in this browser. Please ask for a new email."                                                               |

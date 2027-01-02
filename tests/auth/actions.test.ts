@@ -107,6 +107,13 @@ const form = (fields: Record<string, string>) => {
   return data
 }
 const no = (reason: string) => ({ ok: false, reason })
+/** What the next page is to say, in the order it was set. */
+const noted = () =>
+  setCookie.mock.calls.flatMap(([name, value, options]) => {
+    if (name !== 'eg-note') return []
+    expect(options).toMatchObject({ httpOnly: true, maxAge: 60 })
+    return [value as string]
+  })
 const yes = (access: string) => ({ ok: true, access })
 
 beforeEach(() => {
@@ -358,11 +365,7 @@ describe('the link from an email', () => {
     // The next person at this computer must not read it.
     expect(steps.forgetAddress).toHaveBeenCalled()
     // So that the next page says whose account it is.
-    expect(setCookie).toHaveBeenCalledWith(
-      'eg-by-link',
-      '1',
-      expect.objectContaining({ httpOnly: true, maxAge: 60 }),
-    )
+    expect(noted()).toEqual(['link'])
   })
 
   it.each([
@@ -794,6 +797,7 @@ describe('registering', () => {
     ])
     expect(service.setPassword).toHaveBeenCalledWith({ password: GOOD })
     expect(steps.forgetAddress).toHaveBeenCalled()
+    expect(noted()).toEqual(['registered'])
   })
 
   it('keeps no consent that was not given', async () => {
@@ -806,11 +810,14 @@ describe('registering', () => {
     await expect(send({})).rejects.toThrow(new Error('to /signup?next=%2Fcontact&step=known'))
     expect(asked).toEqual([])
     expect(service.setPassword).not.toHaveBeenCalled()
+    expect(noted()).toEqual([])
   })
 
   it('leads to the new password when only that did not work', async () => {
     service.setPassword.mockResolvedValue(no('down'))
     await expect(send({})).rejects.toThrow(new Error('to /reset-password?next=%2Fcontact&step=new'))
+    // The account is there all the same.
+    expect(noted()).toEqual(['registered'])
   })
 
   it('keeps all but the code and the password after a wrong code', async () => {
@@ -871,6 +878,7 @@ describe('a new password', () => {
       new Error('to /login/admin?next=%2Fcontact'),
     )
     expect(service.setPassword).toHaveBeenCalledWith({ password: GOOD, appCode: '123 456' })
+    expect(noted()).toEqual(['password'])
     access.readAccess.mockResolvedValue({ access: 'customer', person: { id: ME, email: EMAIL } })
     await expect(actions.setNewPassword({}, given)).rejects.toThrow(new Error('to /contact'))
   })
@@ -901,6 +909,7 @@ describe('a new password', () => {
     const given = form({ person: ME, current: 'typed', password: GOOD })
     expect(await actions.changePassword({}, given)).toEqual(said)
     expect(await actions.setNewPassword({}, given)).toEqual(said)
+    expect(noted()).toEqual([])
   })
 
   it('needs the current one on the account page', async () => {

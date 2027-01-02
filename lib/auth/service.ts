@@ -18,6 +18,7 @@ import { normalEmail } from '@/lib/auth/normal-email'
 import type { PasswordFault } from '@/lib/auth/password'
 import { addressHash } from '@/lib/auth/seal'
 import { asServer, serviceAnswers } from '@/lib/auth/service-client'
+import { NOTE_COOKIE } from '@/lib/auth/note'
 import { ADDRESS_COOKIE, STAY_COOKIE } from '@/lib/auth/session-cookies'
 import { returnPath } from '@/lib/auth/sign-in-pages'
 import type { Reason, Result, SignedIn } from '@/lib/auth/types'
@@ -334,6 +335,7 @@ export async function signOut(scope: 'this' | 'others' | 'all'): Promise<Result<
       visit.forgetSession()
       visit.drop(STAY_COOKIE)
       visit.drop(ADDRESS_COOKIE)
+      visit.drop(NOTE_COOKIE)
       visit.save()
       return { ok: true }
     })

@@ -15,7 +15,6 @@ import {
 } from '@/lib/auth/admin-apps'
 import { askedAddress, forgetAddress, keepAddress } from '@/lib/auth/asked-address'
 import { BLOCKED, sendsNoCookies } from '@/lib/auth/blocked-cookies'
-import { BY_LINK_COOKIE, BY_LINK_SECONDS } from '@/lib/auth/by-link'
 import { checkPassword } from '@/lib/auth/common-passwords'
 import { type CodeKind, openedLink } from '@/lib/auth/email-link'
 import {
@@ -42,6 +41,7 @@ import {
   type SignOutLinkState,
 } from '@/lib/auth/form-state'
 import { normalEmail } from '@/lib/auth/normal-email'
+import { type Note, NOTE_COOKIE, NOTE_SECONDS } from '@/lib/auth/note'
 import { PASSWORD_MESSAGES } from '@/lib/auth/password'
 import { startProvider } from '@/lib/auth/providers'
 import { smallQrCode } from '@/lib/auth/qr-picture'
@@ -109,6 +109,8 @@ function nextPart(page: '/signup' | '/reset-password', part: 'code' | 'new' | 'k
   const address = signInPage(page, next)
   return `${address}${address.includes('?') ? '&' : '?'}step=${part}`
 }
+/** The next page says it once. */
+const leaveNote = async (note: Note) => (await cookies()).set(NOTE_COOKIE, note, privateCookie(NOTE_SECONDS))
 const goOn = (access: SignedIn, next: unknown): never => redirect(pageAfter(access, next, SITE))
 
 /** When the session does not fit the form any more, its page knows the right step. */
@@ -246,7 +248,7 @@ export async function confirmLink(_: LinkState, form: FormData): Promise<LinkSta
   const result = await signInWithLink({ stay, link: textOf(fields.link) })
   if (result.ok) {
     await forgetAddress()
-    ;(await cookies()).set(BY_LINK_COOKIE, '1', privateCookie(BY_LINK_SECONDS))
+    await leaveNote('link')
     if (opened?.kind === 'reset') redirect(nextPart('/reset-password', 'new', opened.next))
     return goOn(result.access, opened?.next)
   }
@@ -367,6 +369,7 @@ export async function register(_: RegisterState, form: FormData): Promise<Regist
   }
   await forgetAddress()
   if (result.hadAccount) redirect(nextPart('/signup', 'known', asked.next))
+  await leaveNote('registered')
 
   // With their own token, so the database lets them change no row but theirs.
   const supabase = await createServerSupabase()
@@ -436,7 +439,9 @@ export async function setNewPassword(_: NewPasswordState, form: FormData): Promi
     return aboutNewPassword(result.reason)
   }
   const { access, person } = await readAccess()
-  return person ? goOn(access, fields.next) : redirect(signInPage('/login', fields.next))
+  if (!person) redirect(signInPage('/login', fields.next))
+  await leaveNote('password')
+  return goOn(access, fields.next)
 }
 
 // The account page --------------------------------------------------------------------------------------
