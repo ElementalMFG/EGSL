@@ -364,8 +364,8 @@ const WRITE: { [Kind in EmailKind]: (props: EmailProps[Kind], sender: Sender) =>
       <>
         <P>The site has sent 80% of the emails that the email service allows in a day.</P>
         <P>
-          When they are used up, customers cannot get codes by email until tomorrow. Passwords and the other
-          ways to sign in still work.
+          When they are used up, customers cannot get codes by email until midnight (UTC). Passwords and the
+          other ways to sign in still work.
         </P>
         <P>
           On a busy day this is normal. If it happens often, the email service needs a bigger plan. If the day
