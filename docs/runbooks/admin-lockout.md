@@ -12,7 +12,8 @@ For an admin who lost one or both code apps (the apps on a phone or tablet that 
 | The password is forgotten, but a code app works           | The page `/reset-password`, not this text    |
 
 Ways 1 to 3 end with a **set-up code**: twelve letters and digits. It is shown once, works for one hour, and five
-wrong tries end it. With it and their password, the locked-out person sets up two apps again.
+wrong tries end it. The website shows it in three groups of four; type it with or without the spaces. With it and
+their password, the locked-out person sets up two apps again.
 
 ## First: is it really that person?
 
@@ -34,15 +35,16 @@ Resetting your own account? Then nobody has to be checked, but still keep the co
 You need: your password and the device that still works.
 
 1. Open `/admin/team` on the website and sign in with your password and the code from the device you still have.
-2. Under "Your code apps", find the lost device and press **Remove**.
-3. Each code works only once, so wait until your device shows a new one. Type it into "App code" and press
-   **Remove**. The lost device leaves the list.
+2. Go down to "Your code apps", find the lost device and press **Remove** beside it. Do not use the **Remove** beside
+   your own name in the table "Admins": that one ends your admin rights.
+3. A field "App code" opens below the lost device. Each code works only once, so wait until your device shows a new
+   one. Type it into that field and press **Remove**. The lost device leaves the list.
 4. Wait for the next code again.
 5. Under "Add a code app", type the new code into "App code" and a name into "Device name". Press **Show QR code**.
-6. Scan the picture with the app on the new device. Type the code it shows into "Code from the new app" and press
-   **Add app**.
+6. Scan the picture with the app on the new device. Within two minutes, type the code it shows into
+   "Code from the new app" and press **Add app**.
 
-You should see two devices in the list, and every admin gets an email about each change.
+You should see two devices in the list. Every admin gets an email about each change, a few minutes later.
 
 ## Way 1: another admin helps
 
@@ -53,12 +55,13 @@ The other admin does this:
 1. Check the person, as described [above](#first-is-it-really-that-person).
 2. Open `/admin/team` and sign in.
 3. In the table "Admins", find the person and press **Reset code apps**.
-4. Type a code from your own app into "App code" and press **Reset**. If you just used that code to sign in, wait for
-   the next one.
-5. The page shows the set-up code. Read it out to the person now: it is not shown again.
+4. A question opens below the table. Type a code from your own app into its field "App code" and press **Reset**. If you
+   just used that code to sign in, wait for the next one.
+5. The page shows the set-up code. Read it out to the person now: it is not shown again. Then press
+   **Done, hide the code**.
 
-You should see 0 under "Code apps" for the person. They are signed out everywhere, and every admin gets an email. The
-person goes on with [Set up two apps again](#set-up-two-apps-again).
+You should see 0 under "Code apps" for the person, and "Set-up not finished" beside their name. They are signed
+out everywhere, and every admin gets an email. The person goes on with [Set up two apps again](#set-up-two-apps-again).
 
 ## Way 2: the command on this computer
 
@@ -104,17 +107,21 @@ browser.
 
 1. Check the person, as described [above](#first-is-it-really-that-person).
 2. Sign in at `https://supabase.com/dashboard` and open the project of the website.
-3. Open **SQL Editor** in the menu and start a new query.
+3. Open **SQL Editor** in the menu on the left. If it does not show an empty query, press **+** to start one.
 4. Paste this, with the real address in place of `name@example.com`. Keep the quotation marks.
 
    ```sql
-   select public.reset_admin_apps(id) as setup_code
+   select public.reset_admin_apps(id) as setup_code_of_twelve_characters
    from public.customers
    where email = lower('name@example.com');
    ```
 
 5. Press **Run** once. Each run makes a new code and ends the one before.
-6. You should see one row with the set-up code. Give it to the person, then close the page.
+6. Under "Results" you should see one row with the set-up code. Count its characters: there must be twelve. If there
+   are fewer, the column is too narrow and hides the end: drag its right edge to the right. Do not press **Run** again
+   for this.
+7. Give the person the code. The editor saves what you pasted, with the address, in the list on the left. Click it there
+   with the right mouse button, choose **Delete query** and confirm. Then close the page.
 
 The person goes on with [Set up two apps again](#set-up-two-apps-again).
 
@@ -141,17 +148,38 @@ You should see the admin area. The Team page shows 2 under "Code apps" for you.
 
 ## If it goes wrong
 
-| What you see                                   | What to do                                                                                                                                                                                                        |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "That code is not right or too old."           | For an app code: wait for the next one, and check that the clock of the device is right. For a set-up code: type it again with care. After one hour or five wrong tries, start the same way again for a new code. |
-| "This code was used already."                  | Wait for the next code in the app.                                                                                                                                                                                |
-| "Too many tries. Wait 15 minutes"              | Wait 15 minutes, then try once, slowly.                                                                                                                                                                           |
-| There is no "Reset code apps" beside your name | Nobody can reset themselves. Ask another admin, or use way 2 or 3.                                                                                                                                                |
-| Way 2: "There is no confirmed account for ..." | Check the spelling. If it is right, the first line of the answer shows which database was asked. If it is not the one of the live website, use way 3.                                                             |
-| Way 3: no row                                  | Check the spelling, and that you opened the right project.                                                                                                                                                        |
-| "this person is no admin"                      | The account is not on the list of admins. If it should be, another admin adds it on the Team page with **Add admin**.                                                                                             |
-| Way 2: "Usage: ..."                            | The address is missing or not complete, or there is a space in it.                                                                                                                                                |
-| Way 2: "Invalid configuration: ..."            | The settings of this computer are not complete. Use way 3.                                                                                                                                                        |
-| Way 2: "fetch failed"                          | No connection to the database. Check the internet connection, then try again, or use way 3.                                                                                                                       |
-| The password is forgotten as well              | Do way 1, 2 or 3 first. Then set a new password at `/reset-password`, and only then use the set-up code.                                                                                                          |
-| Nothing here helps                             | TODO(owner): whom to call.                                                                                                                                                                                        |
+| What you see                                   | What to do                                                                                                                                                                                                                                    |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "That code is not right or too old."           | For an app code: wait for the next one, and check that the clock of the device is right. For a set-up code: count twelve characters and type it again with care. After one hour or five wrong tries, start the same way again for a new code. |
+| "This code was used already."                  | Wait for the next code in the app.                                                                                                                                                                                                            |
+| "Too many tries. Wait 15 minutes"              | At "Enter your set-up code": waiting does not help, because the code has ended. Start the same way again; the new code works at once. Everywhere else: wait 15 minutes, then try once, slowly.                                                |
+| There is no "Reset code apps" beside your name | Nobody can reset themselves. Ask another admin, or use way 2 or 3.                                                                                                                                                                            |
+| Way 2: "There is no confirmed account for ..." | Check the spelling. If it is right, the first line of the answer shows which database was asked. If it is not the one of the live website, use way 3.                                                                                         |
+| Way 3: no row                                  | Check the spelling, and that you opened the right project.                                                                                                                                                                                    |
+| "this person is no admin"                      | The account is not on the list of admins. If it should be, another admin adds it on the Team page with **Add admin**.                                                                                                                         |
+| Way 2: "Usage: ..."                            | The address is missing or not complete, or there is a space in it.                                                                                                                                                                            |
+| Way 2: "Invalid configuration: ..."            | The settings of this computer are not complete. Use way 3.                                                                                                                                                                                    |
+| Way 2: many lines with "RegExp.escape"         | The terminal uses an old version of Node.js, which hides the real message. Open a new terminal in the folder of this project, or use way 3.                                                                                                   |
+| Way 2: "fetch failed"                          | No connection to the database. Check the internet connection, then try again, or use way 3.                                                                                                                                                   |
+| The password is forgotten as well              | Do way 1, 2 or 3 first. Then set a new password at `/reset-password`, and only then use the set-up code.                                                                                                                                      |
+| Nothing here helps                             | TODO(owner): whom to call.                                                                                                                                                                                                                    |
+
+## Tried
+
+On 2027-01-01, with this text, on a test copy of the website and its database on one computer. A program pressed the
+buttons in a real browser, so the times say only that nothing in the website holds you up. A person needs longer, and
+no person has tried it with a clock yet. "Steps" are the numbered steps above, with "Set up two apps again" included.
+
+| Way             | Worked | Time of the program | Steps | Waits for a new app code (up to 30 seconds each) |
+| --------------- | ------ | ------------------- | ----- | ------------------------------------------------ |
+| One app is left | yes    | 1 min 8 s           | 6     | 2                                                |
+| Way 1           | yes    | 31 s                | 10    | 1                                                |
+| Way 2           | yes    | 4 s                 | 10    | none                                             |
+| Way 3           | yes    | 9 s                 | 12    | none                                             |
+
+Not tried:
+
+- The call to check the person. Add its time to ways 1 to 3.
+- Scanning the picture with a camera: the key below the picture was used instead.
+- Way 2 against the live database, and the sign-in at `supabase.com` in way 3. The SQL editor of the test database was
+  used, and the live one can look a little different. Try both once before the website is live.
