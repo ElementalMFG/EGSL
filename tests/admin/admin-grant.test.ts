@@ -172,6 +172,18 @@ describe('runAdminGrant: rpc returns an error', () => {
     expect(all).toContain('Key (email)=(')
   })
 
+  // The terminal can have an older Node.js than the project, without RegExp.escape().
+  it('masks and keeps the message in Node 22 too', async () => {
+    const own = Object.getOwnPropertyDescriptor(RegExp, 'escape')
+    Reflect.deleteProperty(RegExp, 'escape')
+    try {
+      const { all } = await run(['own.er+tag@example.com'], failWith('cannot grant OWN.er+tag@example.com'))
+      expect(all).toBe(`cannot grant ${MASKED}`)
+    } finally {
+      if (own) Object.defineProperty(RegExp, 'escape', own)
+    }
+  })
+
   it('masks an address that holds pattern characters', async () => {
     const address = 'own.er+tag@example.com'
     const { code, all } = await run([address], failWith(`cannot grant ${address}`))

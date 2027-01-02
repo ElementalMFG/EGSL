@@ -42,6 +42,7 @@ The buttons "Continue with Google" and "Continue with Microsoft" stand on `/logi
 | paused                            | "Too many tries. Wait 15 minutes, or sign in with an email."                                                                             |
 | paused, this visitor              | "Too many tries from this connection. Sign in with an email, or try again in an hour."                                                   |
 | paused, app code or set-up code   | "Too many tries. Wait 15 minutes, then try again."                                                                                       |
+| set-up code ended by wrong tries  | "Too many wrong tries. This set-up code no longer works. Ask for a new one."                                                             |
 | app code used already             | "This code was used already. Please wait for the next one."                                                                              |
 | wrong or old code                 | "That code is not right or too old."                                                                                                     |
 | old link                          | "This link no longer works."                                                                                                             |

@@ -716,6 +716,23 @@ describe('the set-up of an admin', () => {
     expect(results()).toEqual(['ok', 'wrong'])
   })
 
+  // Waiting helps against the pause, but not when the database has ended the code.
+  it.each([
+    ['ok', true, 'code_ended'],
+    ['ok', false, 'wrong'],
+    ['paused', true, 'code_ended'],
+    ['paused', false, 'paused'],
+    // Without an answer nobody claims that it ended.
+    ['paused', unreachable, 'paused'],
+  ])('with the gate at %s, and %s for a dead code: %s', async (gate, dead, reason) => {
+    service.on('POST rpc/sign_in_gate', [{ decision: gate, event_id: 1 }])
+    service.on('POST rpc/accept_setup_code', false)
+    service.on('POST rpc/setup_code_is_dead', dead)
+    const { giveSetupCode } = await load()
+    expect(await giveSetupCode('nonsense')).toEqual({ ok: false, reason })
+    expect(service.bodies('POST rpc/setup_code_is_dead')[0]).toEqual({ p_user: PERSON })
+  })
+
   describe('adding an app', () => {
     beforeEach(() => {
       service.on('POST rpc/my_access', 'admin_apps')

@@ -3,7 +3,7 @@
 -- tests/db (T013).
 begin;
 \ir support/sign_in.psql
-select plan(276);
+select plan(280);
 
 -- Objects and rights -------------------------------------------------------------------------------
 
@@ -39,6 +39,7 @@ insert into rights values
   ('revoke_admin(uuid, uuid)', 'false true true'),
   ('reset_admin_apps(uuid, uuid)', 'false true true'),
   ('accept_setup_code(uuid, uuid, text)', 'false false true'),
+  ('setup_code_is_dead(uuid)', 'false false true'),
   ('add_admin_app(uuid, uuid, uuid, text)', 'false false true'),
   ('remove_admin_app(uuid, uuid, uuid)', 'false false true'),
   ('register_admin_session(uuid, uuid, uuid)', 'false false true'),
@@ -696,11 +697,13 @@ $$;
 delete from public.jobs;
 select is(pg_temp.codes(:'mine', 'A', '', null, 'ACDEFGHJKMNP'), 'false false false false', 'four wrong codes');
 select is((select count(*) from public.jobs), 0::bigint, 'tell nobody');
+select is(pg_temp.server('select public.setup_code_is_dead(%L)', pg_temp.person('ben')::text), 'false', 'and leave the code alive');
 update public.admin_setup set expires_at = now() where user_id = pg_temp.person('ben');
 select is(pg_temp.codes(:'mine', :'code'), 'false', 'after an hour the right one is refused');
 update public.admin_setup set expires_at = now() + interval '1 minute' where user_id = pg_temp.person('ben');
 select is(pg_temp.codes(:'mine', 'A', :'code', 'A'), 'false false false', 'after the fifth wrong one too');
 select is((select tries from public.admin_setup where user_id = pg_temp.person('ben')), 5, 'five is the end');
+select is(pg_temp.server('select public.setup_code_is_dead(%L)', pg_temp.person('ben')::text), 'true', 'which our server can ask for');
 select results_eq(
   $$ select kind, payload from public.jobs order by payload ->> 'user_id' $$,
   $$ select 'setup_code_dead', jsonb_build_object('user_id', a.user_id, 'about_user_id', pg_temp.person('ben'))
@@ -710,6 +713,7 @@ select results_eq(
 insert into public.browser_marks (mark_hash, user_id) values (sha256('ben'), pg_temp.person('ben'));
 select pg_temp.server('select setup_code from public.grant_admin(%L, %L)', 'ben-090@example.test',
   pg_temp.person('ada')::text) as code \gset
+select is(pg_temp.server('select public.setup_code_is_dead(%L)', pg_temp.person('ben')::text), 'false', 'a new code is alive');
 select is((select count(*) from public.browser_marks where user_id = pg_temp.person('ben')), 0::bigint, 'granting clears marks');
 select pg_temp.enter('ben') as mine \gset
 reset role;

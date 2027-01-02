@@ -131,7 +131,10 @@ export function verifyAppCode(input: {
 export function giveSetupCode(
   code: string,
 ): Promise<
-  Result<{ access: SignedIn }, 'wrong' | 'paused' | 'signed_out' | 'not_allowed' | 'password_first' | 'down'>
+  Result<
+    { access: SignedIn },
+    'wrong' | 'paused' | 'code_ended' | 'signed_out' | 'not_allowed' | 'password_first' | 'down'
+  >
 > {
   return inSession('checking a set-up code', async (visit, person) => {
     const fault = outOfPlace(await accessOf(visit), ['admin_setup_code', 'admin_apps'])
@@ -149,7 +152,10 @@ export function giveSetupCode(
         ? { result: 'ok', userId: person.id, value: null }
         : { result: 'wrong', reason: 'wrong' }
     })
-    return tried.ok ? { ok: true, access: await signedInAccess(visit) } : tried
+    if (tried.ok) return { ok: true, access: await signedInAccess(visit) }
+    // Waiting helps against a pause, but not when the code itself has ended.
+    const { data: ended } = await visit.server.rpc('setup_code_is_dead', { p_user: person.id })
+    return ended === true ? no('code_ended') : tried
   })
 }
 

@@ -22,6 +22,7 @@ export type Reason =
   | 'paused_visitor' // too many wrong passwords of this visitor, whatever the addresses; up to an hour
   | 'wrong_app_code' // where a password can be wrong too
   | 'used' // an app code that was right, but works only once
+  | 'code_ended' // too many wrong tries: this set-up code never works again
   | 'used_up' // no email can go out today
   | 'old_link'
   | 'other_link' // the browser opened another link after the page was shown

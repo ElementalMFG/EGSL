@@ -36,6 +36,7 @@ insert into allowed_functions values
   ('service_role', 'repair_customers()'),
   ('service_role', 'reset_admin_apps(uuid, uuid)'),
   ('service_role', 'revoke_admin(uuid, uuid)'),
+  ('service_role', 'setup_code_is_dead(uuid)'),
   ('service_role', 'sign_in_gate(text, bytea, uuid, inet, bytea, boolean)'),
   ('service_role', 'sign_in_result(bigint, text, uuid, text, bytea)'),
   ('service_role', 'sign_out_everywhere(uuid)'),

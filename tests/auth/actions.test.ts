@@ -442,6 +442,15 @@ describe('the steps of an admin', () => {
     }
   })
 
+  it.each([
+    ['wrong', SAYS.wrongCode],
+    ['code_ended', 'Too many wrong tries. This set-up code no longer works. Ask for a new one.'],
+    ['paused', 'Too many tries. Wait 15 minutes, then try again.'],
+  ])('says "%s" beside the set-up code', async (reason, said) => {
+    apps.giveSetupCode.mockResolvedValue(no(reason))
+    expect(await actions.giveSetupCode({}, form({ code: 'x' }))).toEqual({ faults: { code: said } })
+  })
+
   it('asks for a code that is missing without counting a try', async () => {
     expect(await actions.giveAppCode({}, form({}))).toEqual({ faults: { code: SAYS.appCodeMissing } })
     expect(await actions.giveSetupCode({}, form({ code: ' ' }))).toEqual({

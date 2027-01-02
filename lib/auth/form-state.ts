@@ -7,6 +7,7 @@ export const SAYS = {
   pausedPassword: 'Too many tries. Wait 15 minutes, or sign in with an email.',
   pausedVisitor: 'Too many tries from this connection. Sign in with an email, or try again in an hour.',
   pausedCode: 'Too many tries. Wait 15 minutes, then try again.',
+  endedCode: 'Too many wrong tries. This set-up code no longer works. Ask for a new one.',
   usedCode: 'This code was used already. Please wait for the next one.',
   wrongCode: 'That code is not right or too old.',
   down: 'Signing in does not work just now. Please try again in a few minutes.',

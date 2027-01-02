@@ -33,8 +33,10 @@ export async function runForEmail(
     return 0
   } catch (reason) {
     const text = reason instanceof Error ? reason.message : String(reason)
-    // Database messages can repeat the address, in any letter case.
-    logError(text.replace(new RegExp(RegExp.escape(email), 'gi'), () => masked))
+    // Database messages can repeat the address, in any letter case. Not with RegExp.escape(): a terminal can have an
+    // older Node.js, where its fault would take the place of the message.
+    const plain = email.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
+    logError(text.replace(new RegExp(plain, 'gi'), () => masked))
     return 1
   }
 }

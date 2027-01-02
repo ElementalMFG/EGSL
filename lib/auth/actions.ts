@@ -122,9 +122,12 @@ function beginAgain(reason: Reason, next: unknown) {
 /** The sentence beside the field of a code, or undefined when it is not about the code. */
 const aboutCode = (reason: Reason) =>
   (
-    ({ wrong: SAYS.wrongCode, used: SAYS.usedCode, paused: SAYS.pausedCode }) as Partial<
-      Record<Reason, string>
-    >
+    ({
+      wrong: SAYS.wrongCode,
+      used: SAYS.usedCode,
+      paused: SAYS.pausedCode,
+      code_ended: SAYS.endedCode,
+    }) as Partial<Record<Reason, string>>
   )[reason]
 
 // Signing in ----------------------------------------------------------------------------------------

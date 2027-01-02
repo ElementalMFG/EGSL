@@ -464,6 +464,9 @@ isOneToOne: false
 "setup_code_hash":
 { Args: { "p_code": string,"p_user": string }; Returns: string
                            },
+"setup_code_is_dead":
+{ Args: { "p_user": string }; Returns: boolean
+                           },
 "setup_is_open":
 { Args: { "p_session": string,"p_user": string }; Returns: boolean
                            },
