@@ -84,13 +84,13 @@
 **Independent test**: `npm run test:accounts -- providers`.
 
 - [x] T042 [P] [US4] Write failing flows in `e2e/accounts/providers.spec.ts` for US4 scenarios 1 to 5 with the stand-in provider, also one that claims another person's address (US3.8), and `tests/auth/providers.test.ts` for the switch and the warning 30 days ahead
-- [ ] T043 [US4] Build the provider buttons in `components/auth/provider-buttons.tsx` and `app/auth/callback/route.ts` (research R9, FR-012)
+- [x] T043 [US4] Build the provider buttons in `components/auth/provider-buttons.tsx` and `app/auth/callback/route.ts` (research R9, FR-012)
 
 ## Phase 8: Finish
 
 - [ ] T044 [P] Add every new page to `e2e/support/pages.ts` for the checks of 002 (accessibility, widths, keyboard, reduced motion, links), with stand-in answers in `e2e/support/settings-server.mjs`; fix what they find (FR-026, SC-007)
-- [ ] T045 Compare the new pages side by side with the old app's `/login`, `/signup`, `/reset-password`, `/customer` and `/admin`, write the result into `specs/006-auth-and-access/legacy-parity.md`, and fix what is worse
-- [ ] T046 Measure: the steps of SC-001, and answers under 1 second at the 95th percentile with the wait of research R7, in `e2e/accounts/speed.spec.ts`; and guessing of emailed codes from many IPv6 addresses by direct calls (research R1)
+- [x] T045 Compare the new pages side by side with the old app's `/login`, `/signup`, `/reset-password`, `/customer` and `/admin`, write the result into `specs/006-auth-and-access/legacy-parity.md`, and fix what is worse
+- [x] T046 Measure: the steps of SC-001, and answers under 1 second at the 95th percentile with the wait of research R7, in `e2e/accounts/speed.spec.ts`; and guessing of emailed codes from many IPv6 addresses by direct calls (research R1)
 - [ ] T047 Add the part `accounts` (with `npm run test:db:parallel` in front) to `.github/workflows/ci.yml` (owner's unlock; delete the unlock afterwards)
 - [ ] T048 Carry out the three ways back of US5 by the written text with a clock and note the result in `docs/runbooks/admin-lockout.md` (SC-005); run quickstart.md from start to finish
 - [ ] T049 Take the approved pictures of the new pages from CI after the owner has seen them; update `docs/rebuild/backlog.md` ("From 006") and `docs/rebuild/architecture.md`
