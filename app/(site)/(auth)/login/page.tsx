@@ -6,6 +6,7 @@ import { Notice } from '@/components/blocks/notice'
 import { AuthFrame } from '@/components/shell/auth-frame'
 import { readAccess } from '@/lib/auth/access'
 import { SAYS } from '@/lib/auth/form-state'
+import { showsRobotCheck } from '@/lib/auth/robots'
 import { pageAfter } from '@/lib/auth/sign-in-pages'
 import { clientEnv } from '@/lib/env/client'
 
@@ -29,7 +30,10 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
       )}
       <PasswordForm
         next={typeof next === 'string' ? next : undefined}
-        initial={access === 'down' ? { problem: SAYS.down } : {}}
+        initial={{
+          robotCheck: await showsRobotCheck(),
+          ...(access === 'down' ? { problem: SAYS.down } : {}),
+        }}
         help={<SignInHelp />}
       />
     </AuthFrame>

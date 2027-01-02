@@ -5,12 +5,14 @@ import { AdminPasswordForm, AppCodeForm, SetupCodeForm } from '@/components/auth
 import { SignInHelp } from '@/components/auth/help'
 import { LeadOn } from '@/components/auth/lead-on'
 import { NewEachVisit } from '@/components/auth/new-each-visit'
+import { SignOutForm } from '@/components/auth/sign-out-form'
 import { Notice } from '@/components/blocks/notice'
 import { StepIndicator } from '@/components/blocks/step-indicator'
 import { AuthFrame } from '@/components/shell/auth-frame'
 import { Button } from '@/components/ui/button'
 import { readAccess } from '@/lib/auth/access'
 import { addedApps } from '@/lib/auth/added-apps'
+import { showsRobotCheck } from '@/lib/auth/robots'
 import { SAYS } from '@/lib/auth/form-state'
 import { pageAfter, signInAddress } from '@/lib/auth/sign-in-pages'
 import { clientEnv } from '@/lib/env/client'
@@ -37,11 +39,7 @@ export default async function AdminLoginPage({ searchParams }: PageProps<'/login
     <AuthFrame title={title} description={description}>
       {setup && <StepIndicator label="Steps of your set-up" steps={SETUP} current={setup} />}
       {children}
-      <form
-        action="/auth/sign-out"
-        method="post"
-        className="text-muted-foreground border-border flex flex-col items-center border-t pt-4 text-center"
-      >
+      <SignOutForm className="text-muted-foreground border-border flex flex-col items-center border-t pt-4 text-center">
         {next && <input type="hidden" name="next" value={next} />}
         <p>
           Signed in as <span className="text-foreground">{person.email}</span>
@@ -49,7 +47,7 @@ export default async function AdminLoginPage({ searchParams }: PageProps<'/login
         <Button type="submit" variant="link" className="md:h-11">
           Use another account
         </Button>
-      </form>
+      </SignOutForm>
     </AuthFrame>
   )
 
@@ -57,7 +55,7 @@ export default async function AdminLoginPage({ searchParams }: PageProps<'/login
     return show(
       'Enter your password',
       'To open the admin area, please give your password. Your app code comes next.',
-      <AdminPasswordForm {...step} email={person.email} />,
+      <AdminPasswordForm {...step} email={person.email} robotCheck={await showsRobotCheck()} />,
     )
   }
   if (access === 'admin_setup_code') {

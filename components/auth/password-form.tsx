@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ActionForm, SubmitButton } from '@/components/auth/action-form'
 import { CheckField } from '@/components/auth/check-field'
 import { PasswordField } from '@/components/auth/password-field'
+import { RobotCheck } from '@/components/auth/robot-check'
 import { TextField } from '@/components/auth/text-field'
 import { signIn } from '@/lib/auth/actions'
 import type { SignInState } from '@/lib/auth/form-state'
@@ -47,6 +48,7 @@ export function PasswordForm({
             Forgot password?
           </Link>
         </div>
+        <RobotCheck state={state} />
         {/* First, so that the Enter key presses it. */}
         <SubmitButton
           pending={pending}

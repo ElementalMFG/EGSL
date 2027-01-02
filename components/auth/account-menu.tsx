@@ -3,6 +3,7 @@
 import { useId, useRef } from 'react'
 import Link from 'next/link'
 import { LogOutIcon, ShieldCheckIcon, UserIcon } from 'lucide-react'
+import { SignOutForm } from '@/components/auth/sign-out-form'
 import { useEarlyPress } from '@/components/shell/early-press'
 import { useFoldedMenu } from '@/components/shell/use-folded-menu'
 import { Button } from '@/components/ui/button'
@@ -27,9 +28,6 @@ const entriesFor = ({ isAdmin }: Person) => [
   { href: '/customer', label: 'My account', Icon: UserIcon },
   ...(isAdmin ? [{ href: '/admin', label: 'Admin', Icon: ShieldCheckIcon }] : []),
 ]
-
-/** Signs out on this device. A plain form, because only a whole new page drops what the browser still holds. */
-const SIGN_OUT = { action: '/auth/sign-out', method: 'post' }
 
 /** From here on the row has room for it: the same width as the `lg:` class of the header. */
 const WIDE = '(min-width: 64rem)'
@@ -76,7 +74,7 @@ export function AccountMenu(person: Person) {
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <form id={signOut} {...SIGN_OUT} hidden />
+      <SignOutForm id={signOut} hidden />
     </>
   )
 }
@@ -101,12 +99,12 @@ export function AccountList(person: Person) {
           </li>
         ))}
         <li>
-          <form {...SIGN_OUT}>
+          <SignOutForm>
             <button type="submit" className={ENTRY}>
               <LogOutIcon aria-hidden="true" />
               Sign out
             </button>
-          </form>
+          </SignOutForm>
         </li>
       </ul>
     </div>

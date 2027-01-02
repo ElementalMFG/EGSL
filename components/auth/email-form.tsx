@@ -13,9 +13,11 @@ import Link from 'next/link'
 import { ActionForm, SubmitButton } from '@/components/auth/action-form'
 import { CheckField } from '@/components/auth/check-field'
 import { CodeField } from '@/components/auth/code-field'
+import { RobotCheck } from '@/components/auth/robot-check'
 import { Notice } from '@/components/blocks/notice'
 import { buttonVariants } from '@/components/ui/button'
 import { confirmLink, giveEmailCode, sendCodeAgain, sendLinkAgain } from '@/lib/auth/actions'
+import type { CodeKind } from '@/lib/auth/email-link'
 import { SAYS } from '@/lib/auth/form-state'
 
 // What comes after an email with a code and a link: typing the code, and the press on the page of the link.
@@ -72,18 +74,25 @@ function useIsOver(seconds: number) {
 
 /** The same email once more. `wait` is how many seconds are left of the minute after the last one. */
 export function SendAgain({
+  kind,
   wait,
   asked,
+  robotCheck,
 }: {
+  kind: CodeKind
+  robotCheck: boolean
   wait: number
   /** When the last one was asked for. */ asked: number
 }) {
-  const [state, action, pending] = useActionState(sendCodeAgain, {})
+  const [state, action, pending] = useActionState(sendCodeAgain, { robotCheck })
   return (
     <ActionForm action={action} state={state} pending={pending} className="gap-2">
+      <input type="hidden" name="kind" value={kind} />
+      <RobotCheck state={state} />
       {/* New for each email, so that the minute begins again. */}
       <AgainButton key={asked} wait={wait} pending={pending} />
-      <p role="status" className="text-center empty:hidden">
+      {/* Always there, or a screen reader would not say what comes into it (WCAG 4.1.3). */}
+      <p role="status" className="text-center empty:absolute">
         {state.sent && 'Asked for again. Please also look into your spam folder.'}
       </p>
     </ActionForm>
@@ -171,8 +180,10 @@ export function LinkForm({
 /** Says that the link is over, and holds the way on. */
 export function OldLink({
   takesFocus = false,
+  why = 'A link works once, and for one hour.',
   children,
 }: {
+  why?: string
   /** After a press, when the button that had the focus is gone. */ takesFocus?: boolean
   children: ReactNode
 }) {
@@ -183,7 +194,7 @@ export function OldLink({
   return (
     <div ref={box} tabIndex={-1} className="flex flex-col gap-5 outline-none">
       <Notice kind="error" title={SAYS.oldLink}>
-        A link works once, and for one hour.
+        {why}
       </Notice>
       {children}
     </div>
