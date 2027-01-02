@@ -159,8 +159,8 @@ A library is added only by the feature that needs it, after its current version 
 - Forms and sign-in have bot protection and rate limits.
 - **Jobs:** the job row is written in the same database step as the booking. Supabase Cron calls one protected route every
   5 minutes; it takes what is due and retries with growing pauses. Urgent mail is also tried at once. A service outside
-  the platform raises the alarm when the tick stops (R-548, R-550). _Needs the owner's approval of the amendment of
-  constitution VII: the secret key is also used by the job route and the payment return page, on the server only._
+  the platform raises the alarm when the tick stops (R-548, R-550). The secret key is also used by the
+  job route and the payment return page, on the server only (constitution VII, approved 2027-01-01).
 - Launch needs backups with a tested restore and a stated limit of loss (R-557), error alerts, a runbook and speed
   budgets (018).
 - Every requirement has a test that fails without it. Screens are checked in three browsers, at phone, tablet

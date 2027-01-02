@@ -66,24 +66,24 @@
 **Independent test**: `npm run test:accounts -- password`.
 
 - [x] T034 [P] [US3] Write failing flows in `e2e/accounts/password.spec.ts` for US3 scenarios 1 to 9 and `e2e/accounts/disclosure.spec.ts` for FR-013 and SC-003: same text, address and time for known and unknown addresses on every form
-- [ ] T035 [US3] Build `/signup` with its two screens in `app/(site)/(auth)/signup/page.tsx` (FR-008, FR-009, US7 scenario 3)
-- [ ] T036 [US3] Build `/reset-password` in `app/(site)/(auth)/reset-password/page.tsx` (FR-011)
+- [x] T035 [US3] Build `/signup` with its two screens in `app/(site)/(auth)/signup/page.tsx` (FR-008, FR-009, US7 scenario 3)
+- [x] T036 [US3] Build `/reset-password` in `app/(site)/(auth)/reset-password/page.tsx` (FR-011)
 
 ## Phase 6: User Stories 6 and 7 - Protection and the account page (P2)
 
 **Independent test**: `npm run test:accounts -- protection account`.
 
-- [ ] T037 [P] [US6] Write failing flows in `e2e/accounts/protection.spec.ts` for US6 scenarios 1 to 5, and in `tests/auth/robots.test.ts` for research R8
-- [ ] T038 [P] [US7] Write failing flows in `e2e/accounts/account.spec.ts` for US7 scenarios 1 to 4, US3 scenario 7 and the customer search of FR-021
-- [ ] T039 [US6] Add the robot check, the marks, and `/auth/signed-out-everywhere` in `app/(site)/(auth)/auth/signed-out-everywhere/page.tsx`
-- [ ] T040 [US7] Build the account page in `app/(site)/customer/page.tsx`: name, ways to sign in, password, last 20 sign-ins, sign out everywhere else, first steps (FR-015)
-- [ ] T041 [US7] Build the customer search in `app/admin/customers/page.tsx` (FR-021)
+- [x] T037 [P] [US6] Write failing flows in `e2e/accounts/protection.spec.ts` for US6 scenarios 1 to 5, and in `tests/auth/robots.test.ts` for research R8
+- [x] T038 [P] [US7] Write failing flows in `e2e/accounts/account.spec.ts` for US7 scenarios 1 to 4, US3 scenario 7 and the customer search of FR-021
+- [x] T039 [US6] Add the robot check, the marks, and `/auth/signed-out-everywhere` in `app/(site)/(auth)/auth/signed-out-everywhere/page.tsx`
+- [x] T040 [US7] Build the account page in `app/(site)/customer/page.tsx`: name, ways to sign in, password, last 20 sign-ins, sign out everywhere else, first steps (FR-015)
+- [x] T041 [US7] Build the customer search in `app/admin/customers/page.tsx` (FR-021)
 
 ## Phase 7: User Story 4 - Google and Microsoft (P2; Apple postponed by the owner on 2027-01-01)
 
 **Independent test**: `npm run test:accounts -- providers`.
 
-- [ ] T042 [P] [US4] Write failing flows in `e2e/accounts/providers.spec.ts` for US4 scenarios 1 to 5 with the stand-in provider, also one that claims another person's address (US3.8), and `tests/auth/providers.test.ts` for the switch and the warning 30 days ahead
+- [x] T042 [P] [US4] Write failing flows in `e2e/accounts/providers.spec.ts` for US4 scenarios 1 to 5 with the stand-in provider, also one that claims another person's address (US3.8), and `tests/auth/providers.test.ts` for the switch and the warning 30 days ahead
 - [ ] T043 [US4] Build the provider buttons in `components/auth/provider-buttons.tsx` and `app/auth/callback/route.ts` (research R9, FR-012)
 
 ## Phase 8: Finish
