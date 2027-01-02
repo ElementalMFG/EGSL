@@ -78,6 +78,44 @@ test('after a link the next page says whose account it is, until the person goes
   await expectAt(page, '/login')
 })
 
+test('the note about the account is said aloud, and never comes back', async ({ page }) => {
+  const { email } = await makePerson()
+  const link = await askedLink(page, email)
+  await page.goto(link)
+  // A screen reader says only what comes into an element that was there before.
+  const place = page.locator('[role="status"]:not(main *)')
+  await place.evaluate((element) => element.setAttribute('data-before', ''))
+  await press(main(page), 'Sign In')
+  await expectAt(page, '/contact')
+  const note = page.locator('[data-before]')
+  await expect(note).toHaveText(`Signed in as ${email}`)
+
+  // On another page and back again, without loading anything anew.
+  await header(page)
+    .getByRole('link', { name: / home$/ })
+    .click()
+  await expectAt(page, '/')
+  await expect(note).toHaveText('')
+  await page.goBack()
+  await expectAt(page, '/contact')
+  await expect(note).toHaveText('')
+  await page.reload()
+  await expect(header(page).getByRole('button', { name: 'Account', exact: true })).toBeVisible()
+  await expect(page.getByText(`Signed in as ${email}`, { exact: true })).toBeHidden()
+})
+
+test('the note stays closed when the page is loaded again', async ({ page }) => {
+  const { email } = await makePerson()
+  await pressLink(page, await askedLink(page, email))
+  await expectAt(page, '/contact')
+  const note = page.getByText(`Signed in as ${email}`, { exact: true })
+  await expect(note).toBeVisible()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.reload()
+  await expect(header(page).getByRole('button', { name: 'Account', exact: true })).toBeVisible()
+  await expect(note).toBeHidden()
+})
+
 test('the header changes at once when somebody signs in', async ({ page }) => {
   const { email } = await makePerson()
   await pressLink(page, await askedLink(page, email))

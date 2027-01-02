@@ -26,8 +26,7 @@ export const AccountInMenuView = ({ account }: Props) =>
   account ? <AccountList email={account.email} isAdmin={account.isAdmin} /> : <SignInLinks />
 
 /** Below the header, once: what just worked, and whose account it is. */
-export const AccountNoteView = ({ account }: Props) =>
-  account?.note ? <SignedInNote email={account.email} note={account.note} /> : null
+export const AccountNoteView = SignedInNote
 
 /**
  * The links themselves, unseen, so nothing jumps. Without scripts nothing would take their place: there they show, and

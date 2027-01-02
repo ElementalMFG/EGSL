@@ -217,8 +217,8 @@ export default async function TeamPage({ searchParams }: PageProps<'/admin/team'
                 </details>
               )}
               <p className="text-muted-foreground max-w-prose">
-                Paused means five wrong tries, and nobody got in that way. If you do not know a new device of
-                yours, set a new password.
+                Paused means too many wrong tries, and nobody got in that way. If you do not know a new device
+                of yours, set a new password.
               </p>
             </div>
           ) : (
