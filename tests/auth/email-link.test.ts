@@ -94,6 +94,7 @@ describe('the link', () => {
       next: '/contact',
       canSendAgain: true,
       link: expect.stringMatching(/^[\w-]{22}$/),
+      newEmail: null,
     })
   })
 

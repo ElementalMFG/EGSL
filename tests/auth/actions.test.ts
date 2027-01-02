@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { SAYS } from '@/lib/auth/form-state'
+import { SAYS, staffSent } from '@/lib/auth/form-state'
 
 // 006 T026, T027, T029: what the forms of signing in and the Team page do with an answer. The functions behind
 // them have tests of their own (service.test.ts), so they are replaced here.
@@ -818,6 +818,16 @@ describe('a new password', () => {
     await expect(actions.setNewPassword({}, given)).rejects.toThrow(new Error('to /contact'))
   })
 
+  it('is refused in an old tab that names somebody else than who is signed in now', async () => {
+    service.setPassword.mockResolvedValue({ ok: true })
+    const given = (person: string) => form({ password: GOOD, person })
+    expect(await actions.setNewPassword({}, given(OTHER))).toEqual({
+      problem: 'Somebody else has signed in in this browser. Please ask for a new email.',
+    })
+    expect(service.setPassword).not.toHaveBeenCalled()
+    await expect(actions.setNewPassword({}, given(ME))).rejects.toThrow(/^to /)
+  })
+
   it.each([
     ['short', { faults: { password: 'Use at least 12 characters.' } }],
     ['same', { faults: { password: SAYS.samePassword } }],
@@ -922,6 +932,13 @@ describe('the links that are ours', () => {
 })
 
 describe('what staff do for a customer', () => {
+  // Above the limit nothing goes out, and only the limits know. So the sentence must be true in both cases.
+  it('hear what to do when no email comes', () => {
+    expect(staffSent(EMAIL)).toBe(
+      `An email is on its way to ${EMAIL}. If no new one comes, they can use the newest one they have, or ask for one later.`,
+    )
+  })
+
   it('asks who is calling before anything else', async () => {
     access.requireAdmin.mockRejectedValue(new Error('not found'))
     for (const action of [actions.sendResetEmail, actions.changeCustomerEmail])

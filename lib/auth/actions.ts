@@ -14,6 +14,7 @@ import {
   verifyAppCode,
 } from '@/lib/auth/admin-apps'
 import { askedAddress, forgetAddress, keepAddress } from '@/lib/auth/asked-address'
+import { BLOCKED, sendsNoCookies } from '@/lib/auth/blocked-cookies'
 import { BY_LINK_COOKIE, BY_LINK_SECONDS } from '@/lib/auth/by-link'
 import { checkPassword } from '@/lib/auth/common-passwords'
 import { type CodeKind, openedLink } from '@/lib/auth/email-link'
@@ -128,15 +129,8 @@ const aboutCode = (reason: Reason) =>
 /** Part of every answer, because the check must stay on the page while somebody corrects a field. */
 const robots = async () => ((await showsRobotCheck()) ? { robotCheck: true } : {})
 
-/**
- * Nothing tells a first visit from a browser that blocks cookies, until one was sent and did or did not come back. So
- * after the step that sends the first ones, /auth/cookies looks and leads on.
- */
-const sendsNoCookies = async () => (await cookies()).getAll().length === 0
-
 /** Nobody asked for an email in this browser, or too long ago, or it brings back no cookie at all. */
-const askFirst = async (page: Step): Promise<never> =>
-  redirect((await sendsNoCookies()) ? '/login?cookies=blocked' : page)
+const askFirst = async (page: Step): Promise<never> => redirect((await sendsNoCookies()) ? BLOCKED : page)
 
 const BESIDE_PASSWORD = {
   wrong: SAYS.wrongPassword,
@@ -153,6 +147,7 @@ const aboutEmail = (reason: 'used_up' | 'down') => ({
 export async function signIn(_: SignInState, form: FormData): Promise<SignInState> {
   const fields = fieldsOf(form)
   const typed = { email: textOf(fields.email), stay: fields.stay !== undefined }
+  // Or cookies are blocked. /auth/cookies finds out, after the step that sends the first ones.
   const isFirst = await sendsNoCookies()
   const no = async (said: SignInState) => ({ ...typed, ...said, ...(await robots()) })
 
@@ -408,8 +403,10 @@ const appCodeIn = (fields: Record<string, unknown>) => {
 
 /** The last part of /reset-password, for who gave a code or pressed a link a moment ago. */
 export async function setNewPassword(_: NewPasswordState, form: FormData): Promise<NewPasswordState> {
-  await requireUser()
+  const { id } = await requireUser()
   const fields = fieldsOf(form)
+  // An old tab can still name somebody who has signed out. `person` is whom the page named.
+  if (fields.person !== undefined && fields.person !== id) return { problem: SAYS.otherPerson }
   const given = z.object({ password: newPassword }).safeParse(fields)
   if (!given.success) return { faults: faultsOf(given.error) }
   const result = await setPassword({ password: given.data.password, ...appCodeIn(fields) })

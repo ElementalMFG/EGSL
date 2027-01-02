@@ -253,7 +253,8 @@ describe('a new address', () => {
     expect(await confirmNewAddress({ link })).toEqual({ ok: false, reason: 'old_link' })
     await ask()
     const own = await open(sendEmail.mock.lastCall?.[2].link)
-    expect(await openedLink()).toMatchObject({ kind: 'new_address', canSendAgain: false })
+    // The page says which address it is about, before the press.
+    expect(await openedLink()).toMatchObject({ kind: 'new_address', canSendAgain: false, newEmail: NEW })
     expect(await signInWithLink({ stay: false, link: own })).toEqual({ ok: false, reason: 'old_link' })
     expect(service.whats()).not.toContain('POST rpc/sign_in_gate')
   })

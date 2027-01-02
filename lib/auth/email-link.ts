@@ -105,10 +105,18 @@ export async function openedLink(): Promise<{
   next: string
   canSendAgain: boolean
   link: string
+  /** Of a link that changes the address: the new one, to be seen before the press. */
+  newEmail: string | null
 } | null> {
   const link = unsealLink((await cookies()).get(LINK_COOKIE)?.value ?? '')
   return (
-    link && { kind: link.kind, next: link.next, canSendAgain: link.email !== null, link: nameOf(link.token) }
+    link && {
+      kind: link.kind,
+      next: link.next,
+      canSendAgain: link.email !== null,
+      link: nameOf(link.token),
+      newEmail: link.kind === 'new_address' ? (newAddressOf(link.token)?.newEmail ?? null) : null,
+    }
   )
 }
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { dropKept, keepTyped, putBack } from '@/lib/auth/keep-form'
+import { dropKept, forgetForms, keepTyped, putBack } from '@/lib/auth/keep-form'
 
 // 006 T033: what was typed into a form when the session ended is there again after signing in, except passwords,
 // codes and keys (spec, edge cases; research R14).
@@ -63,6 +63,27 @@ describe('keeping what was typed', () => {
     expect(field(form, 'email').value).toBe('')
   })
 
+  it('shows it only to the person who typed it, and drops it for anybody else', () => {
+    const typed = formWith({ email: 'person@example.test' })
+    const emailFor = (person?: string) => {
+      const form = formWith()
+      putBack(NAME, FIELDS, form, person)
+      return field(form, 'email').value
+    }
+    keepTyped(NAME, FIELDS, typed, 'id-of-a')
+    expect(emailFor('id-of-a')).toBe('person@example.test')
+    expect(emailFor('id-of-b')).toBe('')
+    expect(everything()).toBe('[]')
+  })
+
+  it('forgets every form at once, and nothing else', () => {
+    typeAndKeep()
+    keepTyped('another-form', FIELDS, formWith({ email: 'person@example.test' }))
+    sessionStorage.setItem('of-somebody-else', 'stays')
+    forgetForms()
+    expect(everything()).toBe('[["of-somebody-else","stays"]]')
+  })
+
   it('leaves alone what the server filled in, when nothing was kept', () => {
     const form = formWith({ email: 'from@example.test' })
     putBack(NAME, FIELDS, form)
@@ -97,6 +118,7 @@ describe('keeping what was typed', () => {
       typeAndKeep()
       putBack(NAME, FIELDS, formWith())
       dropKept(NAME)
+      forgetForms()
     }).not.toThrow()
     for (const spy of spies) spy.mockRestore()
   })

@@ -2,7 +2,8 @@
 // typed waits in this tab until they are back (specs/006 research R14). Only the fields that a form names are kept.
 
 const LIMIT_MS = 60 * 60_000
-const keyOf = (name: string) => `eg-form:${name}`
+const PREFIX = 'eg-form:'
+const keyOf = (name: string) => `${PREFIX}${name}`
 
 type Typed = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
 const isBox = (field: Typed): field is HTMLInputElement =>
@@ -31,25 +32,37 @@ function trying<T>(work: () => T): T | null {
   }
 }
 
-/** When the form is sent. `name` stands for this form on the whole site. */
-export function keepTyped(name: string, names: readonly string[], form: HTMLFormElement): void {
+/** When the form is sent. `name` stands for this form on the whole site, `person` is the id of who is signed in. */
+export function keepTyped(
+  name: string,
+  names: readonly string[],
+  form: HTMLFormElement,
+  person?: string,
+): void {
   const typed = fieldsOf(form, names).map((field) => [
     field.name,
     isBox(field) ? field.checked : field.value,
     field.value,
   ])
-  trying(() => sessionStorage.setItem(keyOf(name), JSON.stringify({ at: Date.now(), typed })))
+  trying(() => sessionStorage.setItem(keyOf(name), JSON.stringify({ at: Date.now(), person, typed })))
 }
 
 /** When the form is shown. It stays kept until the form is answered: the page can be drawn more than once. */
-export function putBack(name: string, names: readonly string[], form: HTMLFormElement): void {
+export function putBack(
+  name: string,
+  names: readonly string[],
+  form: HTMLFormElement,
+  person?: string,
+): void {
   trying(() => {
     const kept = JSON.parse(sessionStorage.getItem(keyOf(name)) ?? 'null') as {
       at: number
+      person?: string
       typed: [string, string | boolean, string][]
     } | null
     if (!kept) return
-    if (!(Date.now() - kept.at < LIMIT_MS)) return dropKept(name)
+    // Somebody else can have signed in meanwhile.
+    if (!(Date.now() - kept.at < LIMIT_MS) || kept.person !== person) return dropKept(name)
     for (const field of fieldsOf(form, names)) {
       const typed = kept.typed.find(
         ([of, , value]) => of === field.name && (!isBox(field) || value === field.value),
@@ -63,4 +76,11 @@ export function putBack(name: string, names: readonly string[], form: HTMLFormEl
 /** When the form was answered, whatever the answer. */
 export function dropKept(name: string): void {
   trying(() => sessionStorage.removeItem(keyOf(name)))
+}
+
+/** At signing out: others may use the computer next. */
+export function forgetForms(): void {
+  trying(() => {
+    for (const key of Object.keys(sessionStorage)) if (key.startsWith(PREFIX)) sessionStorage.removeItem(key)
+  })
 }

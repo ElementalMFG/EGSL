@@ -40,10 +40,11 @@ export const SAYS = {
   phoneWrong: 'Please enter a whole phone number, or leave this empty.',
   companyLong: 'Please use at most 120 characters.',
   hadAccount:
-    'You already had an account, so you are signed in to it. The name and password you just typed were not used.',
+    'You already had an account, so you are signed in to it. A name and password typed while registering were not used.',
   samePassword: 'This is your password already. Please choose another one.',
   wrongCurrent: 'Your current password is not right.',
   codeTooOld: 'The code from the email was given too long ago. Please ask for a new email.',
+  otherPerson: 'Somebody else has signed in in this browser. Please ask for a new email.',
   tryLater: 'That did not work just now. Please try again in a few minutes.',
 
   takenAddress: 'Another account has this address.',
@@ -57,8 +58,9 @@ export const SAYS = {
 export const emailAsked = (address: string): string =>
   `An email is on its way to ${address}. It has a code and a link, valid for one hour. If no new email comes, use the newest one you have.`
 
-/** For staff: the code in it is not theirs to know about. */
-export const staffSent = (address: string): string => `An email is on its way to ${address}.`
+/** For staff. Above a limit nothing goes out, and nobody is told, so it must be true then too. */
+export const staffSent = (address: string): string =>
+  `An email is on its way to ${address}. If no new one comes, they can use the newest one they have, or ask for one later.`
 
 export type FormState<Field extends string = string> = {
   /** A sentence for each field that is not right. */
