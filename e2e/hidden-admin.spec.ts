@@ -28,9 +28,22 @@ async function answerOf(request: APIRequestContext, path: string) {
 
 for (const path of ['/admin', '/admin/team', '/%61dmin', '/admin%2Fteam', '/admin/a/b?c=d']) {
   test(`a customer cannot tell ${path} from an address that does not exist`, async ({ request }) => {
-    const unknown = await answerOf(request, '/nowhere')
-    expect(unknown.status).toBe(404)
-    expect(unknown.headers['cache-control']).toContain('no-store')
-    expect(await answerOf(request, path)).toEqual(unknown)
+    // All these addresses share one page, which is renewed once a minute. Between two answers it may change, for
+    // every address alike; what tells them apart would do so each time.
+    await expect(async () => {
+      const unknown = await answerOf(request, '/nowhere')
+      expect(unknown.status).toBe(404)
+      expect(unknown.headers['cache-control']).toContain('no-store')
+      expect(await answerOf(request, path)).toEqual(unknown)
+    }).toPass({ timeout: 10_000 })
   })
 }
+
+// Whoever asks when that page is renewed would leave the address in the links of everybody after.
+test('the links of a page that does not exist name no address that somebody asked for', async ({
+  request,
+}) => {
+  const { body } = await answerOf(request, '/nowhere')
+  expect(body).toContain('href="/login"')
+  expect(body).not.toContain('?next=')
+})

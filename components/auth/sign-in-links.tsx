@@ -43,6 +43,9 @@ function Links({ query, className }: { query: string; className?: string }) {
 
 type Props = { className?: string }
 
+/** For a page that many addresses share: an address in it would be that of another visitor. */
+export const SignInLinksWithoutWayBack = ({ className }: Props) => <Links query="" className={className} />
+
 function WithSearch({ className }: Props) {
   const search = useSearchParams().toString()
   return (
