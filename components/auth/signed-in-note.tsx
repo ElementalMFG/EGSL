@@ -8,8 +8,8 @@ import { type Note, NOTES } from '@/lib/auth/note'
 
 /**
  * Whose account it is, after a link opened it: a stranger can send a link to one of their own (research R14). Also says
- * that registering or a new password worked. Below the header, over the page so that nothing jumps, until it is closed
- * or the person goes on.
+ * that registering or a new password worked. Below the header, until it is closed or the person
+ * goes on.
  */
 export function SignedInNote({ email, note }: { email: string; note: Note }) {
   const pathname = usePathname()

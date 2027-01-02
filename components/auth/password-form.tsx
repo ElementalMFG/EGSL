@@ -61,17 +61,19 @@ export function PasswordForm({
           Sign In
         </SubmitButton>
         <Divider>or</Divider>
-        <SubmitButton
-          name="way"
-          value="email"
-          variant="outline"
-          pending={pending}
-          busy={way === 'email' ? 'Sending' : undefined}
-          onClick={() => setWay('email')}
-        >
-          Email me a code
-        </SubmitButton>
-        <ProviderButtons providers={providers} pending={pending} pressed={way} onPress={setWay} />
+        <div className="flex flex-col gap-3">
+          <SubmitButton
+            name="way"
+            value="email"
+            variant="outline"
+            pending={pending}
+            busy={way === 'email' ? 'Sending' : undefined}
+            onClick={() => setWay('email')}
+          >
+            Email me a code
+          </SubmitButton>
+          <ProviderButtons providers={providers} pending={pending} pressed={way} onPress={setWay} />
+        </div>
       </ActionForm>
       <p className="text-muted-foreground flex flex-wrap items-center justify-center gap-x-2">
         New here?

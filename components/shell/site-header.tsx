@@ -23,14 +23,12 @@ export function SiteHeader({
   settings: result,
   accountSlot,
   accountInMenu = accountSlot,
-  accountNote,
   basketSlot,
 }: {
   nav: readonly NavEntry[]
   settings: PublicSettingsResult
   accountSlot?: ReactNode
   accountInMenu?: ReactNode
-  accountNote?: ReactNode
   basketSlot?: ReactNode
 }) {
   const settings = result.ok ? result.settings : null
@@ -87,11 +85,6 @@ export function SiteHeader({
           />
         </div>
       </div>
-      {accountNote && (
-        <div className="pointer-events-none absolute inset-x-0 top-full mx-auto flex max-w-[87.5rem] justify-end px-3 pt-2 md:px-8">
-          {accountNote}
-        </div>
-      )}
     </header>
   )
 }

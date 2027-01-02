@@ -48,26 +48,23 @@ export function ProviderButtons({
 }) {
   if (providers.length === 0) return null
   return (
-    <>
-      <Divider>or continue with</Divider>
-      <div className={providers.length > 1 ? 'grid gap-3 sm:grid-cols-2' : 'grid'}>
-        {providers.map((provider) => (
-          <SubmitButton
-            key={provider}
-            name="provider"
-            value={provider}
-            variant="ghost"
-            pending={pending}
-            busy={pressed === provider ? `Opening ${PROVIDER_NAMES[provider]}` : undefined}
-            onClick={() => onPress(provider)}
-            className="border-input bg-card text-foreground hover:bg-card hover:border-foreground gap-2.5 px-3 text-sm whitespace-normal"
-          >
-            {!(pending && pressed === provider) && <Mark {...MARKS[provider]} />}
-            Continue with {PROVIDER_NAMES[provider]}
-          </SubmitButton>
-        ))}
-      </div>
-    </>
+    <div className="grid gap-3">
+      {providers.map((provider) => (
+        <SubmitButton
+          key={provider}
+          name="provider"
+          value={provider}
+          variant="ghost"
+          pending={pending}
+          busy={pressed === provider ? `Opening ${PROVIDER_NAMES[provider]}` : undefined}
+          onClick={() => onPress(provider)}
+          className="border-input bg-card text-foreground hover:bg-card hover:border-foreground gap-2.5 px-3 text-sm whitespace-normal"
+        >
+          {!(pending && pressed === provider) && <Mark {...MARKS[provider]} />}
+          Continue with {PROVIDER_NAMES[provider]}
+        </SubmitButton>
+      ))}
+    </div>
   )
 }
 
@@ -89,6 +86,7 @@ export function ProviderForm({
   return (
     <ActionForm action={action} state={state} pending={pending} help={help}>
       {next && <input type="hidden" name="next" value={next} />}
+      <Divider>or</Divider>
       <ProviderButtons providers={providers} pending={pending} pressed={pressed} onPress={setPressed} />
     </ActionForm>
   )
