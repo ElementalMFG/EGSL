@@ -131,7 +131,7 @@ test('a person with a Microsoft account can be deleted softly, and it opens a ne
   expect(await emptied()).toEqual(['{}|t'])
 })
 
-// Apple's way is our own server's (research R9). Switched on at the service, every token of Apple would do.
+// Signing in with Apple waits until after launch. Switched on at the service, every token of Apple would do.
 test('the service itself takes nobody from Apple', async () => {
   const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
   const token = `${part({ alg: 'RS256' })}.${part({ iss: 'https://appleid.apple.com', sub: '1' })}.x`

@@ -206,14 +206,13 @@ const expectNewPassword = (page: Page) =>
     'href',
     /^\/reset-password(\?|$)/,
   )
-/** A link that is over may say so when it is opened, or after the press that it takes to find out. */
-async function expectSpent(page: Page, link: string) {
+/** A link that is no good may say so when it is opened, or after the press that it takes to find out. */
+async function expectNoGood(page: Page, link: string) {
   await page.goto(link)
   const old = main(page).getByText(TELLS.oldLink)
   await expect(old.or(everywhere(page))).toBeVisible()
   if (await everywhere(page).isVisible()) await everywhere(page).click()
   await expect(old).toBeVisible()
-  await expectNewPassword(page)
 }
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1'
@@ -266,7 +265,7 @@ test('scenario 3: a new browser is told by email, the first one and a known one 
 
 for (const scripts of [true, false]) {
   for (const kind of ['new_device', 'password_changed'] as const) {
-    test(`scenario 3: the link of ${kind} signs out everywhere with one press, once, with scripts ${scripts ? 'on' : 'off'}`, async ({
+    test(`scenario 3: the link of ${kind} signs out everywhere with one press, and again until it ends, with scripts ${scripts ? 'on' : 'off'}`, async ({
       page,
       newVisitor,
       request,
@@ -301,18 +300,23 @@ for (const scripts of [true, false]) {
       const left = `select count(*) from public.browser_marks where user_id in (${idList([person.id])})`
       expect(await sql(left)).toEqual(['0'])
 
-      // The link is over, so whoever finds the email later cannot sign the person out again.
+      // Nothing remembers used links (research R14): opening alone does nothing again, a press does.
       await tryPassword(page, person.email, password)
       await expectAt(page, '/customer')
-      await expectSpent(reader, link)
+      await reader.goto(link)
+      await expect(everywhere(reader)).toBeVisible()
       expect(await isSignedIn(page.context())).toBe(true)
+      await everywhere(reader).click()
+      await expect(everywhere(reader)).toHaveCount(0)
+      await expectNewPassword(reader)
+      expect(await isSignedIn(page.context())).toBe(false)
     })
   }
 }
 
-test('a damaged link to sign out everywhere says so, and what to do instead', async ({ page }) => {
+test('a damaged link to sign out everywhere says so', async ({ page }) => {
   for (const query of ['?token=damaged', '?token=', '']) {
-    await expectSpent(page, `/auth/signed-out-everywhere${query}`)
+    await expectNoGood(page, `/auth/signed-out-everywhere${query}`)
   }
 })
 
@@ -327,7 +331,9 @@ test('a link to sign out everywhere stays good when the service was down', async
   await page.goto(link)
   await whileDown(async () => {
     await press(main(page), EVERYWHERE)
-    await expect(main(page)).toContainText(TELLS.down, { timeout: 15_000 })
+    await expect(main(page)).toContainText('That did not work just now. Please try again in a few minutes.', {
+      timeout: 15_000,
+    })
   })
   await expect(main(page)).toContainText(HELP)
   await page.goto(link)

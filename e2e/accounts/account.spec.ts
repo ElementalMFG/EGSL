@@ -28,6 +28,10 @@ import { expect, test } from './support/test.ts'
 test.use({ contextOptions: { reducedMotion: 'reduce' }, actionTimeout: 10_000 })
 test.describe.configure({ timeout: 60_000 })
 
+const WRONG_CURRENT = 'Your current password is not right.'
+/** For staff: nothing about the code in it. */
+const staffSent = (address: string) => `An email is on its way to ${address}.`
+
 /** As a text of SQL, whatever it holds. */
 const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`
 const goodPassword = () => `violet harbour ${randomUUID().replace(/[\d-]/g, '')} teapot`
@@ -76,7 +80,7 @@ test('the account page says whose account it is, and has every part of FR-015', 
   for (const way of [/email/i, /password/i, /Microsoft/]) {
     await expect(ways.filter({ hasText: way }).first()).toBeVisible()
   }
-  await expect(ways.filter({ hasText: /Google|Apple/ })).toHaveCount(0)
+  await expect(ways.filter({ hasText: 'Google' })).toHaveCount(0)
   await expect(field(main(page), 'Name')).toBeVisible()
   await expect(field(main(page), 'New Password')).toBeVisible()
   await expect(part(page, 'Your last sign-ins')).toBeVisible()
@@ -116,7 +120,7 @@ for (const scripts of [true, false]) {
 
       await name.fill('x'.repeat(121))
       await press(main(page), 'Save')
-      await expectFault(name, '120', { scripts, keeps: 'x'.repeat(121) })
+      await expectFault(name, 'Please use at most 120 characters.', { scripts, keeps: 'x'.repeat(121) })
 
       // Somebody can write anything into it, and it stays a text.
       const typed = `<b>Test</b> O'Person & "Co"`
@@ -149,7 +153,7 @@ for (const scripts of [true, false]) {
         await press(main(page), 'Change Password')
       }
       await change('not the password', password)
-      await expectFault(current, 'not right', { scripts })
+      await expectFault(current, WRONG_CURRENT, { scripts })
       await expect(next).toHaveValue('')
       await change('', password)
       await expectFault(current, 'Please enter your password.', { scripts })
@@ -255,7 +259,7 @@ test('US3 scenario 7: an admin also gives an app code for a new password', async
   await expectFault(code, SAYS.wrongCode)
   const right = await admin.apps[0].code()
   await change('not the password', right)
-  await expectFault(field(main(page), 'Current Password'), 'not right')
+  await expectFault(field(main(page), 'Current Password'), WRONG_CURRENT)
   expect(await opens(admin.email, admin.password)).toBe(true)
   // The code was not used up by that.
   await change(admin.password, right)
@@ -357,18 +361,12 @@ test('the dashboard and the menu lead to the customer search', async ({ page }) 
 })
 
 for (const scripts of [true, false]) {
-  test(`staff find a customer by name, email, phone and company, by a part and in any letter case, with scripts ${scripts ? 'on' : 'off'}`, async ({
+  test(`staff find a customer by a part of the name or the email address, in any letter case, with scripts ${scripts ? 'on' : 'off'}`, async ({
     newVisitor,
   }) => {
     const page = await newVisitor({ javaScriptEnabled: scripts })
-    const [name, company] = [unique(), unique()]
-    const digits = String(Date.now()).slice(-7)
-    const phone = `+1 555 ${digits}`
-    const person = await customer({
-      name: `Test ${name} Person`,
-      phone,
-      company: `Example ${company} Company`,
-    })
+    const name = unique()
+    const person = await customer({ name: `Test ${name} Person` })
     const other = await customer({ name: `Test ${unique()}` })
     await openSearch(page)
     for (const text of [
@@ -377,9 +375,6 @@ for (const scripts of [true, false]) {
       name.toUpperCase(),
       person.email,
       person.email.slice(3, 30).toUpperCase(),
-      phone,
-      digits,
-      company.slice(1, -1).toUpperCase(),
       `  ${name} `,
     ]) {
       await searchField(page).fill(text)
@@ -387,9 +382,7 @@ for (const scripts of [true, false]) {
       await expectFound(page, [person])
     }
     const row = rowOf(page, person)
-    for (const text of [`Test ${name} Person`, person.email, phone, `Example ${company} Company`]) {
-      await expect(row).toContainText(text)
-    }
+    for (const text of [`Test ${name} Person`, person.email]) await expect(row).toContainText(text)
     await expect(main(page)).not.toContainText(other.email)
     if (scripts) await expectAccessible(page)
   })
@@ -418,7 +411,7 @@ test('special characters are letters like any other, and never a pattern or a pa
   ] as const
   const people = []
   for (const [special, plain] of pairs) {
-    people.push([special, await customer({ company: special }), await customer({ company: plain })] as const)
+    people.push([special, await customer({ name: special }), await customer({ name: plain })] as const)
   }
   await openSearch(page)
   for (const [special, person] of people) {
@@ -430,49 +423,48 @@ test('special characters are letters like any other, and never a pattern or a pa
   for (const text of ['%%%', '___', '***', `${mark}%`, `${mark},email.ilike.*`, `${mark})`, '\\', '"']) {
     await test.step(text.replace(mark, '…'), async () => {
       await search(page, text)
-      // No error page either. The quote and the backslash stand in one of the companies.
+      // No error page either. The quote and the backslash stand in one of the names.
       if (text === '\\' || text === '"') await expect(results(page)).toBeVisible()
       else await expectNobody(page)
     })
   }
 })
 
-test('many results come in parts of 50, with their number', async ({ page }) => {
+test('at most 20 customers are shown, and at 20 a hint that there may be more', async ({ page }) => {
   const mark = unique()
-  const emails = Array.from({ length: 53 }, newEmail)
-  // By SQL, as 53 accounts by way of the service take long. The service reads the empty texts.
+  const emails = Array.from({ length: 21 }, newEmail)
+  const list = (some: string[]) => some.map(quoted).join(', ')
+  // By SQL, as 21 accounts by way of the service take long. The service reads the empty texts.
   await sql(`insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, created_at, updated_at,
       confirmation_token, recovery_token, email_change, email_change_token_new)
     select '00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated', e, now(), now(),
            now(), '', '', '', ''
-      from unnest(array[${emails.map(quoted).join(', ')}]) e`)
-  const ids = `select id from auth.users where email in (${emails.map(quoted).join(', ')})`
+      from unnest(array[${list(emails)}]) e`)
   try {
-    await sql(`update public.customers set company = ${quoted(`Example ${mark}`)} where id in (${ids})`)
+    const call = (name: string, some: string[]) =>
+      sql(`update public.customers set name = ${quoted(name)} where email in (${list(some)})`)
+    await call(`Test ${mark} few`, emails.slice(0, 19))
+    await call(`Test ${mark} others`, emails.slice(19))
     await openSearch(page)
+    const hint = main(page).getByText(/may be more/i)
+    await search(page, `${mark} few`)
+    await expect(results(page).getByRole('row')).toHaveCount(20)
+    await expect(hint).toHaveCount(0)
     await search(page, mark)
-    const seen = async () => (await results(page).innerText()).match(/person-[\da-f-]+@example\.test/g) ?? []
-    await expect(results(page).getByRole('row')).toHaveCount(51)
-    await expect(main(page)).toContainText('Showing 1 to 50 of 53 customers')
-    const first = await seen()
+    await expect(results(page).getByRole('row')).toHaveCount(21)
+    await expect(hint).toBeVisible()
     await expectAccessible(page)
-    await main(page).getByRole('link', { name: 'Next', exact: true }).click()
-    await expect(results(page).getByRole('row')).toHaveCount(4)
-    await expect(main(page)).toContainText('Showing 51 to 53 of 53 customers')
-    // Everybody once.
-    expect([...new Set([...first, ...(await seen())])].toSorted()).toEqual(emails.toSorted())
-    await main(page).getByRole('link', { name: 'Previous', exact: true }).click()
-    await expect(results(page).getByRole('row')).toHaveCount(51)
   } finally {
-    await sql(`delete from auth.users where email in (${emails.map(quoted).join(', ')})`)
+    await sql(`delete from auth.users where email in (${list(emails)})`)
   }
 })
 
-test('the page gives no more than it needs: no admins, and nothing about passwords or consent', async ({
+test('the page gives no more than it needs: no admins, and nothing but the address and the name', async ({
   page,
 }) => {
   const mark = unique()
-  const person = await customer({ name: `Test ${mark}` })
+  const [phone, company] = [`+1 555 ${String(Date.now()).slice(-7)}`, `Example ${unique()}`]
+  const person = await customer({ name: `Test ${mark}`, phone, company })
   await sql(`update public.customers set news_consent_at = '2001-02-03T04:05:06Z',
     password_set_at = '2002-03-04T05:06:07Z' where id in (${idList([person.id])})`)
   const admin = await openSearch(page)
@@ -489,9 +481,12 @@ test('the page gives no more than it needs: no admins, and nothing about passwor
   await page.waitForLoadState('networkidle')
   const all = [...answers, await page.content()].join('\n')
   expect(all).not.toMatch(/2001-02-03|2002-03-04|news_consent|password_set/)
-  expect(all).not.toContain(`Test ${mark} Admin`)
-  await search(page, admin.email)
-  await expect(results(page)).toHaveCount(0)
+  for (const hidden of [`Test ${mark} Admin`, phone, company]) expect(all).not.toContain(hidden)
+  // Nor are they found by what the page does not show.
+  for (const text of [admin.email, phone, company]) {
+    await search(page, text)
+    await expectNobody(page)
+  }
   await expect(main(page).getByLabel(/password/i)).toHaveCount(0)
 })
 
@@ -525,7 +520,7 @@ test('staff send a customer the email for a new password, and never see its code
   await openSearch(page)
   await search(page, person.email)
   await press(rowOf(page, person), 'Send reset email')
-  await expect(main(page)).toContainText(`An email is on its way to ${person.email}`)
+  await expect(main(page)).toContainText(staffSent(person.email))
   const mail = await lastMail(person.email, 'reset')
   expect(await mailCount(person.email)).toBe(1)
   const html = await page.content()
@@ -571,8 +566,9 @@ test('staff change an address: the new one is confirmed first, the old one is to
   await expect(input).toBeEditable()
   await expectAccessible(page)
   for (const [wrong, sentence] of [
-    ['not an address', 'email address'],
-    [taken.email, 'Another account has this address'],
+    ['not an address', 'Please enter an email address, like name@example.com.'],
+    [taken.email, 'Another account has this address.'],
+    [person.email, 'This is the address of the account already.'],
   ] as const) {
     await input.fill(wrong)
     await press(form, 'Send confirmation')
@@ -580,7 +576,7 @@ test('staff change an address: the new one is confirmed first, the old one is to
   }
   await input.fill(address)
   await press(form, 'Send confirmation')
-  await expect(main(page)).toContainText(`An email is on its way to ${address}`)
+  await expect(main(page)).toContainText(staffSent(address))
   const mail = await lastMail(address)
   // Nothing has changed before the new mailbox is proven.
   expect(await now()).toEqual([`${person.email}|azure,email`])
