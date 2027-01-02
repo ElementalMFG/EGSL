@@ -30,7 +30,8 @@ test.describe.configure({ timeout: 60_000 })
 
 const WRONG_CURRENT = 'Your current password is not right.'
 /** For staff: nothing about the code in it. */
-const staffSent = (address: string) => `An email is on its way to ${address}.`
+const staffSent = (address: string) =>
+  `An email is on its way to ${address}. If no new one comes, they can use the newest one they have, or ask for one later.`
 
 /** As a text of SQL, whatever it holds. */
 const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`
@@ -586,9 +587,16 @@ test('staff change an address: the new one is confirmed first, the old one is to
 
   const customerPage = await newVisitor()
   await customerPage.goto(linkIn(mail))
+  // Whoever gets this email by mistake sees what the press would do.
+  await expect(main(customerPage)).toContainText(address)
+  await expect(main(customerPage)).toContainText('Only press if you asked us for this.')
+  await expectAccessible(customerPage)
   await press(main(customerPage), 'Confirm')
   await expect.poll(now).toEqual([`${address}|email`])
   await expect.poll(() => isSignedIn(device.context())).toBe(false)
+  await expect(main(customerPage).getByRole('button', { name: 'Confirm', exact: true })).toHaveCount(0)
+  await expect(main(customerPage)).toContainText(address)
+  await expectAccessible(customerPage)
   await runJobs()
   expect((await lastMail(person.email, 'email_changed')).subject).toBe(
     'The email address of your account was changed',

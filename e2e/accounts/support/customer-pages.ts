@@ -17,7 +17,7 @@ export const TELLS = {
   down: 'Signing in does not work just now. Please try again in a few minutes.',
   noCookies: 'Your browser blocks cookies, which signing in needs.',
   hadAccount:
-    'You already had an account, so you are signed in to it. The name and password you just typed were not used.',
+    'You already had an account, so you are signed in to it. A name and password typed while registering were not used.',
 }
 
 /** Stands with every sentence that leaves a person without a way in: the contact details. */

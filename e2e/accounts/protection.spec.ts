@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { bringSession, forgetSession } from './support/browser.ts'
 import {
+  addressField,
   askForEmail,
   type Asks,
   ASKS,
@@ -313,6 +314,21 @@ for (const scripts of [true, false]) {
     })
   }
 }
+
+test('a new password after "It was not me" is not asked for with the address of somebody else who is signed in here', async ({
+  page,
+  newVisitor,
+}) => {
+  const [person, other] = [await makePerson(), await makePerson()]
+  const link = await linkByEmail(person, 'password_changed', newVisitor)
+  await bringSession(page.context(), (await signIn(other)).session)
+  await page.goto(link)
+  await press(main(page), EVERYWHERE)
+  await main(page).getByRole('link', { name: 'Set a new password', exact: true }).click()
+  await expectAt(page, '/reset-password')
+  await expect(addressField(page, ASKS['/reset-password'])).toHaveValue('')
+  expect(await isSignedIn(page.context())).toBe(true)
+})
 
 test('a damaged link to sign out everywhere says so', async ({ page }) => {
   for (const query of ['?token=damaged', '?token=', '']) {

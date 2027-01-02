@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { codeApp, wrongCode } from './support/apps.ts'
-import { bringSession, sessionIn } from './support/browser.ts'
+import { bringSession, forgetSession, sessionIn } from './support/browser.ts'
 import {
   addressField,
   askForEmail,
@@ -409,6 +409,33 @@ test.describe("scenario 8: a stranger begins with somebody else's address", () =
       await expectFault(field(main(stranger), 'Code'), SAYS.wrongCode)
       expect(await isSignedIn(stranger.context())).toBe(false)
     })
+  }
+})
+
+test('an old tab for a new password does not change the one of somebody who signed in since', async ({
+  page,
+  context,
+}) => {
+  const [first, second] = [await makePerson(), await makePerson()]
+  const password = goodPassword()
+  await begin(page, first.email, '/reset-password')
+  await giveCode(page, codeIn(await lastMail(first.email, 'reset')), 'Continue')
+  await expect(main(page)).toContainText(`New password for ${first.email}`)
+
+  const tab = await context.newPage()
+  await forgetSession(context)
+  await tab.goto('/login')
+  await givePassword(tab, second)
+  await expectAt(tab, '/customer')
+
+  await setNewPassword(page, password)
+  await expect(main(page)).toContainText(
+    'Somebody else has signed in in this browser. Please ask for a new email.',
+  )
+  expect((await sessionIn(context))?.user.id).toBe(second.id)
+  for (const person of [first, second]) {
+    expect(await opens(person.email, person.password)).toBe(true)
+    expect(await opens(person.email, password)).toBe(false)
   }
 })
 
