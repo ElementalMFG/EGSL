@@ -127,6 +127,8 @@ for (const scripts of [true, false]) {
       const typed = `<b>Test</b> O'Person & "Co"`
       await name.fill(`  ${typed} `)
       await press(main(page), 'Save')
+      // Who leaves before the answer finds what they typed put back (R14), and not what was stored.
+      await expect(main(page).getByRole('status').filter({ hasText: /saved/i })).toBeVisible()
       await expect.poll(stored).toEqual([typed])
       await page.goto('/customer')
       await expect(name).toHaveValue(typed)
@@ -341,8 +343,11 @@ async function customer(fields: { name?: string; phone?: string; company?: strin
   }
   return person
 }
-/** Letters that nobody else in the database has. */
-const unique = () => randomUUID().replace(/[\d-]/g, '')
+/** 32 letters that nobody else in the database has. Without its digits an id can be as short as four letters. */
+const unique = () =>
+  randomUUID()
+    .replaceAll('-', '')
+    .replace(/\d/g, (digit) => 'ghijklmnop'.charAt(Number(digit)))
 async function openSearch(page: Page) {
   const admin = await makeAdmin()
   await bringSession(page.context(), admin.session)
@@ -356,6 +361,8 @@ test('the dashboard and the menu lead to the customer search', async ({ page }) 
   await signInAsAdmin(page, admin, admin.apps[0])
   await main(page).getByRole('link', { name: 'Customers' }).first().click()
   await expectAt(page, '/admin/customers')
+  // The address changes first, while grey blocks still stand in for the page.
+  await expect(heading(page)).toHaveText('Customers')
   const nav = page.getByRole('navigation', { name: 'Admin', exact: true })
   await expect(nav.locator('[aria-current="page"]')).toHaveText('Customers')
   await expectAccessible(page)

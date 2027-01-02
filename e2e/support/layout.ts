@@ -1,12 +1,17 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
-/** Nothing is wider than the window, whatever the browser does with what sticks out. */
+/**
+ * Nothing is wider than the window, whatever the browser does with what sticks out. After a change of width an open
+ * menu stands at its old place for one frame, which nobody sees; what stays too wide is a fault.
+ */
 export async function expectNoSidewaysScroll(page: Page) {
   const width = page.viewportSize()?.width ?? 0
-  const widest = await page.evaluate(() =>
-    Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
-  )
-  expect(widest, `the page is ${widest} pixels wide in a window of ${width}`).toBeLessThanOrEqual(width)
+  await expect
+    .poll(
+      () => page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)),
+      { message: `the page is wider than its window of ${width}`, intervals: [50], timeout: 500 },
+    )
+    .toBeLessThanOrEqual(width)
 }
 
 /** These stand side by side, in this order, inside the window and without overlapping. */

@@ -1,10 +1,8 @@
-import type { Page } from '@playwright/test'
 import { wrongCode } from './support/apps.ts'
 import { lastMail, mailCount } from './support/mail.ts'
 import {
   asServer,
   asStranger,
-  deleteLater,
   deletePeople,
   makeAdmin,
   makePerson,
@@ -12,11 +10,11 @@ import {
   signIn,
   withToken,
 } from './support/people.ts'
-import { nextAtMicrosoft } from './support/provider.ts'
-import { localStack, SITE_URL } from './support/stack.ts'
+import { localStack } from './support/stack.ts'
 import { expect, test } from './support/test.ts'
 
 // The ground the flows stand on (006 T004): when one of these fails, look at the stack, not at the pages.
+// The stand-in for Microsoft is proven by provider-identity.spec.ts and providers.spec.ts.
 
 test('the site runs against the local stack', async ({ page }) => {
   expect((await page.goto('/'))?.status()).toBe(200)
@@ -128,38 +126,5 @@ test('the mail catcher hands over the newest email of a kind', async () => {
     subject: 'Second',
     text: expect.stringContaining('Second text'),
     html: expect.stringContaining('Second page'),
-  })
-})
-
-test.describe('the stand-in for Microsoft', () => {
-  /** Sends the browser through the service and the stand-in, and returns where it lands on our site. */
-  async function returnFrom(page: Page, visitor = asServer()) {
-    const { data, error } = await visitor.auth.signInWithOAuth({
-      provider: 'azure',
-      options: { redirectTo: `${SITE_URL}/auth/callback`, skipBrowserRedirect: true },
-    })
-    if (error) throw error
-    await page.goto(data.url)
-    return new URL(page.url())
-  }
-
-  test('signs a person in', async ({ page }) => {
-    const email = newEmail()
-    await nextAtMicrosoft({ email, edov: true })
-    const landed = await returnFrom(page)
-    const token = new URLSearchParams(landed.hash.slice(1)).get('access_token') ?? ''
-    const { user } = (await asServer().auth.getUser(token)).data
-    if (user) deleteLater(user.id)
-    expect(`${landed.origin}${landed.pathname}`).toBe(`${SITE_URL}/auth/callback`)
-    expect(user?.email).toBe(email)
-    expect(user?.email_confirmed_at).toBeTruthy()
-    expect(user?.app_metadata.provider).toBe('azure')
-    expect(user?.identities?.[0]?.identity_data?.custom_claims).toEqual({ xms_edov: true })
-  })
-
-  test('lets a person cancel', async ({ page }) => {
-    await nextAtMicrosoft({ error: 'access_denied' })
-    const landed = await returnFrom(page)
-    expect(landed.searchParams.get('error')).toBe('access_denied')
   })
 })
