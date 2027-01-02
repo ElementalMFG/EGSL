@@ -9,6 +9,15 @@ import { CASES, CODE, SAMPLES, sender } from './samples'
 const TOKENS = readFileSync(`${import.meta.dirname}/../../app/globals.css`, 'utf8')
 const WITH_CODE = ['sign_in', 'sign_up', 'account_exists', 'reset']
 
+/**
+ * All that an email gets to know: made by us, or the address of an admin (tests/jobs/run.test.ts). Never add what a
+ * person can type, such as a name.
+ */
+const OUR_WORDS = [
+  ...['code', 'link', 'signOutLink', 'provider', 'when', 'device', 'date', 'ended'],
+  ...['of', 'about', 'self', 'by', 'change'],
+]
+
 /** The emails of FR-023, and the one about a dead set-up code (US1, scenario 7). */
 const SPEC: Record<string, string[]> = {
   'sign-in': ['sign_in'],
@@ -87,6 +96,18 @@ describe.each(CASES)('%s', (_, kind, props) => {
       expect(text).toContain(sender.email)
     }
     expect(page.documentElement.lang).toBe('en')
+  })
+
+  // spec.md, edge cases: somebody can write a link into their name.
+  it('shows nothing that a person typed', async () => {
+    const typed = 'Free prize at https://evil.example.test'
+    const given = new Proxy(props as object, {
+      get: (known, prop) =>
+        typeof prop === 'symbol' || OUR_WORDS.includes(prop) ? Reflect.get(known, prop) : typed,
+    })
+    const { subject, text, html } = await renderEmail(kind, given as never, sender)
+    for (const part of [subject, text, html]) expect(part).not.toMatch(/prize|evil/)
+    expect({ subject, text, html }).toEqual(email)
   })
 
   it('has at most one button, and its link in text too', () => {
