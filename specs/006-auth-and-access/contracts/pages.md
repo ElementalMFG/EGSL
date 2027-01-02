@@ -67,7 +67,6 @@ Signed out: "Sign In" and "Get Started" (to `/signup`). Signed in: a menu with "
 // lib/auth/access.ts
 requireUser(): Promise<{ id: string; email: string }>        // else redirect to /login
 requireAdmin(): Promise<{ id: string; sessionId: string }>   // else redirect or notFound()
-safeNext(value: unknown): string                             // '/customer' when refused
 // lib/auth/service.ts: the only user of the secret key for sign-in
 // lib/email/send.ts
 sendEmail(kind, to, props, { key }): Promise<'sent' | 'failed'>

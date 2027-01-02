@@ -327,7 +327,7 @@ async function checkCurrentPassword(visit: Visit, person: Person, password: stri
 // Signing out -----------------------------------------------------------------------------------------------
 
 /** `this` always works, also when the service is down: the browser forgets the session in any case. */
-export async function signOut(scope: 'this' | 'others' | 'all'): Promise<Result<object, Reason>> {
+export async function signOut(scope: 'this' | 'others'): Promise<Result<object, Reason>> {
   if (scope === 'this') {
     return orDown('signing out', async () => {
       const visit = await openVisit()
@@ -341,21 +341,12 @@ export async function signOut(scope: 'this' | 'others' | 'all'): Promise<Result<
     })
   }
   return inSession('signing out everywhere', async (visit, person) => {
-    const all = scope === 'all'
-    const tried = await attempt(
-      visit,
-      'sign_out_everywhere',
-      { userId: person.id },
-      async () => {
-        const { error } = await visit.auth.signOut({ scope: all ? 'global' : 'others' })
-        if (error) return unanswered('signing out everywhere', error)
-        return { result: 'ok', userId: person.id, value: null }
-      },
-      { dropMark: all },
-    )
-    if (!tried.ok) return tried
-    if (all) visit.forgetSession()
-    return { ok: true }
+    const tried = await attempt(visit, 'sign_out_everywhere', { userId: person.id }, async () => {
+      const { error } = await visit.auth.signOut({ scope: 'others' })
+      if (error) return unanswered('signing out everywhere', error)
+      return { result: 'ok', userId: person.id, value: null }
+    })
+    return tried.ok ? { ok: true } : tried
   })
 }
 

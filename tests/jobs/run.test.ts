@@ -86,10 +86,10 @@ const add = async (kind: string, payload: Record<string, unknown>, key = `${kind
 const row = (id: number) => database.rows.find((one) => one.id === id)!
 /** Runs one job of this kind to its first result. */
 async function one(kind: string, payload: Record<string, unknown>) {
-  const { runJob } = await runner()
+  const { runDueJobs } = await runner()
   const id = await add(kind, payload)
-  const state = await runJob(id)
-  return { state, error: row(id).error, email: outbox.get(`${kind}:1`) }
+  await runDueJobs(1)
+  return { state: row(id).state, error: row(id).error, email: outbox.get(`${kind}:1`) }
 }
 
 describe('100 jobs, every third fails at first (SC-006)', () => {
@@ -203,16 +203,6 @@ describe('a run', () => {
 })
 
 describe('one job', () => {
-  it('runs alone, before others that are due', async () => {
-    const { runJob } = await runner()
-    await add('clean_up', {}, 'clean_up:1')
-    const id = await add('clean_up', {}, 'clean_up:2')
-    expect(await runJob(id)).toBe('done')
-    expect(row(1).state).toBe('waiting')
-    // Taken or done already.
-    expect(await runJob(id)).toBeNull()
-  })
-
   it.each([
     ['daily_quota_exceeded', 429, 'the emails of today are used up at Resend'],
     ['validation_error', 422, 'Resend refused the address or the sender'],

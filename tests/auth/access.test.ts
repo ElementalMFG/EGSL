@@ -120,35 +120,11 @@ it('tells the sign-in page that the service is down, so that it can say so', asy
   expect(await readAccess()).toEqual({ access: 'down', person: null })
 })
 
-describe('the way back', () => {
-  it.each([
-    '/login',
-    '/login/admin?next=/admin',
-    '/signup',
-    '/reset-password',
-    '/auth/callback?code=x',
-    '/auth/confirm',
-    '/%6Cogin',
-    '/api/jobs/tick',
-    'https://elsewhere.test/',
-    '//elsewhere.test',
-    undefined,
-  ])('never leads to %j, which would go in circles or away', async (next) => {
-    const { safeNext } = await load()
-    expect(safeNext(next)).toBe('/customer')
-  })
-
-  it.each(['/', '/contact?a=b#c', '/admin/team', '/logins', '/%E0%A4%A'])('may lead to %j', async (next) => {
-    const { safeNext } = await load()
-    expect(safeNext(next)).toBe(next)
-  })
-
-  it('is left out of the sign-in address when there is none', async () => {
-    cookies.brought.clear()
-    const { requireUser } = await load()
-    for (const page of ['/login', '/auth/callback', null]) {
-      request.headers = new Headers(page ? { 'x-eg-page': page } : {})
-      expect(await outcome(requireUser)).toBe('/login')
-    }
-  })
+it('leaves the way back out of the sign-in address when there is none', async () => {
+  cookies.brought.clear()
+  const { requireUser } = await load()
+  for (const page of ['/login', '/auth/callback', null]) {
+    request.headers = new Headers(page ? { 'x-eg-page': page } : {})
+    expect(await outcome(requireUser)).toBe('/login')
+  }
 })

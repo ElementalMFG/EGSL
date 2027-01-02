@@ -215,11 +215,7 @@ export async function attempt<Given extends Verdict, Strict extends boolean = fa
   kind: TryKind,
   who: { email?: string; userId?: string | null },
   judge: () => Promise<Given>,
-  {
-    dropMark = false,
-    stands = false,
-    strict,
-  }: { dropMark?: boolean; stands?: boolean; strict?: Strict } = {},
+  { stands = false, strict }: { stands?: boolean; strict?: Strict } = {},
 ): Promise<{ ok: true; value: ValueOf<Given> } | Refusal<ReasonOf<Given> | Pause<Strict> | 'down'>> {
   const { server } = visit
   const rows = await answerOf(
@@ -255,7 +251,7 @@ export async function attempt<Given extends Verdict, Strict extends boolean = fa
       p_result: verdict.result === 'right' ? 'refused' : verdict.result,
       p_user_id: orNull(verdict.result === 'ok' ? verdict.userId : null),
       p_device: visit.device,
-      p_mark_hash: orNull(dropMark ? null : visit.markHash),
+      p_mark_hash: visit.markHash,
     })
   let closed = await close()
   // Closing also gives this browser its mark again. Closing twice changes nothing.
@@ -264,7 +260,7 @@ export async function attempt<Given extends Verdict, Strict extends boolean = fa
 
   if ('reason' in verdict) return no(verdict.reason)
   if (closed.error && !stands) return no('down')
-  if (verdict.result === 'ok' && !dropMark) visit.keepMark()
+  if (verdict.result === 'ok') visit.keepMark()
   return { ok: true, value: verdict.value }
 }
 

@@ -78,14 +78,6 @@ describe('each question, as it goes out', () => {
     ],
     ['claimJobs', (db) => db.claimJobs(5), [ROW], rpc('claim_jobs'), { p_limit: 5 }, [ROW]],
     [
-      'claimJobs of one',
-      (db) => db.claimJobs(1, 7),
-      [ROW],
-      rpc('claim_jobs'),
-      { p_limit: 1, p_id: 7 },
-      [ROW],
-    ],
-    [
       'finishJob',
       (db) => db.finishJob(5, 2, null),
       'done',

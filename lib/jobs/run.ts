@@ -47,20 +47,6 @@ export async function runDueJobs(limit: number): Promise<{ done: number; failed:
   return counts
 }
 
-/**
- * Runs one job that somebody waits for, before its turn: `after(() => runJob(id))`. Null when it is not due or
- * another runner has it. Does not throw: the next tick takes what was not done here.
- */
-export async function runJob(id: number): Promise<string | null> {
-  try {
-    const [job] = await claimJobs(1, id)
-    return job ? await tryJob(job) : null
-  } catch (fault) {
-    console.error(`Job ${id} was not run: ${faultWords(fault)}`)
-    return null
-  }
-}
-
 const DAY_MS = 86_400_000
 /** The setting `auth.provider_key_ends`: the last day of each provider's key, such as {"azure": "2027-06-01"}. */
 const keyEndsSchema = z.record(z.string(), z.unknown())

@@ -39,9 +39,9 @@ export const enqueueJob = ({ kind, key, payload }: NewJob): Promise<number | nul
     server().rpc('enqueue_job', { p_kind: kind, p_key: key, p_payload: payload }).abortSignal(limit()),
   )
 
-/** Takes due jobs for ten minutes, or only the one with this id. */
-export const claimJobs = (count: number, id?: number): Promise<Job[]> =>
-  answerOf('due jobs', server().rpc('claim_jobs', { p_limit: count, p_id: id }).abortSignal(limit()))
+/** Takes due jobs for ten minutes. */
+export const claimJobs = (count: number): Promise<Job[]> =>
+  answerOf('due jobs', server().rpc('claim_jobs', { p_limit: count }).abortSignal(limit()))
 
 /** Ends a try and returns the state afterwards: see finish_job() in the database. */
 export const finishJob = (id: number, tried: number, error: string | null): Promise<string | null> =>

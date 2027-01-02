@@ -1125,16 +1125,6 @@ describe('signOut', () => {
     expect(cookies.brought.has(SESSION_COOKIE)).toBe(true)
   })
 
-  it('ends all, and no browser keeps its mark', async () => {
-    const { signOut } = await load()
-    expect(await signOut('all')).toEqual({ ok: true })
-    expect(service.calls.find(({ what }) => what === 'POST auth/logout')?.url.searchParams.get('scope')).toBe(
-      'global',
-    )
-    expect(service.bodies('POST rpc/sign_in_result')[0]?.p_mark_hash).toBeNull()
-    expect(cookies.brought.has(SESSION_COOKIE)).toBe(false)
-  })
-
   it('says so when the others could not be signed out', async () => {
     service.on('POST auth/logout', unreachable)
     const { signOut } = await load()

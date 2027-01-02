@@ -4,7 +4,7 @@ import { notFound, redirect } from 'next/navigation'
 import { cache } from 'react'
 import { z } from 'zod'
 import { isDown } from '@/lib/auth/session-cookies'
-import { PAGE_HEADER, returnPath, signInAddress } from '@/lib/auth/sign-in-pages'
+import { PAGE_HEADER, signInAddress } from '@/lib/auth/sign-in-pages'
 import { type Access, accessSchema } from '@/lib/auth/types'
 import { clientEnv } from '@/lib/env/client'
 import { createServerSupabase } from '@/lib/supabase/server'
@@ -63,6 +63,3 @@ export async function requireAdmin(): Promise<{ id: string; sessionId: string }>
   if (access !== 'admin') return leadTo('/login/admin')
   return { id: person.id, sessionId: person.sessionId }
 }
-
-/** The path to return to after signing in: a page of this site, `/customer` when refused (FR-004). */
-export const safeNext = (value: unknown): string => returnPath(value, clientEnv.NEXT_PUBLIC_SITE_URL)

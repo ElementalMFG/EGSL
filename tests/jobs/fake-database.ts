@@ -33,16 +33,15 @@ export function fakeDatabase() {
       rows.push({ id, kind, key, payload, tries: 0, state: 'waiting', due: database.now, error: null })
       return id
     },
-    claimJobs: async (limit: number, id?: number): Promise<Job[]> => {
+    claimJobs: async (limit: number): Promise<Job[]> => {
       const due = rows
         .filter((row) => ['waiting', 'running'].includes(row.state) && row.due <= database.now)
-        .filter((row) => id === undefined || row.id === id)
         .toSorted((a, b) => a.due - b.due || a.id - b.id)
         .slice(0, limit)
       for (const row of due)
         Object.assign(row, { state: 'running', tries: row.tries + 1, due: database.now + LOCK })
       database.claims.push(due.length)
-      return due.map(({ id: jobId, kind, key, payload, tries }) => ({ id: jobId, kind, key, payload, tries }))
+      return due.map(({ id, kind, key, payload, tries }) => ({ id, kind, key, payload, tries }))
     },
     finishJob: async (id: number, tried: number, error: string | null): Promise<string | null> => {
       const row = rows.find((one) => one.id === id)

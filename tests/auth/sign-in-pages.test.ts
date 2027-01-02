@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pageAfter } from '@/lib/auth/sign-in-pages'
+import { pageAfter, returnPath } from '@/lib/auth/sign-in-pages'
 
 const SITE = 'https://example.test'
 
@@ -19,5 +19,27 @@ describe('pageAfter()', () => {
     ['admin_apps', ['/a', '/b'], '/login/admin'],
   ] as const)('leads "%s" that asked for %j to %s', (access, next, page) => {
     expect(pageAfter(access, next, SITE)).toBe(page)
+  })
+})
+
+describe('returnPath()', () => {
+  it.each([
+    '/login',
+    '/login/admin?next=/admin',
+    '/signup',
+    '/reset-password',
+    '/auth/callback?code=x',
+    '/auth/confirm',
+    '/%6Cogin',
+    '/api/jobs/tick',
+    'https://elsewhere.test/',
+    '//elsewhere.test',
+    undefined,
+  ])('never leads to %j, which would go in circles or away', (next) => {
+    expect(returnPath(next, SITE)).toBe('/customer')
+  })
+
+  it.each(['/', '/contact?a=b#c', '/admin/team', '/logins', '/%E0%A4%A'])('may lead to %j', (next) => {
+    expect(returnPath(next, SITE)).toBe(next)
   })
 })
