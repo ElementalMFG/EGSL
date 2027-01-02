@@ -4,25 +4,32 @@ import { useActionState, useState, type ReactNode } from 'react'
 import { ActionForm, SubmitButton } from '@/components/auth/action-form'
 import { CheckField } from '@/components/auth/check-field'
 import { PasswordField } from '@/components/auth/password-field'
+import { Divider, type Provider, ProviderButtons } from '@/components/auth/provider-buttons'
 import { RobotCheck } from '@/components/auth/robot-check'
 import { TextField } from '@/components/auth/text-field'
 import { TextLink } from '@/components/auth/text-link'
 import { signIn } from '@/lib/auth/actions'
 import type { SignInState } from '@/lib/auth/form-state'
 
-/** The two ways in with an address: a password, or a code by email. One field for the address serves both. */
+/**
+ * Every way in, in one form, so "Stay signed in" counts for all: a password or a code by email, for which one field for
+ * the address serves, and other accounts.
+ */
 export function PasswordForm({
   next,
   initial = {},
+  providers,
   help,
 }: {
   /** The page to return to. Checked again on the server. */
   next?: string
   initial?: SignInState
+  /** Those that are set up. */
+  providers: readonly Provider[]
   help: ReactNode
 }) {
   const [state, action, pending] = useActionState(signIn, initial)
-  const [way, setWay] = useState<'password' | 'email'>('password')
+  const [way, setWay] = useState<'password' | 'email' | Provider>('password')
   const query = next ? `?${new URLSearchParams({ next })}` : ''
 
   return (
@@ -53,9 +60,7 @@ export function PasswordForm({
         >
           Sign In
         </SubmitButton>
-        <p className="text-muted-foreground before:bg-border after:bg-border -my-2 flex items-center gap-4 before:h-px before:flex-1 after:h-px after:flex-1">
-          or
-        </p>
+        <Divider>or</Divider>
         <SubmitButton
           name="way"
           value="email"
@@ -66,6 +71,7 @@ export function PasswordForm({
         >
           Email me a code
         </SubmitButton>
+        <ProviderButtons providers={providers} pending={pending} pressed={way} onPress={setWay} />
       </ActionForm>
       <p className="text-muted-foreground flex flex-wrap items-center justify-center gap-x-2">
         New here?

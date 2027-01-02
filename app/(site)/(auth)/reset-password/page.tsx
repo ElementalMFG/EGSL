@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
 import { io } from 'next/cache'
 import Link from 'next/link'
+import { ArrowLeftIcon } from 'lucide-react'
 import { AskEmailForm, ResetCodeForm, SetPasswordForm } from '@/components/auth/account-forms'
+import { EmailAsked } from '@/components/auth/email-asked'
 import { SignInHelp } from '@/components/auth/help'
 import { LeadOn } from '@/components/auth/lead-on'
 import { NoEmail } from '@/components/auth/no-email'
@@ -11,7 +13,7 @@ import { readAccess } from '@/lib/auth/access'
 import { addedApps } from '@/lib/auth/added-apps'
 import { askedAddress } from '@/lib/auth/asked-address'
 import { BLOCKED, sendsNoCookies } from '@/lib/auth/blocked-cookies'
-import { emailAsked, SAYS } from '@/lib/auth/form-state'
+import { SAYS } from '@/lib/auth/form-state'
 import { showsRobotCheck } from '@/lib/auth/robots'
 import { signInAddress } from '@/lib/auth/sign-in-pages'
 import { clientEnv } from '@/lib/env/client'
@@ -68,10 +70,7 @@ export default async function ResetPasswordPage({ searchParams }: PageProps<'/re
     const asked = await askedAddress('reset')
     if (asked) {
       return (
-        <AuthFrame
-          title={TITLE}
-          description={<span className="wrap-anywhere">{emailAsked(asked.email)}</span>}
-        >
+        <AuthFrame title="Check Your Email" description={<EmailAsked address={asked.email} />}>
           <ResetCodeForm help={<SignInHelp />} />
           <NoEmail kind="reset" page="/reset-password" asked={asked} />
         </AuthFrame>
@@ -103,6 +102,7 @@ export default async function ResetPasswordPage({ searchParams }: PageProps<'/re
         </Link>
       ) : (
         <Link href={signInAddress('/login', next ?? null, site)} prefetch={false} className={LINK}>
+          <ArrowLeftIcon aria-hidden="true" />
           Back to Sign In
         </Link>
       )}

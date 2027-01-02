@@ -25,9 +25,9 @@ export function AccountInRowView({ account }: Props) {
 export const AccountInMenuView = ({ account }: Props) =>
   account ? <AccountList email={account.email} isAdmin={account.isAdmin} /> : <SignInLinks />
 
-/** Below the header, just after a link from an email signed somebody in. */
+/** Below the header, once: what just worked, and whose account it is. */
 export const AccountNoteView = ({ account }: Props) =>
-  account?.byLink ? <SignedInNote email={account.email} /> : null
+  account?.note ? <SignedInNote email={account.email} note={account.note} /> : null
 
 /**
  * The links themselves, unseen, so nothing jumps. Without scripts nothing would take their place: there they show, and

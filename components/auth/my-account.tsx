@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState } from 'react'
+import { LockIcon } from 'lucide-react'
 import { OwnAppCode } from '@/components/auth/account-forms'
 import { ActionForm, Outcome, SubmitButton } from '@/components/auth/action-form'
 import { NewPasswordField } from '@/components/auth/new-password-field'
@@ -53,6 +54,7 @@ export function ChangePasswordForm({ email, hasApps }: { email: string; hasApps:
       <Outcome>{state.done && 'Your password was changed. All other devices were signed out.'}</Outcome>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <SubmitButton variant="outline" pending={pending} busy="Saving">
+          <LockIcon aria-hidden="true" />
           Change Password
         </SubmitButton>
         <TextLink href="/reset-password?next=/customer">Forgot password?</TextLink>

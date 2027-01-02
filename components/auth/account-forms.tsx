@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState, type ReactNode } from 'react'
+import { LockIcon, MailIcon } from 'lucide-react'
 import { ActionForm, SubmitButton } from '@/components/auth/action-form'
 import { CheckField } from '@/components/auth/check-field'
 import { CodeField } from '@/components/auth/code-field'
@@ -42,7 +43,14 @@ export function AskEmailForm({
       />
       <RobotCheck state={state} />
       <SubmitButton pending={pending} busy="Sending">
-        {isReset ? 'Send Reset Link' : 'Continue'}
+        {isReset ? (
+          <>
+            <MailIcon aria-hidden="true" />
+            Send Reset Link
+          </>
+        ) : (
+          'Continue'
+        )}
       </SubmitButton>
     </ActionForm>
   )
@@ -135,6 +143,7 @@ export function SetPasswordForm({
       <NewPasswordField label="New Password" email={email} fault={faults?.password} autoFocus />
       {(hasApps || faults?.appCode) && <OwnAppCode fault={faults?.appCode} />}
       <SubmitButton pending={pending} busy="Saving">
+        <LockIcon aria-hidden="true" />
         Update Password
       </SubmitButton>
     </ActionForm>

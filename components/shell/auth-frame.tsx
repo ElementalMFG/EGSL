@@ -17,7 +17,10 @@ export function AuthFrame({
 }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-8 px-4 py-12 md:py-19">
-      <EgTile />
+      {/* On a phone the tile in the header is close enough. */}
+      <div className="hidden sm:block">
+        <EgTile />
+      </div>
       <div className="bg-card border-neon-green/30 shadow-card flex w-full max-w-md flex-col gap-8 rounded-md border-2 p-6 sm:p-10">
         <div className="flex flex-col gap-3 text-center">
           <h1 className="heading-gradient text-4xl">{title}</h1>

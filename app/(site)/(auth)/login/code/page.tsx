@@ -1,12 +1,12 @@
 import type { Metadata } from 'next'
 import { io } from 'next/cache'
+import { EmailAsked } from '@/components/auth/email-asked'
 import { EmailCodeForm } from '@/components/auth/email-form'
 import { SignInHelp } from '@/components/auth/help'
 import { LeadOn } from '@/components/auth/lead-on'
 import { NoEmail } from '@/components/auth/no-email'
 import { AuthFrame } from '@/components/shell/auth-frame'
 import { askedAddress } from '@/lib/auth/asked-address'
-import { emailAsked } from '@/lib/auth/form-state'
 
 export const metadata: Metadata = { title: 'Enter your code' }
 
@@ -21,10 +21,7 @@ export default async function LoginCodePage() {
   if (!asked) return <LeadOn to="/login" />
 
   return (
-    <AuthFrame
-      title="Enter your code"
-      description={<span className="wrap-anywhere">{emailAsked(asked.email)}</span>}
-    >
+    <AuthFrame title="Enter your code" description={<EmailAsked address={asked.email} />}>
       <EmailCodeForm stay={asked.stay} help={<SignInHelp />} />
       <NoEmail kind="sign_in" page="/login" asked={asked} />
     </AuthFrame>

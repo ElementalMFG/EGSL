@@ -5,6 +5,7 @@ import { AskEmailForm, RegisterForm } from '@/components/auth/account-forms'
 import { SignInHelp } from '@/components/auth/help'
 import { LeadOn } from '@/components/auth/lead-on'
 import { NoEmail } from '@/components/auth/no-email'
+import { ProviderForm } from '@/components/auth/provider-buttons'
 import { TextLink } from '@/components/auth/text-link'
 import { Notice } from '@/components/blocks/notice'
 import { AuthFrame } from '@/components/shell/auth-frame'
@@ -16,6 +17,7 @@ import { emailAsked, SAYS } from '@/lib/auth/form-state'
 import { showsRobotCheck } from '@/lib/auth/robots'
 import { pageAfter, signInAddress } from '@/lib/auth/sign-in-pages'
 import { clientEnv } from '@/lib/env/client'
+import { serverEnv } from '@/lib/env/server'
 
 export const metadata: Metadata = { title: 'Create Account' }
 
@@ -56,10 +58,7 @@ export default async function SignUpPage({ searchParams }: PageProps<'/signup'>)
     const asked = await askedAddress('sign_up')
     if (asked) {
       return (
-        <AuthFrame
-          title={TITLE}
-          description={<span className="wrap-anywhere">{emailAsked(asked.email)}</span>}
-        >
+        <AuthFrame title={TITLE} description={<span className="wrap-anywhere">{emailAsked(asked.email)}</span>}>
           <RegisterForm email={asked.email} help={<SignInHelp />} />
           <NoEmail kind="sign_up" page="/signup" asked={asked} />
         </AuthFrame>
@@ -82,6 +81,7 @@ export default async function SignUpPage({ searchParams }: PageProps<'/signup'>)
         }}
         help={<SignInHelp />}
       />
+      <ProviderForm providers={serverEnv.AUTH_PROVIDERS} next={next} help={<SignInHelp />} />
       <p className="text-muted-foreground flex flex-wrap items-center justify-center gap-x-2">
         Already have an account?
         <TextLink href={signInAddress('/login', next ?? null, site)}>Sign In</TextLink>
