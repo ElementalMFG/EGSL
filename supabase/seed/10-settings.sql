@@ -26,7 +26,7 @@ values
   ('contact.address', to_jsonb('TODO(owner)'::text), 'todo_owner', false, 'Street address'),
   ('business.service_area', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
    'Cities or region served'),
-  ('business.timezone', to_jsonb('TODO(owner)'::text), 'todo_owner', false,
+  ('business.timezone', to_jsonb('TODO(owner)'::text), 'todo_owner', true,
    'Time zone for rental periods'),
   ('hours.weekly', to_jsonb('TODO(owner)'::text), 'todo_owner', false, 'Weekly opening hours'),
   ('alerts.recipients', to_jsonb('TODO(owner)'::text), 'todo_owner', false,

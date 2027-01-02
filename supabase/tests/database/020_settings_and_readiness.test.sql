@@ -61,7 +61,7 @@ select results_eq(
        ('business.name', 'set', true),
        ('business.service_area', 'todo_owner', false),
        ('business.tagline', 'set', true),
-       ('business.timezone', 'todo_owner', false),
+       ('business.timezone', 'todo_owner', true),
        ('business.value', 'set', true),
        ('business.vision', 'set', true),
        ('business.years_in_business', 'todo_owner', false),

@@ -32,13 +32,14 @@ function logFault(step: string, kind: unknown) {
 }
 
 /**
- * Whether Cloudflare vouches for this token, the field `cf-turnstile-response` of a form. A token counts once and
- * for five minutes, so ask once for each form that was sent.
+ * For an action: whether Cloudflare vouches for the token of this form. A token counts once and for five minutes, so
+ * ask once for each form that was sent.
  */
-export async function passesRobotCheck(token: unknown, ip: string): Promise<boolean> {
+export async function passedRobotCheck(form: FormData): Promise<boolean> {
   const secret = serverEnv.TURNSTILE_SECRET_KEY
-  const response = tokenSchema.safeParse(token).data
+  const response = tokenSchema.safeParse(form.get('cf-turnstile-response')).data
   if (!secret || !response) return false
+  const ip = addressOf(await headers())
   try {
     const answer = await fetch(CHECK, {
       method: 'POST',
@@ -64,11 +65,12 @@ export async function passesRobotCheck(token: unknown, ip: string): Promise<bool
 }
 
 /**
- * Whether the forms show the check to this visitor. When the database does not say, they do not: without a token
+ * For a page and the answers of its forms: whether they show the check to this visitor. When the database does not say, they do not: without a token
  * the stricter limits count anyway.
  */
-export async function needsRobotCheck(ip: string): Promise<boolean> {
+export async function showsRobotCheck(): Promise<boolean> {
   if (!serverEnv.TURNSTILE_SECRET_KEY) return false
+  const ip = addressOf(await headers())
   try {
     const server = asServer(ip)
     const recent = () =>
@@ -96,10 +98,3 @@ export async function needsRobotCheck(ip: string): Promise<boolean> {
     return false
   }
 }
-
-/** For a page with such a form, and for the answer of its action. */
-export const showsRobotCheck = async (): Promise<boolean> => needsRobotCheck(addressOf(await headers()))
-
-/** For an action: once for each form that was sent. */
-export const passedRobotCheck = async (form: FormData): Promise<boolean> =>
-  passesRobotCheck(form.get('cf-turnstile-response'), addressOf(await headers()))

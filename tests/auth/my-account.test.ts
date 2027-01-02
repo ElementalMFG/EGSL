@@ -8,6 +8,10 @@ const { getUser } = vi.hoisted(() => ({ getUser: vi.fn() }))
 vi.mock('@/lib/supabase/server', () => ({
   createServerSupabase: async () => ({
     auth: { getUser },
+    // The table of the settings is for admins only.
+    rpc: (name: string) => ({
+      eq: (_: string, key: string) => ({ maybeSingle: async () => answers.get(`${name} ${key}`) }),
+    }),
     from: (table: string) => {
       const answer = async () => answers.get(table) ?? { data: null, error: null }
       const query: Record<string, unknown> = {
@@ -35,7 +39,7 @@ beforeEach(() => {
     error: null,
   })
   answers.set('customers', { data: { name: null, password_set_at: null }, error: null })
-  answers.set('business_settings', { data: { value: 'America/Denver' }, error: null })
+  answers.set('public_settings business.timezone', { data: { value: 'America/Denver' }, error: null })
   answers.set('sign_in_events', {
     data: [
       { id: 2, at, kind: 'azure', result: 'ok', device: 'Chrome on Windows' },

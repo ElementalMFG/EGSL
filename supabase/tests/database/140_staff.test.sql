@@ -1,7 +1,7 @@
 -- What staff do for a customer, and signing out everywhere (sign-in and accounts, 006, FR-021, US6 scenario 3).
 begin;
 \ir support/sign_in.psql
-select plan(21);
+select plan(22);
 
 create function pg_temp.person(n int) returns uuid language sql immutable as $$
   select ('00000000-0000-4000-8000-0000000014' || lpad(n::text, 2, '0'))::uuid $$;
@@ -65,6 +65,13 @@ select is((select count(*) from auth.sessions where user_id = pg_temp.person(1))
   || (select count(*) from public.browser_marks where user_id = pg_temp.person(1)), '1 1', 'nobody else is touched');
 select lives_ok(format('select public.sign_out_everywhere(%L)', gen_random_uuid()),
   'a person who is gone is no fault');
+
+-- The times on the account page: a customer may not read the table, but this one setting.
+update public.business_settings set value = '"America/Denver"', status = 'set' where key = 'business.timezone';
+select tests.sign_in(pg_temp.person(1));
+select is((select value from public.public_settings() where key = 'business.timezone'), '"America/Denver"'::jsonb,
+  'a customer reads the time zone of the business once the owner has set it');
+reset role;
 
 select * from finish();
 rollback;

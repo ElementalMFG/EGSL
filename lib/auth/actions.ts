@@ -178,23 +178,6 @@ export async function signIn(_: SignInState, form: FormData): Promise<SignInStat
   return goOn(result.access, fields.next)
 }
 
-/** The code from the email, for the address that this browser asked with. */
-export async function giveEmailCode(_: EmailCodeState, form: FormData): Promise<EmailCodeState> {
-  const fields = fieldsOf(form)
-  const stay = fields.stay !== undefined
-  const asked = await askedAddress('sign_in')
-  if (!asked) redirect('/login')
-  const given = z.object({ code: typed(SAYS.emailCodeMissing) }).safeParse(fields)
-  if (!given.success) return { stay, faults: faultsOf(given.error) }
-  const result = await signInWithCode({ email: asked.email, code: given.data.code, stay })
-  if (result.ok) {
-    await forgetAddress()
-    return goOn(result.access, asked.next)
-  }
-  const code = aboutCode(result.reason)
-  return { stay, ...(code ? { faults: { code } } : { problem: SAYS.down }) }
-}
-
 /** Where each kind of email is asked for. */
 const ASKED_ON: Record<CodeKind, Step> = {
   sign_in: '/login',
@@ -202,6 +185,28 @@ const ASKED_ON: Record<CodeKind, Step> = {
   reset: '/reset-password',
 }
 const kindOf = (value: unknown): CodeKind => (value === 'sign_up' || value === 'reset' ? value : 'sign_in')
+
+/** The code from an email, for the address that this browser asked with. */
+async function signInWithEmailed(kind: CodeKind, form: FormData, stay: boolean) {
+  const asked = await askedAddress(kind)
+  if (!asked) return askFirst(ASKED_ON[kind])
+  const no = (said: CodeState) => ({ ok: false as const, said })
+  const given = z.object({ code: typed(SAYS.emailCodeMissing) }).safeParse(fieldsOf(form))
+  if (!given.success) return no({ faults: faultsOf(given.error) })
+  const result = await signInWithCode({ email: asked.email, code: given.data.code, stay })
+  if (result.ok) {
+    await forgetAddress()
+    return { ok: true as const, access: result.access, next: asked.next }
+  }
+  const code = aboutCode(result.reason)
+  return no(code ? { faults: { code } } : { problem: SAYS.down })
+}
+
+export async function giveEmailCode(_: EmailCodeState, form: FormData): Promise<EmailCodeState> {
+  const stay = form.has('stay')
+  const given = await signInWithEmailed('sign_in', form, stay)
+  return given.ok ? goOn(given.access, given.next) : { stay, ...given.said }
+}
 
 /** The same email once more: `kind` says which, and is missing for signing in. */
 export async function sendCodeAgain(_: SendAgainState, form: FormData): Promise<SendAgainState> {
@@ -299,7 +304,7 @@ export async function askToReset(_: AskEmailState, form: FormData): Promise<AskE
 
 // What the database refuses in these texts (customers_name_is_readable and its neighbours): characters that break or
 // turn the line, and letters that show nothing.
-const UNREADABLE = /[\p{Cc}\u115f\u1160\u200e\u200f\u2028-\u202e\u2066-\u2069\u2800\u3164\uffa0]/gu
+const UNREADABLE = /[\p{Cc}\p{Bidi_Control}\u2028\u2029\u115f\u1160\u2800\u3164\uffa0]/gu
 const VISIBLE = /[\p{L}\p{N}\p{P}\p{S}]/u
 const cleaned = (value: unknown) => {
   const text = typeof value === 'string' ? value.replace(UNREADABLE, ' ').replace(/\s+/g, ' ').trim() : ''
@@ -363,17 +368,8 @@ export async function register(_: RegisterState, form: FormData): Promise<Regist
 
 /** The second part of /reset-password. */
 export async function giveResetCode(_: CodeState, form: FormData): Promise<CodeState> {
-  const asked = await askedAddress('reset')
-  if (!asked) return askFirst('/reset-password')
-  const given = z.object({ code: typed(SAYS.emailCodeMissing) }).safeParse(fieldsOf(form))
-  if (!given.success) return { faults: faultsOf(given.error) }
-  const result = await signInWithCode({ email: asked.email, code: given.data.code, stay: false })
-  if (result.ok) {
-    await forgetAddress()
-    redirect(nextPart('/reset-password', 'new', asked.next))
-  }
-  const code = aboutCode(result.reason)
-  return code ? { faults: { code } } : { problem: SAYS.down }
+  const given = await signInWithEmailed('reset', form, false)
+  return given.ok ? redirect(nextPart('/reset-password', 'new', given.next)) : given.said
 }
 
 /** What setPassword() says, beside its field. */

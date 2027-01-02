@@ -39,12 +39,8 @@ export async function readMyAccount(me: string): Promise<MyAccount | null> {
       .in('result', Object.keys(RESULT))
       .order('at', { ascending: false })
       .limit(NEWEST),
-    supabase
-      .from('business_settings')
-      .select('value')
-      .eq('key', 'business.timezone')
-      .eq('status', 'set')
-      .maybeSingle(),
+    // The table of the settings is for admins only.
+    supabase.rpc('public_settings').eq('key', 'business.timezone').maybeSingle(),
     // Only the service knows the providers. Who is asking is settled already.
     supabase.auth.getUser(),
   ])

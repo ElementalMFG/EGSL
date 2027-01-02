@@ -714,6 +714,8 @@ describe('registering', () => {
     [{ name: ' \u3164 ' }, { name: SAYS.ownNameMissing }],
     [{ name: 'x'.repeat(121) }, { name: SAYS.ownNameLong }],
     [{ phone: '12' }, { phone: SAYS.phoneWrong }],
+    // Six units for JavaScript, three characters for the database.
+    [{ phone: '\u{1f4de}'.repeat(3) }, { phone: SAYS.phoneWrong }],
     [{ company: 'x'.repeat(121) }, { company: SAYS.companyLong }],
   ])('says what is wrong with %o before the code is used up', async (fields, faults) => {
     const state = await send({ name: 'Test', ...fields })
@@ -860,6 +862,16 @@ describe('the account page', () => {
       ['customers.id', ME],
     ])
   })
+
+  it.each(['\u061c', '\u200f', '\u2067', '\u202e', '\u2028', '\u0000'])(
+    'leaves out a mark that the database refuses, as a phone pastes it: %j',
+    async (mark) => {
+      expect(await actions.saveName({}, form({ name: `${mark}Test${mark} Person` }))).toEqual({
+        name: 'Test Person',
+        saved: true,
+      })
+    },
+  )
 
   it('says what is wrong with a name, and when it was not saved', async () => {
     const long = 'x'.repeat(121)
